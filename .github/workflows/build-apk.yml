@@ -1,0 +1,94 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK platform and build-tools
+        run: |
+          SDKM="${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKM" --licenses > /dev/null || true
+          "$SDKM" "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Download Godot 4.8-stable and export templates
+        env:
+          GODOT_TAG: "4.8-stable"
+          GODOT_TEMPLATE_DIR: "4.8.stable"
+        run: |
+          mkdir -p "$HOME/.local/bin" "$HOME/.local/share/godot/export_templates/${GODOT_TEMPLATE_DIR}"
+          curl -fsSL --retry 3 "https://github.com/godotengine/godot/releases/download/${GODOT_TAG}/Godot_v${GODOT_TAG}_linux.x86_64.zip" -o godot.zip
+          unzip -q godot.zip -d godot_bin
+          mv "godot_bin/Godot_v${GODOT_TAG}_linux.x86_64" "$HOME/.local/bin/godot"
+          chmod +x "$HOME/.local/bin/godot"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+          curl -fsSL --retry 3 "https://github.com/godotengine/godot/releases/download/${GODOT_TAG}/Godot_v${GODOT_TAG}_export_templates.tpz" -o templates.tpz
+          unzip -q templates.tpz -d templates_tmp
+          mv templates_tmp/templates/* "$HOME/.local/share/godot/export_templates/${GODOT_TEMPLATE_DIR}/"
+          rm -rf godot.zip godot_bin templates.tpz templates_tmp
+
+      - name: Generate debug keystore and configure Godot Android settings
+        run: |
+          mkdir -p "$HOME/.android" "$HOME/.config/godot"
+          if [ ! -f "$HOME/.android/debug.keystore" ]; then
+            keytool -genkeypair -v \
+              -keystore "$HOME/.android/debug.keystore" \
+              -alias androiddebugkey \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -storepass android \
+              -keypass android \
+              -dname "CN=Android Debug,O=Android,C=US"
+          fi
+
+          for cfg in editor_settings-4.tres editor_settings-4.8.tres; do
+            cat > "$HOME/.config/godot/${cfg}" <<EOF
+          [godot_resource type="EditorSettings" format=3]
+
+          [resource]
+          export/android/java_sdk_path = "${JAVA_HOME}"
+          export/android/android_sdk_path = "${ANDROID_HOME}"
+          export/android/debug_keystore = "${HOME}/.android/debug.keystore"
+          export/android/debug_keystore_user = "androiddebugkey"
+          export/android/debug_keystore_pass = "android"
+          EOF
+          done
+
+      - name: Import Godot project resources
+        run: |
+          godot --headless --path godot_project --import
+
+      - name: Run Zone 01 headless scene verification
+        run: |
+          godot --headless --path godot_project --script res://tests/verify_zone01.gd
+
+      - name: Export Android Debug APK
+        run: |
+          mkdir -p godot_project/build
+          godot --headless --path godot_project --export-debug "Android" build/AnimeWilds_Zone01_Full.apk
+          ls -lh godot_project/build/AnimeWilds_Zone01_Full.apk
+
+      - name: Upload AnimeWilds APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: AnimeWilds-Zone01-Debug-APK
+          path: godot_project/build/AnimeWilds_Zone01_Full.apk

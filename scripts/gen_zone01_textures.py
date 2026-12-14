@@ -1,0 +1,189 @@
+"""
+Procedural painterly anime texture generator for Zone 1 (Sakura Harbour).
+Generates seamless 512x512 hand-painted-style PNGs via NumPy so both Blender Cycles
+and Godot 4 Mobile Renderer display rich Genshin / Wuthering Waves stylized surfaces
+with minimal memory and zero shader bloat.
+"""
+
+import os
+import struct
+import zlib
+import numpy as np
+
+
+def _write_png(filepath, rgba_uint8):
+    """Write an (H, W, 4) uint8 array as a valid PNG without requiring Pillow."""
+    h, w, c = rgba_uint8.shape
+    assert c == 4
+    raw = b"".join(b"\x00" + rgba_uint8[y].tobytes() for y in range(h))
+
+    def chunk(tag, data):
+        return (
+            struct.pack("!I", len(data))
+            + tag
+            + data
+            + struct.pack("!I", zlib.crc32(tag + data) & 0xFFFFFFFF)
+        )
+
+    ihdr = struct.pack("!IIBBBBB", w, h, 8, 6, 0, 0, 0)
+    idat = zlib.compress(raw, level=6)
+    png = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + chunk(b"IDAT", idat) + chunk(b"IEND", b"")
+    os.makedirs(os.path.dirname(filepath), exist_ok=True)
+    with open(filepath, "wb") as f:
+        f.write(png)
+
+
+def _tile_noise(size, grid_res, seed):
+    """Smooth tileable 2D value noise in [0, 1] via FFT/bilinear interpolation."""
+    rng = np.random.default_rng(seed)
+    grid = rng.random((grid_res, grid_res), dtype=np.float32)
+    coords = np.linspace(0, grid_res, size, endpoint=False, dtype=np.float32)
+    x0 = np.floor(coords).astype(np.int32) % grid_res
+    x1 = (x0 + 1) % grid_res
+    fx = coords - np.floor(coords)
+    sx = fx * fx * (3.0 - 2.0 * fx)
+
+    ix0, jx0 = np.meshgrid(x0, x0, indexing="ij")
+    ix1, jx1 = np.meshgrid(x1, x1, indexing="ij")
+    wx = sx[:, None]
+    wy = sx[None, :]
+
+    c00 = grid[ix0, jx0]
+    c10 = grid[ix1, jx0]
+    c01 = grid[ix0, jx1]
+    c11 = grid[ix1, jx1]
+
+    nx0 = c00 * (1.0 - wx) + c10 * wx
+    nx1 = c01 * (1.0 - wx) + c11 * wx
+    return nx0 * (1.0 - wy) + nx1 * wy
+
+
+def _fbm(size, octaves=(8, 16, 32, 64), weights=(0.5, 0.25, 0.15, 0.10), seed=1):
+    acc = np.zeros((size, size), dtype=np.float32)
+    for idx, (res, w) in enumerate(zip(octaves, weights)):
+        acc += w * _tile_noise(size, res, seed + idx * 31)
+    return acc / sum(weights)
+
+
+def _to_rgba(rgb_float):
+    rgb = np.clip(rgb_float * 255.0, 0, 255).astype(np.uint8)
+    alpha = np.full((rgb.shape[0], rgb.shape[1], 1), 255, dtype=np.uint8)
+    return np.concatenate([rgb, alpha], axis=2)
+
+
+def generate_all_textures(out_dir):
+    """Create all painterly Zone 1 textures and return a dict of name -> filepath."""
+    os.makedirs(out_dir, exist_ok=True)
+    S = 512
+    paths = {}
+
+    def save(name, rgb):
+        p = os.path.join(out_dir, f"{name}.png")
+        _write_png(p, _to_rgba(rgb))
+        paths[name] = p
+
+    u = np.linspace(0, 1, S, endpoint=False, dtype=np.float32)
+    uu, vv = np.meshgrid(u, u)
+
+    # 1. Warm Weathered Wood Planks (piers, bridge, house decks)
+    grain = _fbm(S, octaves=(6, 24, 64), weights=(0.45, 0.35, 0.20), seed=11)
+    streak = _tile_noise(S, 48, seed=17)
+    plank_idx = np.floor(vv * 8.0)
+    plank_var = ((np.sin(plank_idx * 12.9898) * 43758.5453) % 1.0) * 0.12 - 0.06
+    seam_v = np.abs((vv * 8.0) % 1.0 - 0.5)
+    seam = np.clip((0.485 - seam_v) * 60.0, 0.0, 1.0)
+    base_wood = np.array([0.48, 0.33, 0.21], dtype=np.float32)
+    hi_wood = np.array([0.62, 0.45, 0.30], dtype=np.float32)
+    t = np.clip(grain * 0.65 + streak * 0.35 + plank_var, 0.0, 1.0)[..., None]
+    wood_rgb = base_wood * (1.0 - t) + hi_wood * t
+    wood_rgb *= (0.55 + 0.45 * seam[..., None])
+    save("tex_wood_warm", wood_rgb)
+
+    # 2. Dark Cedar Framing Wood
+    dark_t = np.clip(_fbm(S, (8, 32, 64), (0.5, 0.3, 0.2), seed=23), 0, 1)[..., None]
+    dark_wood = np.array([0.19, 0.12, 0.09]) * (1 - dark_t) + np.array([0.30, 0.20, 0.14]) * dark_t
+    save("tex_wood_dark", dark_wood)
+
+    # 3. Crimson Shrine Lacquer
+    lac_n = _fbm(S, (8, 16, 32), (0.55, 0.30, 0.15), seed=37)[..., None]
+    crimson = np.array([0.56, 0.12, 0.10]) * (1 - lac_n) + np.array([0.78, 0.22, 0.16]) * lac_n
+    save("tex_shrine_crimson", crimson)
+
+    # 4. Slate Roof Tiles with subtle moss & painterly highlights
+    row_t = (vv * 12.0) % 1.0
+    col_t = (uu * 16.0) % 1.0
+    tile_curve = np.sin(col_t * np.pi) * 0.5 + 0.5
+    tile_step = np.clip((0.94 - row_t) * 28.0, 0.0, 1.0)
+    moss_n = _fbm(S, (6, 12, 24), (0.5, 0.3, 0.2), seed=43)
+    moss_mask = np.clip((moss_n - 0.60) * 3.2, 0.0, 0.55)[..., None]
+    roof_base = np.array([0.17, 0.21, 0.28]) + np.array([0.10, 0.12, 0.15]) * tile_curve[..., None]
+    roof_rgb = roof_base * (0.65 + 0.35 * tile_step[..., None])
+    roof_rgb = roof_rgb * (1.0 - moss_mask) + np.array([0.28, 0.38, 0.25]) * moss_mask
+    save("tex_roof_slate", roof_rgb)
+
+    # 5. Warm Plaster & Shoji Cream
+    pl_n = _fbm(S, (6, 16, 32), (0.5, 0.3, 0.2), seed=51)[..., None]
+    plaster = np.array([0.82, 0.78, 0.71]) * (1 - pl_n) + np.array([0.94, 0.91, 0.85]) * pl_n
+    save("tex_plaster_cream", plaster)
+
+    # 6. Sunlit Cobblestone & Quay Stone
+    stone_n = _fbm(S, (8, 16, 32), (0.5, 0.3, 0.2), seed=61)
+    cx = (uu * 6.0) % 1.0 - 0.5
+    cy = ((vv * 6.0) + 0.5 * (np.floor(uu * 6.0) % 2)) % 1.0 - 0.5
+    dist_edge = np.maximum(np.abs(cx), np.abs(cy))
+    mortar = np.clip((0.46 - dist_edge) * 24.0, 0.0, 1.0)
+    cob_c = np.array([0.46, 0.47, 0.45]) + stone_n[..., None] * np.array([0.22, 0.21, 0.19])
+    cob_rgb = cob_c * mortar[..., None] + np.array([0.30, 0.34, 0.28]) * (1.0 - mortar[..., None])
+    save("tex_cobblestone", cob_rgb)
+
+    # 7. Coastal Cliff Rock Strata (painterly ochre/taupe rock)
+    strata = np.sin(vv * 22.0 + _fbm(S, (6, 12, 24), (0.6, 0.3, 0.1), seed=71) * 4.5) * 0.5 + 0.5
+    rock_n = _fbm(S, (8, 24, 48), (0.5, 0.3, 0.2), seed=73)
+    rock_t = (0.55 * strata + 0.45 * rock_n)[..., None]
+    rock_rgb = np.array([0.36, 0.31, 0.27]) * (1 - rock_t) + np.array([0.64, 0.56, 0.45]) * rock_t
+    save("tex_cliff_rock", rock_rgb)
+
+    # 8. Lush Painterly Meadow Grass
+    grass_n = _fbm(S, (6, 16, 40), (0.5, 0.3, 0.2), seed=83)[..., None]
+    grass_rgb = np.array([0.24, 0.46, 0.22]) * (1 - grass_n) + np.array([0.48, 0.68, 0.31]) * grass_n
+    save("tex_grass_meadow", grass_rgb)
+
+    # 9. Golden Coastal Sand
+    sand_n = _fbm(S, (8, 20, 48), (0.5, 0.3, 0.2), seed=97)[..., None]
+    sand_rgb = np.array([0.74, 0.66, 0.49]) * (1 - sand_n) + np.array([0.88, 0.81, 0.64]) * sand_n
+    save("tex_sand_shore", sand_rgb)
+
+    # 10. Soft Pink Sakura Blossom Canopy
+    sak_n = _fbm(S, (8, 24, 48), (0.5, 0.3, 0.2), seed=107)[..., None]
+    sak_rgb = np.array([0.88, 0.52, 0.66]) * (1 - sak_n) + np.array([1.00, 0.82, 0.89]) * sak_n
+    save("tex_sakura_petal", sak_rgb)
+
+    # 11. Brushed Antique Gold Trim
+    g_n = _fbm(S, (8, 24, 48), (0.5, 0.3, 0.2), seed=113)[..., None]
+    gold_rgb = np.array([0.68, 0.50, 0.18]) * (1 - g_n) + np.array([0.94, 0.78, 0.36]) * g_n
+    save("tex_gold_trim", gold_rgb)
+
+    # 12. Tatami Mat & Warm Hardwood Interior Floor
+    tat_weave = np.sin(uu * 240.0) * 0.03 + _fbm(S, (8, 32, 64), (0.5, 0.3, 0.2), seed=127) * 0.14
+    border_u = np.clip((np.abs(uu - 0.5) - 0.45) * 40.0, 0.0, 1.0)
+    border_v = np.clip((np.abs(vv - 0.5) - 0.45) * 40.0, 0.0, 1.0)
+    border = np.maximum(border_u, border_v)[..., None]
+    tat_rgb = np.array([0.72, 0.69, 0.46]) + tat_weave[..., None]
+    tat_rgb = tat_rgb * (1.0 - border) + np.array([0.16, 0.22, 0.19]) * border
+    save("tex_tatami", tat_rgb)
+
+    # 13. Glowing Cyan & Gold Nine-Seals Rune Texture
+    dx = uu - 0.5
+    dy = vv - 0.5
+    r = np.sqrt(dx * dx + dy * dy)
+    ang = np.arctan2(dy, dx)
+    ring1 = np.exp(-((r - 0.36) ** 2) / 0.0005)
+    ring2 = np.exp(-((r - 0.24) ** 2) / 0.0004)
+    spokes = np.exp(-((np.abs(np.sin(ang * 4.5))) ** 2) / 0.015) * (r < 0.38) * (r > 0.12)
+    diamond = np.exp(-((np.abs(dx) + np.abs(dy) - 0.28) ** 2) / 0.0004)
+    cyan_glow = np.clip(ring1 + spokes * 0.8, 0, 1)[..., None] * np.array([0.25, 0.95, 1.0])
+    gold_glow = np.clip(ring2 + diamond, 0, 1)[..., None] * np.array([1.0, 0.85, 0.30])
+    rune_rgb = np.array([0.12, 0.15, 0.18]) + cyan_glow + gold_glow
+    save("tex_seal_rune", rune_rgb)
+
+    return paths

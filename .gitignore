@@ -1,0 +1,10 @@
+# Godot generated cache & build artifacts
+godot_project/.godot/
+godot_project/build/
+*.apk
+*.aab
+*.pck
+
+# Python bytecode
+__pycache__/
+*.pyc

@@ -1,0 +1,554 @@
+"""
+Build the FULL 280m x 280m Zone 1 (Sakura Harbour) painterly 3D open-world map
+plus 6 separate high-detail interior rooms for Godot 4 Mobile Renderer (60 FPS).
+
+Outputs:
+  - godot_project/assets/textures/zone01/*.png
+  - godot_project/assets/zone01/Zone01_Terrain_And_Props.glb
+  - godot_project/assets/zone01/interiors/Cliff_Shrine_Interior.glb
+  - godot_project/assets/zone01/interiors/Sect_Council_Hall.glb
+  - godot_project/assets/zone01/interiors/Sect_Private_Study.glb
+  - godot_project/assets/zone01/interiors/Tavern_Interior.glb
+  - godot_project/assets/zone01/interiors/Indoor_Dojo.glb
+  - godot_project/assets/zone01/interiors/Warrior_Dormitory.glb
+  - renders/zone01_full_map_check.png
+
+Usage:
+  blender --background --python scripts/build_zone01_full.py
+"""
+
+import math
+import os
+import random
+import subprocess
+import sys
+import bpy
+import bmesh
+from mathutils import Vector
+
+SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+if SCRIPT_DIR not in sys.path:
+    sys.path.insert(0, SCRIPT_DIR)
+
+import gen_zone01_textures as texgen
+from zone01_arch_lib import (
+    make_empty, load_painterly_materials, finish_bmesh,
+    add_box, add_cylinder, add_stairs, add_stone_lantern,
+    build_torii_gate, build_arch_bridge_and_piers, build_cliff_shrine_complex,
+    build_sect_mansion_compound, build_village_house, build_tea_house_tavern,
+    build_blacksmith_and_stalls, build_wooden_boat, build_sakura_tree, build_coastal_pine,
+)
+from zone01_interiors_lib import (
+    build_cliff_shrine_interior, build_sect_council_hall,
+    build_sect_private_study, build_tavern_interior,
+    build_indoor_dojo, build_warrior_dormitory,
+)
+
+
+PROJECT_ROOT = os.path.dirname(SCRIPT_DIR)
+TEX_DIR = os.path.join(PROJECT_ROOT, "godot_project", "assets", "textures", "zone01")
+GLB_DIR = os.path.join(PROJECT_ROOT, "godot_project", "assets", "zone01")
+INT_DIR = os.path.join(GLB_DIR, "interiors")
+RENDER_DIR = os.path.join(PROJECT_ROOT, "renders")
+FINAL_RENDER = os.path.join(RENDER_DIR, "zone01_full_map_check.png")
+
+
+def smoothstep(edge0, edge1, x):
+    t = max(0.0, min(1.0, (x - edge0) / max(1e-5, edge1 - edge0)))
+    return t * t * (3.0 - 2.0 * t)
+
+
+def box_mask(x, y, x0, x1, y0, y1, feather=8.0):
+    mx = smoothstep(x0 - feather, x0, x) * (1.0 - smoothstep(x1, x1 + feather, x))
+    my = smoothstep(y0 - feather, y0, y) * (1.0 - smoothstep(y1, y1 + feather, y))
+    return mx * my
+
+
+def terrain_height(x, y):
+    """
+    Analytical 280m x 280m Zone 1 heightfield (X, Y in [-140, +140]).
+    Z=0.0 is sea level. Organic coastal contours for natural cliffs & coves.
+    """
+    # Organic coastline domain warp so islands & shores look naturally sculpted
+    wx = x + math.sin(y * 0.075) * 5.8 + math.cos(y * 0.16) * 2.4
+    wy = y + math.cos(x * 0.070) * 5.5 + math.sin(x * 0.15) * 2.2
+
+    n1 = math.sin(x * 0.045) * math.cos(y * 0.045) * 1.15
+    n2 = math.sin(x * 0.11 + 1.2) * math.sin(y * 0.09 - 0.7) * 0.50
+
+    z = -3.4 + 0.3 * n1
+
+    # 1. West Village & Harbour Mainland
+    west_land = (1.0 - smoothstep(-23.0, -14.0, wx)) * smoothstep(-125.0, -102.0, wy)
+    # Keep harbour quay seawall straight & solid up to X=-15.5 along Y in [-36, +36]
+    quay_shore = (1.0 - smoothstep(-16.2, -13.6, x)) * smoothstep(-40.0, -34.0, y) * (1.0 - smoothstep(34.0, 40.0, y))
+    west_land = max(west_land, quay_shore)
+
+    z_west = 1.65 + smoothstep(-30.0, -60.0, x) * 2.8 + smoothstep(-15.0, -85.0, y) * 2.0 + n1 * 0.40
+    # Flat Waterfront Quay terrace (Z=1.65m) for pier abutments, Tea House & waterfront houses
+    quay_m = box_mask(x, y, -30.5, -14.5, -35.0, 35.0, feather=2.2)
+    z_west = z_west * (1.0 - quay_m) + 1.65 * quay_m
+    # Flat Town plateau (Z=2.50m) for village houses, Blacksmith & main streets
+    town_m = box_mask(x, y, -60.0, -34.0, -66.0, 30.0, feather=4.0)
+    z_west = z_west * (1.0 - town_m) + 2.50 * town_m
+
+    # Flat Sect Leader Mansion plateau (Z=9.50m)
+    mansion_m = box_mask(x, y, -112.0, -67.5, -14.0, 32.0, feather=5.5)
+    z_west = z_west * (1.0 - mansion_m) + 9.50 * mansion_m
+
+    rim_w = 1.0 - smoothstep(-132.0, -108.0, x)
+    z_west += rim_w * (16.0 + n1 * 3.0 + n2 * 2.0)
+
+    z = max(z, -3.4 * (1.0 - west_land) + z_west * west_land)
+
+    # 2. North & North-West Towering Coastal Waterfall Cliffs (+25m to +35m)
+    cliff_n = smoothstep(40.0, 62.0, wy) * (1.0 - smoothstep(42.0, 82.0, wx))
+    z_cliff_n = 12.0 + smoothstep(56.0, 82.0, y) * 15.5 + smoothstep(95.0, 125.0, y) * 6.5 + n1 * 2.2 + n2 * 1.4
+    gorge_dist = abs(x + 28.0)
+    gorge_m = 1.0 - smoothstep(7.5, 20.0, gorge_dist)
+    if gorge_m > 0.01 and y > 36.0:
+        wf_profile = 25.0 * smoothstep(76.0, 90.0, y) + 11.8 * (smoothstep(45.0, 56.0, y) - smoothstep(76.0, 90.0, y))
+        z_cliff_n = z_cliff_n * (1.0 - gorge_m) + (wf_profile - 0.8) * gorge_m
+    z = max(z, z_cliff_n * cliff_n - 3.4 * (1.0 - cliff_n))
+
+    # Flat North-East Waterfall Overlook Terrace (Z=10.50m) for overlook cottages & Torii
+    overlook_m = box_mask(x, y, 14.0, 42.0, 54.0, 82.0, feather=6.0)
+    z = z * (1.0 - overlook_m) + 10.50 * overlook_m
+    peak_m = box_mask(wx, wy, -8.0, 42.0, 98.0, 134.0, feather=12.0)
+    z = max(z, (28.0 + n1 * 3.0) * peak_m - 3.4 * (1.0 - peak_m))
+
+    # 3. East Cliff Shrine Island Promontory
+    island_m = box_mask(wx, wy, 17.0, 58.0, -19.0, 34.0, feather=9.0)
+    shrine_shore = box_mask(x, y, 14.5, 34.0, -8.0, 14.0, feather=3.0)
+    island_m = max(island_m, shrine_shore)
+    z_isl = 2.15 + smoothstep(32.0, 54.0, x) * 6.2 + smoothstep(14.0, 34.0, y) * 3.0 + n1 * 0.5
+    land_m = box_mask(x, y, 14.0, 34.0, -8.0, 14.0, feather=3.5)
+    z_isl = z_isl * (1.0 - land_m) + 2.15 * land_m
+    z = max(z, z_isl * island_m - 3.4 * (1.0 - island_m))
+
+    # 4. South-East Sea Cave Coastal Headland
+    se_cliff = box_mask(wx, wy, 48.0, 118.0, -122.0, -48.0, feather=11.0)
+    z_se = 15.5 + n1 * 2.5 + n2 * 1.2
+    cave_ch = box_mask(x, y, 52.0, 66.0, -68.0, -40.0, feather=3.5)
+    z_se = z_se * (1.0 - cave_ch) - 2.0 * cave_ch
+    z = max(z, z_se * se_cliff - 3.4 * (1.0 - se_cliff))
+
+    # Ensure Central Harbour Channel stays open water
+    chan_m = box_mask(x, y, -13.5, 13.5, -45.0, 44.0, feather=3.0)
+    z = z * (1.0 - chan_m) + (-2.8) * chan_m
+
+    return z
+
+
+def is_cobblestone_road(x, y):
+    """Return True where cobblestone village streets / quay walkways run."""
+    # Harbour quay promenade
+    if -31.0 <= x <= -15.5 and -34.0 <= y <= 34.0:
+        return True
+    # Main east-west street from bridge to mansion stairs
+    if -56.0 <= x <= -15.5 and -5.0 <= y <= 5.0:
+        return True
+    # Plaza leading to Mansion Grand Stairway (Y=8.0)
+    if -56.0 <= x <= -46.0 and 0.0 <= y <= 13.0:
+        return True
+    # South village street
+    if -53.0 <= x <= -43.0 and -66.0 <= y <= 24.0:
+        return True
+    # Path to Blacksmith & Market
+    if -46.0 <= x <= -34.0 and -24.0 <= y <= 4.0:
+        return True
+    return False
+
+
+def build_280m_terrain_and_water(col, mats):
+    """Generate the 280m x 280m multi-material terrain mesh + water & waterfall meshes."""
+    N = 128
+    half = 140.0
+    step = (2.0 * half) / N
+
+    bm = bmesh.new()
+    grid = []
+    for i in range(N + 1):
+        row = []
+        x = -half + i * step
+        for j in range(N + 1):
+            y = -half + j * step
+            z = terrain_height(x, y)
+            row.append(bm.verts.new((x, y, z)))
+        grid.append(row)
+
+    # Material slots: 0=grass, 1=cliff, 2=sand, 3=stone(cobble)
+    for i in range(N):
+        for j in range(N):
+            v00, v10 = grid[i][j], grid[i + 1][j]
+            v11, v01 = grid[i + 1][j + 1], grid[i][j + 1]
+            f = bm.faces.new([v00, v10, v11, v01])
+            f.normal_update()
+            cx = (v00.co.x + v11.co.x) * 0.5
+            cy = (v00.co.y + v11.co.y) * 0.5
+            cz = (v00.co.z + v10.co.z + v11.co.z + v01.co.z) * 0.25
+            nz = f.normal.z
+            if is_cobblestone_road(cx, cy) and cz > 0.9:
+                f.material_index = 3
+            elif cz < 0.75:
+                f.material_index = 2
+            elif nz < 0.72 or cz > 16.5:
+                f.material_index = 1
+            else:
+                f.material_index = 0
+
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    uv_layer = bm.loops.layers.uv.verify()
+    for f in bm.faces:
+        for loop in f.loops:
+            co = loop.vert.co
+            loop[uv_layer].uv = (co.x * 0.14, co.y * 0.14) if f.normal.z > 0.55 else ((co.x + co.y) * 0.12, co.z * 0.12)
+
+    mesh = bpy.data.meshes.new("Zone01_Terrain_280m")
+    bm.to_mesh(mesh)
+    bm.free()
+    for poly in mesh.polygons:
+        poly.use_smooth = True
+    obj_terrain = bpy.data.objects.new("Zone01_Terrain_280m", mesh)
+    col.objects.link(obj_terrain)
+    obj_terrain.data.materials.append(mats["grass"])
+    obj_terrain.data.materials.append(mats["cliff"])
+    obj_terrain.data.materials.append(mats["sand"])
+    obj_terrain.data.materials.append(mats["stone"])
+
+    # Sea Cave Arch Rock Hood at SE Cove (X=59, Y=-54)
+    bm_cave = bmesh.new()
+    for side in (-1.0, 1.0):
+        add_box(bm_cave, (59.0 + side * 6.5, -55.0, 4.5), (5.5, 16.0, 11.0), (0, 0, side * 0.1))
+    add_box(bm_cave, (59.0, -56.0, 11.2), (18.5, 17.0, 5.5))
+    add_box(bm_cave, (59.0, -64.5, 5.0), (14.0, 2.5, 10.0))
+    finish_bmesh(bm_cave, "Zone01_SeaCave_CliffArch", col, mat=mats["cliff"], uv_scale=0.14)
+
+    # Glowing Sea Cave Crystals inside cave mouth (ref 13)
+    bm_crys = bmesh.new()
+    for cx, cy, cz, h in [(54.5, -56.0, 0.8, 2.2), (63.2, -57.5, 0.9, 2.5), (59.0, -62.0, 1.2, 3.0)]:
+        add_cylinder(bm_crys, (cx, cy, cz), (cx, cy, cz + h), 0.55, 0.08, segments=5)
+    finish_bmesh(bm_crys, "Zone01_SeaCave_Runes", col, mat=mats["seal_rune"])
+
+    # Water Plane (280m x 280m at Z=0.0) + Upper Plunge Pools
+    bm_water = bmesh.new()
+    add_box(bm_water, (0.0, 0.0, -0.05), (280.0, 280.0, 0.10))
+    # Mid waterfall pool at Z=11.4m & upper river at Z=24.8m
+    add_box(bm_water, (-28.0, 66.0, 11.3), (22.0, 20.0, 0.5))
+    add_box(bm_water, (-28.0, 106.0, 24.7), (18.0, 32.0, 0.5))
+    finish_bmesh(bm_water, "Zone01_Water_Ref", col, mat=mats["water_ref"], uv_scale=0.06)
+
+    # Two-Tiered Waterfall Ribbons at X=-28 sloped cleanly along cliff face (ref 04)
+    bm_wf = bmesh.new()
+    add_box(bm_wf, (-28.0, 82.0, 18.0), (13.0, 1.4, 15.5), (0.62, 0, 0))
+    add_box(bm_wf, (-28.0, 50.5, 5.6), (15.0, 1.4, 13.0), (0.62, 0, 0))
+    add_cylinder(bm_wf, (-28.0, 74.0, 11.4), (-28.0, 74.0, 11.7), 8.8, 8.8, 16)
+    add_cylinder(bm_wf, (-28.0, 42.5, 0.0), (-28.0, 42.5, 0.3), 9.6, 9.6, 16)
+    finish_bmesh(bm_wf, "Zone01_Waterfall_Ref", col, mat=mats["waterfall_ref"], smooth=True, uv_scale=0.15)
+
+    # Sculpted Coastal Boulders & Waterfall Gorge Cliff Buttresses (ref 04 & 05)
+    from zone01_arch_lib import add_sphere
+    bm_rocks = bmesh.new()
+    boulder_specs = [
+        (-36.5, 80.0, 16.0, 5.2, (1.2, 1.3, 2.2)), (-19.5, 80.0, 16.0, 5.2, (1.2, 1.3, 2.2)),
+        (-38.0, 52.0, 6.0, 5.0, (1.3, 1.4, 1.8)), (-18.0, 52.0, 6.0, 5.0, (1.3, 1.4, 1.8)),
+        (16.5, -13.0, 0.8, 3.2, (1.2, 1.3, 0.75)), (17.5, 17.5, 0.9, 3.4, (1.3, 1.2, 0.80)),
+        (48.0, -16.0, 1.0, 4.0, (1.3, 1.4, 0.85)), (38.0, -22.0, 0.6, 3.0, (1.2, 1.2, 0.70)),
+        (-16.0, -35.5, 0.8, 2.8, (1.2, 1.1, 0.72)), (-16.0, 34.5, 0.8, 2.8, (1.2, 1.1, 0.72)),
+    ]
+    for bx, by, bz, brad, bsc in boulder_specs:
+        add_sphere(bm_rocks, (bx, by, bz), brad, subdivisions=2, scale=bsc)
+    finish_bmesh(bm_rocks, "Zone01_Cliff_Boulders", col, mat=mats["cliff"], smooth=True, uv_scale=0.14)
+
+
+def build_grand_terrain_stairs(col, mats):
+    """Connect town streets -> Sect Mansion plateau (Z=9.5m) & Cliff Shrine trails."""
+    bm_stone = bmesh.new()
+    bm_glow = bmesh.new()
+    # Grand Stairway from Town Plaza (X=-53, Y=8, Z=2.50m) up to Sect Mansion Gate (X=-68, Y=8, Z=9.50m)
+    add_stairs(bm_stone, (-53.0, 8.0, 2.50), 6.4, 15.0, 7.00, 20, direction="-X")
+    for side in (-1.0, 1.0):
+        add_box(bm_stone, (-60.5, 8.0 + side * 3.55, 6.0), (15.6, 0.65, 3.4), (0, 0.435, 0))
+        add_stone_lantern(bm_stone, bm_glow, (-52.2, 8.0 + side * 3.8, 2.50), scale=1.0)
+        add_stone_lantern(bm_stone, bm_glow, (-67.8, 8.0 + side * 3.8, 9.50), scale=1.0)
+
+    # Stone Stairway up to North-East Waterfall Overlook (X=22, Y=38..54, Z=terrain -> 10.50m)
+    ov_z0 = terrain_height(22.0, 38.0)
+    add_stairs(bm_stone, (22.0, 38.0, ov_z0), 4.2, 16.0, 10.50 - ov_z0, 20, direction="+Y")
+    for side in (-1.0, 1.0):
+        add_stone_lantern(bm_stone, bm_glow, (22.0 + side * 2.5, 37.8, ov_z0), scale=0.95)
+        add_stone_lantern(bm_stone, bm_glow, (22.0 + side * 2.5, 54.4, 10.50), scale=0.95)
+
+    finish_bmesh(bm_stone, "Zone01_Grand_Stairs", col, mat=mats["stone"])
+    finish_bmesh(bm_glow, "Zone01_Stair_Lanterns", col, mat=mats["lantern_glow"])
+
+
+def export_collection_glb(col_name, filepath):
+    col = bpy.data.collections[col_name]
+    bpy.ops.object.select_all(action="DESELECT")
+    tris = 0
+    for obj in col.objects:
+        obj.select_set(True)
+        if obj.type == "MESH":
+            for p in obj.data.polygons:
+                tris += max(1, len(p.vertices) - 2)
+    os.makedirs(os.path.dirname(filepath), exist_ok=True)
+    bpy.ops.export_scene.gltf(
+        filepath=filepath,
+        export_format="GLB",
+        use_selection=True,
+        export_apply=True,
+        export_yup=True,
+        export_texcoords=True,
+        export_normals=True,
+        export_materials="EXPORT",
+    )
+    print(f"[EXPORT GLB] {os.path.basename(filepath)} -> objects={len(col.objects)}, tris={tris}")
+
+
+def export_hierarchy_glb(root_obj, filepath):
+    bpy.ops.object.select_all(action="DESELECT")
+    objs = [root_obj] + list(root_obj.children_recursive)
+    tris = 0
+    for o in objs:
+        o.select_set(True)
+        if o.type == "MESH":
+            for p in o.data.polygons:
+                tris += max(1, len(p.vertices) - 2)
+    os.makedirs(os.path.dirname(filepath), exist_ok=True)
+    bpy.ops.export_scene.gltf(
+        filepath=filepath,
+        export_format="GLB",
+        use_selection=True,
+        export_apply=True,
+        export_yup=True,
+        export_texcoords=True,
+        export_normals=True,
+        export_materials="EXPORT",
+    )
+    print(f"[EXPORT INTERIOR] {os.path.basename(filepath)} -> tris={tris}")
+
+
+def setup_sunlit_sky_and_lighting(col):
+    scene = bpy.context.scene
+    world = bpy.data.worlds.new("AnimeSunlitWorld")
+    scene.world = world
+    if hasattr(world, "use_nodes") and not world.use_nodes:
+        world.use_nodes = True
+    nt = world.node_tree
+    nt.nodes.clear()
+    out = nt.nodes.new("ShaderNodeOutputWorld")
+    bg = nt.nodes.new("ShaderNodeBackground")
+    sky = nt.nodes.new("ShaderNodeTexSky")
+    sky.sky_type = "HOSEK_WILKIE"
+    sky.sun_elevation = math.radians(38)
+    sky.sun_rotation = math.radians(135)
+    sky.turbidity = 2.2
+    bg.inputs["Strength"].default_value = 0.85
+    nt.links.new(sky.outputs["Color"], bg.inputs["Color"])
+    nt.links.new(bg.outputs["Background"], out.inputs["Surface"])
+
+    sun_data = bpy.data.lights.new("Sun_GoldenDay", type="SUN")
+    sun_data.energy = 3.6
+    sun_data.color = (1.0, 0.96, 0.88)
+    sun_data.angle = math.radians(1.8)
+    sun = bpy.data.objects.new("Sun_GoldenDay", sun_data)
+    sun.rotation_euler = (math.radians(50), math.radians(18), math.radians(-42))
+    col.objects.link(sun)
+
+
+def create_camera(name, col, loc, target, lens=30.0):
+    cam_data = bpy.data.cameras.new(name)
+    cam_data.type = "PERSP"
+    cam_data.lens = lens
+    cam_data.clip_end = 800.0
+    cam = bpy.data.objects.new(name, cam_data)
+    cam.location = Vector(loc)
+    cam.rotation_euler = (Vector(target) - cam.location).to_track_quat("-Z", "Y").to_euler()
+    col.objects.link(cam)
+    return cam
+
+
+def render_four_angles(cam_specs):
+    scene = bpy.context.scene
+    scene.render.engine = "CYCLES"
+    scene.cycles.device = "CPU"
+    scene.cycles.samples = 14
+    scene.cycles.use_denoising = True
+    scene.render.resolution_x = 960
+    scene.render.resolution_y = 540
+    scene.render.image_settings.file_format = "PNG"
+
+    tmp_dir = "/tmp/zone01_full_renders"
+    os.makedirs(tmp_dir, exist_ok=True)
+    os.makedirs(RENDER_DIR, exist_ok=True)
+
+    paths = []
+    for label, cam, fname in cam_specs:
+        out_p = os.path.join(tmp_dir, fname)
+        scene.camera = cam
+        scene.render.filepath = out_p
+        bpy.ops.render.render(write_still=True)
+        paths.append(out_p)
+        print(f"[RENDER] {label} -> {out_p}")
+
+    cmd = [
+        "ffmpeg", "-y",
+        "-i", paths[0], "-i", paths[1], "-i", paths[2], "-i", paths[3],
+        "-filter_complex",
+        (
+            "[0:v]drawtext=text='1. AERIAL ISOMETRIC (280x280m)':x=16:y=16:fontsize=24:fontcolor=white:box=1:boxcolor=black@0.6:boxborderw=6[v0];"
+            "[1:v]drawtext=text='2. HARBOUR EYE-LEVEL':x=16:y=16:fontsize=24:fontcolor=white:box=1:boxcolor=black@0.6:boxborderw=6[v1];"
+            "[2:v]drawtext=text='3. VILLAGE STREET EYE-LEVEL':x=16:y=16:fontsize=24:fontcolor=white:box=1:boxcolor=black@0.6:boxborderw=6[v2];"
+            "[3:v]drawtext=text='4. UPPER CLIFF SHRINE VIEW':x=16:y=16:fontsize=24:fontcolor=white:box=1:boxcolor=black@0.6:boxborderw=6[v3];"
+            "[v0][v1]hstack=inputs=2[top];[v2][v3]hstack=inputs=2[bot];[top][bot]vstack=inputs=2[out]"
+        ),
+        "-map", "[out]",
+        FINAL_RENDER,
+    ]
+    subprocess.run(cmd, check=True)
+    print(f"[DONE] Saved 4-angle full map check to {FINAL_RENDER}")
+
+
+def main():
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    texgen.generate_all_textures(TEX_DIR)
+    mats = load_painterly_materials(TEX_DIR)
+
+    # ------------------------------------------------------------------
+    # PART 1: Build FULL 280m x 280m Exterior World
+    # ------------------------------------------------------------------
+    col_world = bpy.data.collections.new("Zone01_Full_Exterior")
+    bpy.context.scene.collection.children.link(col_world)
+
+    build_280m_terrain_and_water(col_world, mats)
+    build_grand_terrain_stairs(col_world, mats)
+
+    # Grand Arch Bridge & Waterfront Piers (Z=0 water)
+    build_arch_bridge_and_piers(col_world, mats, location=(0.0, 0.0, 0.0), rot_z_deg=0.0)
+    # Extra South Boat Pier (ref 13)
+    bm_spier = bmesh.new()
+    add_box(bm_spier, (-13.5, -24.0, 1.05), (9.0, 3.6, 0.22))
+    for px in (-17.0, -13.5, -9.8):
+        for py in (-25.5, -22.5):
+            add_cylinder(bm_spier, (px, py, -2.5), (px, py, 1.5), 0.14, 0.13, 8)
+    finish_bmesh(bm_spier, "South_Boat_Pier", col_world, mat=mats["wood"])
+
+    # Docked Wooden Boats in Harbour & Sea Cave (ref 13)
+    for idx, (bx, by, brot) in enumerate([
+        (-2.5, 19.2, 18.0), (-4.0, 9.8, -12.0), (-8.5, -18.5, 32.0), (52.0, -44.0, -55.0)
+    ]):
+        build_wooden_boat(col_world, mats, f"Harbour_Boat_{idx+1:02d}", (bx, by, 0.05), brot)
+
+    # East Cliff Shrine Complex (ref 03)
+    shrine_z = terrain_height(28.0, 8.0)
+    build_cliff_shrine_complex(col_world, mats, location=(28.0, 8.0, shrine_z), rot_z_deg=-48.0)
+
+    # Mid-West Elevated Sect Leader Mansion Compound (ref 07)
+    build_sect_mansion_compound(col_world, mats, location=(-86.0, 8.0, 9.50), rot_z_deg=90.0)
+
+    # Distinct Town Tea House & Tavern (ref 10) on flat waterfront quay (Z=1.65m)
+    build_tea_house_tavern(col_world, mats, location=(-25.5, 16.5, terrain_height(-25.5, 16.5)), rot_z_deg=90.0)
+
+    # Distinct Blacksmith Forge & Market Stalls (ref 14) on flat town plateau (Z=2.50m)
+    build_blacksmith_and_stalls(col_world, mats, location=(-38.0, -14.0, terrain_height(-38.0, -14.0)), rot_z_deg=90.0)
+
+    # 14 Modular Village Houses across Waterfront, Main Street, South Village & Waterfall Overlook
+    house_placements = [
+        (-25.5, -9.5, 90.0, 1.0, 0),
+        (-25.5, -24.5, 85.0, 0.96, 1),
+        (-38.0, 25.0, 0.0, 1.0, 0),
+        (-47.5, 16.5, 0.0, 1.05, 1),
+        (-49.0, 26.5, 180.0, 0.95, 2),
+        (-42.0, -30.0, 90.0, 1.0, 0),
+        (-55.0, -18.0, -90.0, 1.0, 1),
+        (-56.0, -32.0, -90.0, 0.95, 0),
+        (-41.0, -45.0, 90.0, 1.02, 1),
+        (-56.0, -46.0, -90.0, 0.98, 2),
+        (-42.0, -60.0, 80.0, 1.0, 0),
+        (-56.0, -60.0, -85.0, 1.0, 1),
+        # Upper Waterfall Overlook Cottages (ref 04 & 05) on flat overlook terrace (Z=10.50m)
+        (20.5, 66.0, 15.0, 0.92, 2),
+        (33.5, 72.0, -18.0, 0.90, 1),
+    ]
+    for idx, (hx, hy, hrot, hsc, hvar) in enumerate(house_placements):
+        hz = terrain_height(hx, hy)
+        build_village_house(col_world, mats, f"Village_House_{idx+1:02d}", (hx, hy, hz), hrot, hsc, hvar)
+
+    # Street Torii Gates (ref 01 & 04)
+    bm_t_red, bm_t_roof, bm_t_st, bm_t_gd, bm_t_rn = bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new()
+    for tx, ty, trot in [(-35.5, 0.0, 90.0), (-48.5, -22.0, 0.0), (22.0, 56.0, 0.0)]:
+        build_torii_gate(bm_t_red, bm_t_roof, bm_t_st, bm_t_gd, bm_t_rn, (tx, ty, terrain_height(tx, ty)), 4.6, 4.5, trot)
+    finish_bmesh(bm_t_red, "Street_Torii_Red", col_world, mat=mats["shrine_red"])
+    finish_bmesh(bm_t_roof, "Street_Torii_Cap", col_world, mat=mats["roof"])
+    finish_bmesh(bm_t_st, "Street_Torii_Base", col_world, mat=mats["stone"])
+    finish_bmesh(bm_t_gd, "Street_Torii_Gold", col_world, mat=mats["gold"])
+    finish_bmesh(bm_t_rn, "Street_Torii_Runes", col_world, mat=mats["seal_rune"])
+
+    # Lush Sakura Tree Forest + Coastal Pines across the 280m x 280m Map
+    sakura_spots = [
+        (-20.0, -13.0, 1.05), (-25.5, 28.0, 1.1), (-33.5, 7.0, 0.95), (-45.0, -8.0, 1.0), (-44.0, -22.0, 0.95),
+        (-36.0, -38.0, 1.15), (-52.0, -39.0, 1.05), (-48.0, -53.0, 1.0), (-62.0, -14.0, 1.1), (-68.0, 26.0, 1.15),
+        (-76.0, -13.0, 1.1), (-96.0, -13.0, 1.2), (-98.0, 28.0, 1.15), (-72.0, 32.0, 1.05), (-108.0, 12.0, 1.2),
+        (17.5, 16.0, 0.98), (38.0, 22.0, 1.15), (42.0, -4.0, 1.05), (22.0, -12.0, 0.95), (48.0, 14.0, 1.1),
+        (-12.0, 48.0, 1.1), (-46.0, 52.0, 1.15), (15.0, 62.0, 1.1), (40.0, 64.0, 1.05), (28.0, 79.0, 1.2),
+        (-65.0, 58.0, 1.15), (-85.0, 65.0, 1.25), (62.0, -74.0, 1.1), (82.0, -62.0, 1.15), (-65.0, -68.0, 1.1),
+    ]
+    rng = random.Random(2026)
+    for idx, (sx, sy, ssc) in enumerate(sakura_spots):
+        sz = terrain_height(sx, sy)
+        build_sakura_tree(col_world, mats, f"Sakura_Tree_{idx+1:02d}", (sx, sy, sz), rng.uniform(0, 360), ssc, seed=100 + idx)
+
+    pine_spots = [
+        (46, 28, 1.2), (52, 2, 1.1), (18, 26, 1.0), (-58, 46, 1.3), (-16, 62, 1.25),
+        (-42, 74, 1.3), (-10, 92, 1.4), (16, 98, 1.35), (46, 86, 1.25), (72, -88, 1.3),
+        (92, -76, 1.35), (56, -92, 1.2), (-108, -22, 1.3), (-115, 34, 1.4), (-74, -46, 1.2),
+    ]
+    for idx, (px, py, psc) in enumerate(pine_spots):
+        pz = terrain_height(px, py)
+        build_coastal_pine(col_world, mats, f"Coastal_Pine_{idx+1:02d}", (px, py, pz), rng.uniform(0, 360), psc)
+
+    # Export Full Exterior World GLB
+    export_collection_glb("Zone01_Full_Exterior", os.path.join(GLB_DIR, "Zone01_Terrain_And_Props.glb"))
+
+    # ------------------------------------------------------------------
+    # PART 2: Build & Export 6 Separate High-Detail Interior GLBs
+    # ------------------------------------------------------------------
+    col_int = bpy.data.collections.new("Zone01_Interiors")
+    bpy.context.scene.collection.children.link(col_int)
+    col_int.hide_render = True
+
+    interiors = [
+        ("Cliff_Shrine_Interior.glb", build_cliff_shrine_interior(col_int, mats)),
+        ("Sect_Council_Hall.glb", build_sect_council_hall(col_int, mats)),
+        ("Sect_Private_Study.glb", build_sect_private_study(col_int, mats)),
+        ("Tavern_Interior.glb", build_tavern_interior(col_int, mats)),
+        ("Indoor_Dojo.glb", build_indoor_dojo(col_int, mats)),
+        ("Warrior_Dormitory.glb", build_warrior_dormitory(col_int, mats)),
+    ]
+    for fname, root_obj in interiors:
+        export_hierarchy_glb(root_obj, os.path.join(INT_DIR, fname))
+
+    # ------------------------------------------------------------------
+    # PART 3: Render 4-Angle Full Map Check
+    # ------------------------------------------------------------------
+    col_cam = bpy.data.collections.new("Zone01_Cameras")
+    bpy.context.scene.collection.children.link(col_cam)
+    setup_sunlit_sky_and_lighting(col_cam)
+
+    cam_aerial = create_camera("Cam_AerialIso", col_cam, loc=(72.0, -86.0, 74.0), target=(-16.0, 12.0, 6.0), lens=28.0)
+    cam_harbour = create_camera("Cam_HarbourEye", col_cam, loc=(-12.0, -30.0, 4.2), target=(8.0, 10.0, 5.5), lens=24.0)
+    street_z = terrain_height(-46.0, 0.0) + 2.10
+    cam_street = create_camera("Cam_VillageStreet", col_cam, loc=(-46.0, 0.0, street_z), target=(-6.0, 0.0, 3.8), lens=26.0)
+    cam_shrine = create_camera("Cam_CliffShrineView", col_cam, loc=(35.0, -12.0, 13.0), target=(-26.0, 18.0, 6.0), lens=24.0)
+
+    render_four_angles([
+        ("Aerial", cam_aerial, "01_aerial.png"),
+        ("Harbour", cam_harbour, "02_harbour.png"),
+        ("Street", cam_street, "03_street.png"),
+        ("Shrine", cam_shrine, "04_shrine.png"),
+    ])
+
+
+if __name__ == "__main__":
+    main()
