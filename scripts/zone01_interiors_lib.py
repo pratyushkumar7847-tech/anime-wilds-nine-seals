@@ -85,10 +85,11 @@ def build_cliff_shrine_interior(col, mats):
     for y_rope in (-6.25, 6.25):
         add_cylinder(bm_gold, (-2.6, y_rope, 3.35), (2.6, y_rope, 3.35), 0.16, 0.16, 8)
 
-    # Central Stepped Stone Altar + Glowing Nine-Seals Pedestal (ref 06!)
+    # Raised Altar & Sect Council Dais use smooth RampCol wedges so player never snags
+    bm_ramp_shrine = bmesh.new()
     add_box(bm_stone, (0, 0.6, 0.22), (4.6, 4.6, 0.44))
     add_box(bm_stone, (0, 0.6, 0.58), (3.4, 3.4, 0.32))
-    add_stairs(bm_stone, (0, -2.5, 0.0), 2.2, 0.85, 0.68, 3, direction="+Y")
+    add_stairs(bm_stone, (0, -2.5, 0.0), 2.2, 0.85, 0.68, 3, direction="+Y", bm_ramp=bm_ramp_shrine)
     # Pedestal & Glowing Seal Core
     add_box(bm_stone, (0, 0.6, 1.25), (1.35, 1.35, 1.15))
     add_box(bm_rune, (0, 0.6, 1.30), (1.42, 1.42, 0.62))
@@ -113,6 +114,7 @@ def build_cliff_shrine_interior(col, mats):
     finish_bmesh(bm_gold, "ShrineInt_GoldBrass", col, parent=root, mat=mats["gold"])
     finish_bmesh(bm_rune, "ShrineInt_SealRunes", col, parent=root, mat=mats["seal_rune"])
     finish_bmesh(bm_glow, "ShrineInt_Lanterns", col, parent=root, mat=mats["lantern_glow"])
+    finish_bmesh(bm_ramp_shrine, "ShrineInt_RampCol", col, parent=root, mat=mats["ramp_col"], hide_render=True)
     return root
 
 
@@ -134,9 +136,10 @@ def build_sect_council_hall(col, mats):
     _add_tatami_grid(bm_tatami, bm_wood, 0, 0, 0.0, 8, 12, 1.85, 1.05)
     _add_interior_shell(bm_wood, bm_dark, bm_plaster, bm_glow, w=18.0, d=15.0, h=5.4, pillar_mat_bm=bm_red, door_w=3.0)
 
-    # Raised Sect Leader Throne Dais at back (+Y = +5.2)
+    # Raised Sect Leader Throne Dais at back (+Y = +5.2) + smooth RampCol
+    bm_ramp_council = bmesh.new()
     add_box(bm_wood, (0, 5.2, 0.35), (10.5, 4.0, 0.70))
-    add_stairs(bm_wood, (0, 2.3, 0.0), 4.2, 0.95, 0.70, 3, direction="+Y")
+    add_stairs(bm_wood, (0, 2.3, 0.0), 4.2, 0.95, 0.70, 3, direction="+Y", bm_ramp=bm_ramp_council)
     # Carved Throne Chair + Side Tables
     add_box(bm_dark, (0, 5.5, 1.10), (1.3, 1.1, 0.8))
     add_box(bm_dark, (0, 6.0, 1.95), (1.3, 0.2, 1.7))
@@ -167,6 +170,7 @@ def build_sect_council_hall(col, mats):
     finish_bmesh(bm_gold, "Council_Gold", col, parent=root, mat=mats["gold"])
     finish_bmesh(bm_glow, "Council_Lanterns", col, parent=root, mat=mats["lantern_glow"])
     finish_bmesh(bm_roof, "Council_Canopy", col, parent=root, mat=mats["roof"], smooth=True, edge_split_deg=35)
+    finish_bmesh(bm_ramp_council, "Council_RampCol", col, parent=root, mat=mats["ramp_col"], hide_render=True)
     return root
 
 

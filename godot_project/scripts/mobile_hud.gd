@@ -23,11 +23,6 @@ func _ready() -> void:
 	if not player_path.is_empty():
 		_player = get_node_or_null(player_path) as PlayerController
 	interact_btn.visible = false
-	interact_btn.pressed.connect(func():
-		if _player:
-			_player.interact_nearby()
-		portal_requested.emit()
-	)
 	jump_btn.pressed.connect(func():
 		if _player:
 			_player.trigger_jump()

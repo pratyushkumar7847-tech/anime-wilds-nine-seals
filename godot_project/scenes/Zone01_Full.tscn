@@ -1,4 +1,4 @@
-[gd_scene load_steps=17 format=3]
+[gd_scene load_steps=20 format=3]
 
 [ext_resource type="Script" path="res://scripts/zone01_world.gd" id="1_world"]
 [ext_resource type="PackedScene" path="res://assets/zone01/Zone01_Terrain_And_Props.glb" id="2_map"]
@@ -82,6 +82,28 @@ content_margin_top = 6.0
 content_margin_right = 14.0
 content_margin_bottom = 6.0
 
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_sakura"]
+emission_shape = 3
+emission_box_extents = Vector3(55, 14, 55)
+direction = Vector3(0.45, -1, 0.2)
+spread = 28.0
+initial_velocity_min = 1.4
+initial_velocity_max = 2.8
+gravity = Vector3(0.15, -0.45, 0.08)
+angular_velocity_min = -90.0
+angular_velocity_max = 90.0
+scale_min = 0.7
+scale_max = 1.35
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_petal"]
+cull_mode = 2
+shading_mode = 0
+albedo_color = Color(1, 0.78, 0.88, 0.92)
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_petal"]
+material = SubResource("StandardMaterial3D_petal")
+size = Vector2(0.14, 0.09)
+
 [node name="Zone01_Full" type="Node3D"]
 script = ExtResource("1_world")
 
@@ -98,6 +120,14 @@ directional_shadow_max_distance = 140.0
 [node name="ExteriorWorld" type="Node3D" parent="."]
 
 [node name="Zone01Map" parent="ExteriorWorld" instance=ExtResource("2_map")]
+
+[node name="SakuraPetals" type="GPUParticles3D" parent="ExteriorWorld"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -28, 16, 0)
+amount = 90
+lifetime = 9.0
+visibility_aabb = AABB(-70, -20, -70, 140, 45, 140)
+process_material = SubResource("ParticleProcessMaterial_sakura")
+draw_pass_1 = SubResource("PlaneMesh_petal")
 
 [node name="InteriorsRoot" type="Node3D" parent="."]
 
@@ -200,6 +230,7 @@ theme_override_styles/pressed = SubResource("StyleBoxFlat_btn_pressed")
 text = "RUN"
 
 [node name="InteractButton" type="Button" parent="MobileHUD/TouchLayer"]
+visible = false
 layout_mode = 1
 anchors_preset = 3
 anchor_left = 1.0

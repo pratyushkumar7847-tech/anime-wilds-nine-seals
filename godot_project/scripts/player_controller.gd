@@ -18,11 +18,15 @@ var _yaw: float = 0.0
 var _pitch: float = -0.32
 var _run_phase: float = 0.0
 var _nearby_portal: Node = null
+var _portal_cooldown: float = 0.0
+var _last_safe_pos: Vector3 = Vector3(-24.0, 2.25, 0.0)
 
 
 func _ready() -> void:
 	floor_max_angle = deg_to_rad(52.0)
-	floor_snap_length = 0.45
+	floor_snap_length = 0.40
+	floor_stop_on_slope = true
+	floor_constant_speed = true
 	_yaw = rotation.y
 	visual_root.rotation.y = _yaw
 	cam_pivot.top_level = true
@@ -166,6 +170,23 @@ func set_sprint(active: bool) -> void:
 	touch_sprint = active
 
 
+func start_portal_cooldown(seconds: float) -> void:
+	_portal_cooldown = max(_portal_cooldown, seconds)
+
+
+func can_use_portal() -> bool:
+	return _portal_cooldown <= 0.0
+
+
+func set_facing_yaw(yaw_rad: float) -> void:
+	_yaw = yaw_rad
+	if visual_root:
+		visual_root.rotation.y = yaw_rad
+	if cam_pivot:
+		cam_pivot.global_position = global_position + Vector3(0.0, 1.55, 0.0)
+		cam_pivot.rotation = Vector3(_pitch, _yaw, 0.0)
+
+
 func set_nearby_portal(portal: Node) -> void:
 	_nearby_portal = portal
 
@@ -176,6 +197,17 @@ func interact_nearby() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if _portal_cooldown > 0.0:
+		_portal_cooldown = max(0.0, _portal_cooldown - delta)
+
+	if is_on_floor() and global_position.y > 0.2:
+		_last_safe_pos = global_position
+
+	# Void fall safety net (recovers to last solid floor if ever out-of-bounds)
+	if global_position.y < -10.0:
+		velocity = Vector3.ZERO
+		global_position = _last_safe_pos + Vector3(0.0, 0.6, 0.0)
+
 	if not is_on_floor():
 		velocity.y -= gravity * delta
 
