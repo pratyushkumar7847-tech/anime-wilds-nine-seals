@@ -108,7 +108,7 @@ func _spawn_exterior_door_portals() -> void:
 		[
 			"Indoor_Dojo", "Sect Dojo",
 			Vector3(-95.00, 12.10, -0.40), 180.0,
-			Vector3(-95.00, 12.10, -3.80), 2.35, 2.65, "shoji"
+			Vector3(-87.50, 12.10, -2.50), 2.35, 2.65, "shoji"
 		],
 		[
 			"Warrior_Dormitory", "Village Inn / Dorm",
@@ -225,13 +225,13 @@ func _exit_to_exterior(_portal: DoorPortal) -> void:
 	exterior_root.process_mode = Node.PROCESS_MODE_INHERIT
 	_set_exterior_colliders_enabled(true)
 
-	# Snap safely onto verified exterior ground in front of doorway
+	# Snap safely onto verified exterior ground in front of doorway (cast from +1.2m so overhead roofs are never hit)
 	var spawn_pos := _pending_return_pos
 	var space_state := get_world_3d().direct_space_state
 	if space_state != null:
 		var q := PhysicsRayQueryParameters3D.create(
-			spawn_pos + Vector3(0.0, 5.0, 0.0),
-			spawn_pos + Vector3(0.0, -5.0, 0.0)
+			spawn_pos + Vector3(0.0, 1.2, 0.0),
+			spawn_pos + Vector3(0.0, -4.0, 0.0)
 		)
 		q.exclude = [player.get_rid()]
 		var hit := space_state.intersect_ray(q)
