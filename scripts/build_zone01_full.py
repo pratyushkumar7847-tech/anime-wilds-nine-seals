@@ -34,6 +34,7 @@ import gen_zone01_textures as texgen
 from zone01_arch_lib import (
     make_empty, load_painterly_materials, finish_bmesh,
     add_box, add_cylinder, add_stairs, add_ramp_wedge, add_stone_lantern, add_faceted_rock,
+    add_wooden_market_stall, add_ceramic_jar,
     build_torii_gate, build_arch_bridge_and_piers, build_cliff_shrine_complex,
     build_sect_mansion_compound, build_village_house, build_tea_house_tavern,
     build_blacksmith_and_stalls, build_wooden_boat, build_sakura_tree, build_coastal_pine,
@@ -41,7 +42,7 @@ from zone01_arch_lib import (
 from zone01_interiors_lib import (
     build_cliff_shrine_interior, build_sect_council_hall,
     build_sect_private_study, build_tavern_interior,
-    build_indoor_dojo, build_warrior_dormitory,
+    build_indoor_dojo, build_warrior_dormitory, build_hero_home_interior,
 )
 
 
@@ -91,7 +92,7 @@ def terrain_height(x, y):
     quay_m = box_mask(x, y, -30.5, -14.5, -35.0, 35.0, feather=2.2)
     z_west = z_west * (1.0 - quay_m) + 1.65 * quay_m
     # Flat Town plateau (Z=2.50m) for village houses, Blacksmith & main streets
-    town_m = box_mask(x, y, -62.5, -34.0, -66.0, 30.0, feather=4.0)
+    town_m = box_mask(x, y, -64.5, -34.0, -66.0, 30.0, feather=4.0)
     z_west = z_west * (1.0 - town_m) + 2.50 * town_m
 
     # Flat Sect Leader Mansion plateau (Z=9.50m)
@@ -131,7 +132,7 @@ def terrain_height(x, y):
     # 4. South-East Sea Cave Coastal Headland
     se_cliff = box_mask(wx, wy, 48.0, 118.0, -122.0, -48.0, feather=11.0)
     z_se = 15.5 + n1 * 2.5 + n2 * 1.2
-    cave_ch = box_mask(x, y, 52.0, 66.0, -68.0, -40.0, feather=3.5)
+    cave_ch = box_mask(x, y, 50.0, 68.0, -68.0, -36.0, feather=3.5)
     z_se = z_se * (1.0 - cave_ch) - 2.0 * cave_ch
     z = max(z, z_se * se_cliff - 3.4 * (1.0 - se_cliff))
 
@@ -267,6 +268,10 @@ def build_280m_terrain_and_water(col, mats):
         (48.0, 12.0, 3.0, (5.6, 5.0, 4.8), 30), (36.0, 25.0, 2.4, (4.8, 4.4, 4.0), 31),
         (-16.0, -35.5, 0.8, (3.0, 2.8, 2.0), 32), (-16.0, 34.5, 0.8, (3.0, 2.8, 2.0), 33),
         (-4.0, 40.0, 0.5, (2.6, 2.4, 1.4), 34), (-38.0, 39.0, 0.4, (2.8, 2.4, 1.5), 35),
+        # Coastal submerged & surf boulders near bridge piers & East Shrine cliff (refs 02 & 03)
+        (11.0, -7.5, 0.1, (2.4, 2.2, 1.5), 36), (17.5, -11.0, 0.3, (2.8, 2.5, 1.8), 37),
+        (25.0, -15.5, 0.2, (3.2, 2.8, 2.0), 38), (3.5, -7.0, -0.5, (1.6, 1.4, 0.9), 39),
+        (-5.5, -6.5, -0.5, (1.5, 1.3, 0.8), 40),
     ]
     for bx, by, bz, bsc, bsd in rock_specs:
         add_faceted_rock(bm_rocks, (bx, by, bz), bsc, seed=bsd)
@@ -493,11 +498,11 @@ def main():
             add_cylinder(bm_spier, (px, py, -2.5), (px, py, 1.5), 0.14, 0.13, 8)
     finish_bmesh(bm_spier, "South_Boat_Pier", col_world, mat=mats["wood"])
 
-    # Docked Wooden Boats in Harbour & Sea Cave (ref 13)
-    for idx, (bx, by, brot) in enumerate([
-        (-2.5, 19.2, 18.0), (-4.0, 9.8, -12.0), (-8.5, -18.5, 32.0), (52.0, -44.0, -55.0)
+    # Docked Wooden Boats in Harbour & Sea Cave (refs 02 & 13: moored boats furled, open-bay boat unfurled)
+    for idx, (bx, by, brot, furled) in enumerate([
+        (-2.5, 19.2, 18.0, True), (-4.0, 9.8, -12.0, True), (-8.5, -18.5, 32.0, True), (52.0, -44.0, -55.0, False)
     ]):
-        build_wooden_boat(col_world, mats, f"Harbour_Boat_{idx+1:02d}", (bx, by, 0.05), brot)
+        build_wooden_boat(col_world, mats, f"Harbour_Boat_{idx+1:02d}", (bx, by, 0.05), brot, furled=furled)
 
     # East Cliff Shrine Complex (ref 03)
     shrine_z = terrain_height(28.0, 8.0)
@@ -510,40 +515,68 @@ def main():
     build_tea_house_tavern(col_world, mats, location=(-25.5, 16.5, terrain_height(-25.5, 16.5)), rot_z_deg=90.0)
 
     # Distinct Blacksmith Forge & Market Stalls (ref 14) facing -X onto South Village Street
-    build_blacksmith_and_stalls(col_world, mats, location=(-40.5, -13.0, terrain_height(-40.5, -13.0)), rot_z_deg=-90.0)
+    build_blacksmith_and_stalls(col_world, mats, location=(-40.5, -20.0, terrain_height(-40.5, -20.0)), rot_z_deg=-90.0)
 
-    # 14 Modular Village Houses across Waterfront, Main Plaza, South Street & Waterfall Overlook
+    # Modular Village Houses across Waterfront, Main Street (ref 01), North Plaza, South Street & Overlook
     # NOTE: Local front is -Y; rot_z=0 faces -Y (South), +90 faces +X (East), -90 faces -X (West), 180 faces +Y (North)
     house_placements = [
-        (-25.5, -9.5, 90.0, 1.0, 0),    # Waterfront facing East (+X) toward harbour quay
-        (-25.5, -24.5, 85.0, 0.96, 1),  # Waterfront facing East (+X) toward South Boat Pier
-        (-38.0, 25.0, 0.0, 1.0, 0),     # North Plaza East facing South (-Y) toward street
-        (-47.5, 16.5, 0.0, 1.05, 1),    # House_04 (Warrior Dormitory) facing South (-Y) toward plaza
-        (-56.5, 21.0, 90.0, 0.95, 2),   # North Plaza West facing East (+X) toward plaza
-        (-41.5, -30.0, -90.0, 1.0, 0),  # South Street East side facing West (-X) toward street
-        (-55.5, -18.0, 90.0, 1.0, 1),   # South Street West side facing East (+X) toward street
-        (-56.0, -32.0, 90.0, 0.95, 0),  # South Street West side facing East (+X) toward street
-        (-41.0, -45.0, -90.0, 1.02, 1), # South Street East side facing West (-X) toward street
-        (-56.0, -46.0, 90.0, 0.98, 2),  # South Street West side facing East (+X) toward street
-        (-41.5, -60.0, -82.0, 1.0, 0),  # South Street East side facing West (-X) toward street
-        (-56.0, -60.0, 85.0, 1.0, 1),   # South Street West side facing East (+X) toward street
+        (-25.5, -9.5, 90.0, 1.0, 0),    # 01: Waterfront facing East (+X) toward harbour quay
+        (-25.5, -24.5, 85.0, 0.96, 1),  # 02: Waterfront facing East (+X) toward South Boat Pier
+        (-38.0, 25.0, 0.0, 1.0, 0),     # 03: North Plaza East facing South (-Y) toward street
+        (-49.5, 19.5, 0.0, 1.05, 1),    # 04: Warrior Dormitory facing South (-Y) toward plaza
+        (-58.5, 22.0, 90.0, 0.95, 2),   # 05: North Plaza West facing East (+X) toward plaza
+        (-41.5, -32.5, -90.0, 1.0, 0),  # 06: South Street East side facing West (-X) toward street
+        (-55.5, -18.0, 90.0, 1.0, 1),   # 07: South Street West side facing East (+X) toward street
+        (-56.0, -32.0, 90.0, 0.95, 0),  # 08: South Street West side facing East (+X) toward street
+        (-41.0, -47.0, -90.0, 1.02, 1), # 09: South Street East side facing West (-X) toward street
+        (-56.0, -46.0, 90.0, 0.98, 2),  # 10: South Street West side facing East (+X) toward street
+        (-41.5, -61.0, -82.0, 1.0, 0),  # 11: South Street East side facing West (-X) toward street
+        (-56.0, -60.0, 85.0, 1.0, 1),   # 12: South Street West side facing East (+X) toward street
         # Upper Waterfall Overlook Cottages (ref 04 & 05) facing South (-Y) toward Overlook terrace & bay
-        (20.5, 66.0, 15.0, 0.92, 2),
-        (33.5, 72.0, -18.0, 0.90, 1),
+        (20.5, 66.0, 15.0, 0.92, 2),    # 13
+        (33.5, 72.0, -18.0, 0.90, 1),   # 14
+        # Main Harbour Street Foreground Flanking Houses (ref 01!) facing inward onto Y=0 street
+        (-41.5, 8.5, 0.0, 1.0, 0),      # 15: Left street 2-story house with balcony
+        (-41.5, -8.2, 180.0, 1.0, 1),   # 16: Right street 2-story house with kara-hafu porch
     ]
     for idx, (hx, hy, hrot, hsc, hvar) in enumerate(house_placements):
         hz = terrain_height(hx, hy)
+        pkey = "Hero_Home_Interior" if idx == 0 else ("Warrior_Dormitory" if idx == 3 else None)
         build_village_house(
             col_world, mats, f"Village_House_{idx+1:02d}",
             (hx, hy, hz), hrot, hsc, hvar,
             has_door_alcove=True,
-            portal_door_key=("Warrior_Dormitory" if idx == 3 else None),
+            portal_door_key=pkey,
         )
+
+    # Ref 01 Main Street Terrace Railings (with gaps at front steps), Stone Lanterns, Ceramic Jars & Market Stall
+    bm_st_wood, bm_st_dark, bm_st_glow, bm_st_green, bm_st_stone = bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new()
+    sz_st = 2.50
+    # Left & Right side railings leaving clean doorway step openings
+    for ry, segs in [(3.85, [(-46.5, -44.2), (-41.2, -36.5)]), (-3.85, [(-46.5, -41.8), (-38.8, -36.5)])]:
+        for x0, x1 in segs:
+            add_box(bm_st_dark, (0.5 * (x0 + x1), ry, sz_st + 0.85), (x1 - x0, 0.10, 0.10))
+            add_box(bm_st_dark, (0.5 * (x0 + x1), ry, sz_st + 0.45), (x1 - x0, 0.08, 0.08))
+            n_p = max(2, int((x1 - x0) / 1.6))
+            for k in range(n_p + 1):
+                px = x0 + (x1 - x0) * (k / n_p)
+                add_box(bm_st_dark, (px, ry, sz_st + 0.48), (0.12, 0.12, 0.96))
+    for sy_side in (-1.0, 1.0):
+        add_stone_lantern(bm_st_stone, bm_st_glow, (-36.8, sy_side * 2.85, sz_st), scale=0.92)
+        add_stone_lantern(bm_st_stone, bm_st_glow, (-47.2, sy_side * 2.85, sz_st), scale=0.92)
+    add_wooden_market_stall(bm_st_wood, bm_st_dark, bm_st_glow, bm_st_green, (-37.2, 5.2, sz_st), rot_z_deg=0.0)
+    add_ceramic_jar(bm_st_dark, (-39.4, 5.1, sz_st), scale=0.95)
+    add_ceramic_jar(bm_st_dark, (-38.8, 5.4, sz_st), scale=0.80)
+    finish_bmesh(bm_st_wood, "Street_Stall_Wood", col_world, mat=mats["wood"])
+    finish_bmesh(bm_st_dark, "Street_Railings_And_Jars", col_world, mat=mats["wood_dark"])
+    finish_bmesh(bm_st_glow, "Street_Prop_Lanterns", col_world, mat=mats["lantern_glow"])
+    finish_bmesh(bm_st_green, "Street_Produce_Foliage", col_world, mat=mats["pine"])
+    finish_bmesh(bm_st_stone, "Street_Stone_Lanterns", col_world, mat=mats["stone"])
 
     # Street Torii Gates with shimenawa ropes & glowing lanterns (ref 01 & 04)
     bm_t_red, bm_t_roof, bm_t_st, bm_t_gd, bm_t_rn = bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new()
     bm_t_rope, bm_t_shide, bm_t_glow = bmesh.new(), bmesh.new(), bmesh.new()
-    for tx, ty, trot in [(-35.5, 0.0, 90.0), (-48.5, -22.0, 0.0), (22.0, 56.0, 0.0)]:
+    for tx, ty, trot in [(-34.0, 0.0, 90.0), (-48.5, -26.0, 0.0), (22.0, 56.0, 0.0)]:
         build_torii_gate(
             bm_t_red, bm_t_roof, bm_t_st, bm_t_gd, bm_t_rn,
             (tx, ty, terrain_height(tx, ty)), 4.6, 4.6, trot,
@@ -598,9 +631,13 @@ def main():
         ("Tavern_Interior.glb", build_tavern_interior(col_int, mats)),
         ("Indoor_Dojo.glb", build_indoor_dojo(col_int, mats)),
         ("Warrior_Dormitory.glb", build_warrior_dormitory(col_int, mats)),
+        ("Hero_Home_Interior.glb", build_hero_home_interior(col_int, mats)),
     ]
     for fname, root_obj in interiors:
         export_hierarchy_glb(root_obj, os.path.join(INT_DIR, fname))
+
+    if "--export-only" in sys.argv:
+        return
 
     # ------------------------------------------------------------------
     # PART 3: Render 4-Angle Full Map Check

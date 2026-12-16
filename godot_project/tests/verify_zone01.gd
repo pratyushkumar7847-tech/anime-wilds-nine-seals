@@ -36,11 +36,11 @@ func _initialize() -> void:
 	var body_count := map_node.find_children("*", "StaticBody3D", true, false).size()
 	print("[EXTERIOR OK] meshes=", mesh_count, " colliders=", body_count, " player_pos=", player.global_position)
 
-	# 3. Smoke-test entering and exiting every 3D DoorPortal (and verify no void-fall on exit)
+	# 3. Verify exterior portals (5 exterior doors; Mansion has ONLY 1 exterior entrance)
 	var portals := scene_inst.get_node("ExteriorWorld").find_children("*", "DoorPortal", true, false)
-	print("[PORTALS FOUND] ", portals.size())
-	if portals.size() < 6:
-		push_error("Expected 6 exterior door portals")
+	print("[EXTERIOR PORTALS FOUND] ", portals.size())
+	if portals.size() != 5:
+		push_error("Expected 5 exterior door portals (1 on 3-in-1 Mansion + 4 others), got " + str(portals.size()))
 		quit(1)
 		return
 
@@ -49,18 +49,48 @@ func _initialize() -> void:
 		portal.activate(player)
 		await process_frame
 		await process_frame
-		var int_children := scene_inst.get_node("InteriorsRoot").get_child_count()
-		if int_children != 1:
+		var int_root := scene_inst.get_node("InteriorsRoot")
+		if int_root.get_child_count() != 1:
 			push_error("Interior failed to spawn for: " + portal.target_zone_key)
 			quit(1)
 			return
 		print("[INTERIOR OK] ", portal.target_zone_key, " player_in=", player.global_position)
-		var exit_portals := scene_inst.get_node("InteriorsRoot").find_children("*", "DoorPortal", true, false)
-		if exit_portals.size() < 1:
-			push_error("Missing exit portal inside " + portal.target_zone_key)
+
+		# Test 3-in-1 connected Mansion internal doors (Dojo Wing & Private Study) from inside Sect_Council_Hall
+		if portal.target_zone_key == "Sect_Council_Hall":
+			var council_portals := int_root.find_children("*", "DoorPortal", true, false)
+			var wing_targets := []
+			for cp in council_portals:
+				var cdp := cp as DoorPortal
+				if cdp.target_zone_key != "EXTERIOR":
+					wing_targets.append(cdp)
+			if wing_targets.size() < 2:
+				push_error("Expected 2 internal wing doors inside Sect_Council_Hall")
+				quit(1)
+				return
+			for wdp in wing_targets:
+				var wkey: String = wdp.target_zone_key
+				wdp.activate(player)
+				await process_frame
+				await process_frame
+				print("[3-IN-1 WING OK] ", wkey, " player_in=", player.global_position)
+				var ret_portals := int_root.find_children("*", "DoorPortal", true, false)
+				(ret_portals[0] as DoorPortal).activate(player)
+				await process_frame
+				await process_frame
+				print("[3-IN-1 RETURN TO COUNCIL OK] ", player.global_position)
+
+		var exit_portals := int_root.find_children("*", "DoorPortal", true, false)
+		var ext_exit: DoorPortal = null
+		for ep in exit_portals:
+			if (ep as DoorPortal).target_zone_key == "EXTERIOR":
+				ext_exit = ep as DoorPortal
+				break
+		if ext_exit == null:
+			push_error("Missing EXTERIOR exit portal inside " + portal.target_zone_key)
 			quit(1)
 			return
-		(exit_portals[0] as DoorPortal).activate(player)
+		ext_exit.activate(player)
 		await process_frame
 		await process_frame
 		if player.global_position.y < 1.0:

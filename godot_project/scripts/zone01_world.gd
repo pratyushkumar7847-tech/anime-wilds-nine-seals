@@ -26,6 +26,7 @@ var _interior_scenes := {
 	"Tavern_Interior": preload("res://assets/zone01/interiors/Tavern_Interior.glb"),
 	"Indoor_Dojo": preload("res://assets/zone01/interiors/Indoor_Dojo.glb"),
 	"Warrior_Dormitory": preload("res://assets/zone01/interiors/Warrior_Dormitory.glb"),
+	"Hero_Home_Interior": preload("res://assets/zone01/interiors/Hero_Home_Interior.glb"),
 }
 var _interior_half_depths := {
 	"Cliff_Shrine_Interior": 6.5,
@@ -34,6 +35,7 @@ var _interior_half_depths := {
 	"Tavern_Interior": 6.7,
 	"Indoor_Dojo": 7.0,
 	"Warrior_Dormitory": 6.5,
+	"Hero_Home_Interior": 4.75,
 }
 var _active_interior: Node3D = null
 var _ocean_shader: Shader = preload("res://shaders/anime_ocean.gdshader")
@@ -95,7 +97,6 @@ func _prepare_exterior_collisions_and_shaders() -> void:
 		# Skip decorative foliage/canopies/lanterns/shide for collision to keep 60 FPS on Android
 		if "canopy" in nm or "needles" in nm or "lantern" in nm or "shide" in nm or "shimenawa" in nm or "brass" in nm or "planter" in nm:
 			continue
-		# Smooth invisible stair/threshold RampCol wedges: generate trimesh collision and hide mesh!
 		if "rampcol" in nm:
 			mi.create_trimesh_collision()
 			mi.visible = false
@@ -121,6 +122,28 @@ func _set_interior_colliders_enabled(int_node: Node3D, enabled: bool) -> void:
 			cshape.disabled = not enabled
 
 
+func _make_interior_door(
+	target_key: String, label: String, pos: Vector3, rot_y: float,
+	w: float, h: float, style: String, is_exit: bool, ret_pos: Vector3, ret_yaw: float
+) -> DoorPortal:
+	var dp := DoorPortal.new()
+	dp.target_zone_key = target_key
+	dp.prompt_text = label
+	dp.position = pos
+	dp.rotation_degrees.y = rot_y
+	dp.door_width = w
+	dp.door_height = h
+	dp.door_style = style
+	dp.is_exit_portal = is_exit
+	dp.return_position = ret_pos
+	dp.return_yaw = ret_yaw
+	if target_key == "EXTERIOR":
+		dp.triggered.connect(_on_exit_portal_triggered)
+	else:
+		dp.triggered.connect(_on_internal_portal_triggered)
+	return dp
+
+
 func _get_or_build_interior(key: String) -> Node3D:
 	if _interior_cache.has(key) and is_instance_valid(_interior_cache[key]):
 		var cached := _interior_cache[key] as Node3D
@@ -136,13 +159,11 @@ func _get_or_build_interior(key: String) -> Node3D:
 	for node in inst.find_children("*", "MeshInstance3D", true, false):
 		var mi := node as MeshInstance3D
 		var nm := mi.name.to_lower()
-		# Disable shadow casting on all interior meshes for 60 FPS mobile rendering
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if "rampcol" in nm:
 			mi.create_trimesh_collision()
 			mi.visible = false
 		elif "lantern" in nm or "glow" in nm or "noren" in nm or "gold" in nm or "rune" in nm or "tatami" in nm or "canopy" in nm or "rafter" in nm:
-			# Skip heavy trimesh collision on decorative meshes & tatami tiles (floor sub-deck handles collisions)
 			continue
 		else:
 			mi.create_trimesh_collision()
@@ -157,19 +178,42 @@ func _get_or_build_interior(key: String) -> Node3D:
 	ilight.position = Vector3(0.0, 4.0, 0.0)
 	inst.add_child(ilight)
 
-	# Real opening 3D exit door at interior's south doorway (+hd)
 	var exit_z: float = _interior_half_depths.get(key, 6.5)
-	var exit_p := DoorPortal.new()
-	exit_p.target_zone_key = "EXTERIOR"
-	exit_p.prompt_text = "Exit to Sakura Harbour"
-	exit_p.position = Vector3(0.0, 0.0, exit_z)
-	exit_p.rotation_degrees.y = 180.0
-	exit_p.door_width = 2.6
-	exit_p.door_height = 2.7
-	exit_p.door_style = "shoji"
-	exit_p.is_exit_portal = true
-	exit_p.triggered.connect(_on_exit_portal_triggered)
-	inst.add_child(exit_p)
+
+	# 3-in-1 Connected Mansion Interior Links:
+	# - Sect_Council_Hall has 1 exterior front door (EXTERIOR) + West interior door to Indoor_Dojo + East interior door to Sect_Private_Study + walkable stairs to 2nd floor!
+	# - Indoor_Dojo & Sect_Private_Study return directly back inside Sect_Council_Hall!
+	if key == "Indoor_Dojo":
+		inst.add_child(_make_interior_door(
+			"Sect_Council_Hall", "Council Hall",
+			Vector3(0.0, 0.0, exit_z), 180.0, 2.6, 2.7, "shoji", true,
+			Vector3(-6.2, 0.35, 0.0), -PI * 0.5
+		))
+	elif key == "Sect_Private_Study":
+		inst.add_child(_make_interior_door(
+			"Sect_Council_Hall", "Council Hall",
+			Vector3(0.0, 0.0, exit_z), 180.0, 2.6, 2.7, "shoji", true,
+			Vector3(6.2, 0.35, 0.0), PI * 0.5
+		))
+	else:
+		inst.add_child(_make_interior_door(
+			"EXTERIOR", "Exit to Sakura Harbour",
+			Vector3(0.0, 0.0, exit_z), 180.0, 2.6, 2.7, "shoji", true,
+			Vector3.ZERO, 0.0
+		))
+		if key == "Sect_Council_Hall":
+			# Part (a): Connected West Wing (Indoor_Dojo)
+			inst.add_child(_make_interior_door(
+				"Indoor_Dojo", "Dojo Wing",
+				Vector3(-8.9, 0.0, 0.0), 90.0, 2.4, 2.7, "shoji", false,
+				Vector3.ZERO, 0.0
+			))
+			# Part (b): Connected Side Wing (Sect_Private_Study)
+			inst.add_child(_make_interior_door(
+				"Sect_Private_Study", "Private Study",
+				Vector3(8.9, 0.0, 0.0), -90.0, 2.4, 2.7, "shoji", false,
+				Vector3.ZERO, 0.0
+			))
 
 	interiors_root.add_child(inst)
 	_interior_cache[key] = inst
@@ -177,7 +221,7 @@ func _get_or_build_interior(key: String) -> Node3D:
 
 
 func _spawn_exterior_door_portals() -> void:
-	# Exact doorway coordinates & verified flat ground return-spawn points (terrain_height + 0.6m)
+	# Exterior front entrances (NOTE: 3-in-1 Sect Mansion Complex has ONLY ONE exterior front door: Sect_Council_Hall!)
 	# Each entry: [zone_key, label, door_pos, door_rot_y_deg, return_pos, width, height, style]
 	var portal_defs := [
 		[
@@ -186,14 +230,9 @@ func _spawn_exterior_door_portals() -> void:
 			Vector3(28.59, 7.55, -8.54), 2.55, 2.75, "shoji"
 		],
 		[
-			"Sect_Council_Hall", "Sect Council Hall",
+			"Sect_Council_Hall", "Sect Leader Mansion",
 			Vector3(-86.70, 12.60, -9.50), 90.0,
 			Vector3(-76.00, 12.10, -9.50), 2.65, 2.85, "wood"
-		],
-		[
-			"Sect_Private_Study", "Sect Private Study",
-			Vector3(-92.50, 12.60, -17.70), 180.0,
-			Vector3(-92.50, 12.10, -21.20), 2.35, 2.80, "shoji"
 		],
 		[
 			"Tavern_Interior", "Tea House Tavern",
@@ -201,14 +240,14 @@ func _spawn_exterior_door_portals() -> void:
 			Vector3(-18.50, 2.25, -16.50), 2.65, 2.65, "shoji"
 		],
 		[
-			"Indoor_Dojo", "Sect Dojo",
-			Vector3(-95.00, 12.10, -0.40), 180.0,
-			Vector3(-95.00, 12.10, -3.50), 2.35, 2.65, "shoji"
+			"Warrior_Dormitory", "Village Inn / Dorm",
+			Vector3(-50.76, 3.02, -16.25), 0.0,
+			Vector3(-50.76, 3.10, -13.10), 2.10, 2.25, "shoji"
 		],
 		[
-			"Warrior_Dormitory", "Village Inn / Dorm",
-			Vector3(-48.76, 3.02, -13.25), 0.0,
-			Vector3(-48.76, 3.10, -10.10), 2.10, 2.25, "shoji"
+			"Hero_Home_Interior", "Hero Home",
+			Vector3(-22.40, 2.15, 10.70), 90.0,
+			Vector3(-19.50, 1.85, 10.70), 2.10, 2.25, "shoji"
 		],
 	]
 	_ext_portals.clear()
@@ -233,7 +272,14 @@ func _on_enter_portal_triggered(portal: DoorPortal) -> void:
 	if _is_transitioning:
 		return
 	_is_transitioning = true
-	call_deferred("_enter_interior", portal)
+	call_deferred("_enter_interior", portal, false)
+
+
+func _on_internal_portal_triggered(portal: DoorPortal) -> void:
+	if _is_transitioning:
+		return
+	_is_transitioning = true
+	call_deferred("_enter_interior", portal, true)
 
 
 func _on_exit_portal_triggered(portal: DoorPortal) -> void:
@@ -243,14 +289,15 @@ func _on_exit_portal_triggered(portal: DoorPortal) -> void:
 	call_deferred("_exit_to_exterior", portal)
 
 
-func _enter_interior(portal: DoorPortal) -> void:
+func _enter_interior(portal: DoorPortal, is_internal_wing: bool = false) -> void:
 	var key := portal.target_zone_key
 	if not _interior_scenes.has(key):
 		_is_transitioning = false
 		return
 
-	_pending_return_pos = portal.return_position
-	_pending_return_yaw = portal.return_yaw
+	if not is_internal_wing:
+		_pending_return_pos = portal.return_position
+		_pending_return_yaw = portal.return_yaw
 
 	# Disable exterior colliders, hide exterior world, stop particles, and kill expensive exterior passes
 	_set_exterior_colliders_enabled(false)
@@ -285,10 +332,13 @@ func _enter_interior(portal: DoorPortal) -> void:
 
 	var exit_z: float = _interior_half_depths.get(key, 6.5)
 
-	# Place player safely inside room facing inward (-Z)
 	player.velocity = Vector3.ZERO
-	player.global_position = Vector3(0.0, 0.35, exit_z - 3.2)
-	player.set_facing_yaw(0.0)
+	if is_internal_wing and portal.return_position != Vector3.ZERO:
+		player.global_position = portal.return_position
+		player.set_facing_yaw(portal.return_yaw)
+	else:
+		player.global_position = Vector3(0.0, 0.35, exit_z - 3.0)
+		player.set_facing_yaw(0.0)
 	player.start_portal_cooldown(1.0)
 	hud.set_location_text(key.replace("_", " "))
 	_is_transitioning = false
@@ -307,7 +357,6 @@ func _exit_to_exterior(_portal: DoorPortal) -> void:
 		if is_instance_valid(p):
 			p.force_reset_closed()
 
-	# Restore exterior lighting, HDRI sky environment, MSAA, particles, and camera range
 	if sun:
 		sun.visible = true
 		sun.shadow_enabled = true
@@ -322,12 +371,10 @@ func _exit_to_exterior(_portal: DoorPortal) -> void:
 		sakura_petals.visible = true
 		sakura_petals.emitting = true
 
-	# Re-enable exterior world AND all terrain/building colliders BEFORE moving player
 	exterior_root.visible = true
 	exterior_root.process_mode = Node.PROCESS_MODE_INHERIT
 	_set_exterior_colliders_enabled(true)
 
-	# Snap safely onto verified exterior ground in front of doorway (cast from +1.2m so overhead roofs are never hit)
 	var spawn_pos := _pending_return_pos
 	var space_state := get_world_3d().direct_space_state
 	if space_state != null:

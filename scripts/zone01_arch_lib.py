@@ -138,6 +138,8 @@ def load_painterly_materials(tex_dir):
                     mix.inputs["B"].default_value = (0.34, 0.88, 0.90, 1.0)
                     nt.links.new(disp_tex.outputs["Color"], mix.inputs["Factor"])
                     nt.links.new(mix.outputs["Result"], bsdf.inputs["Base Color"])
+                if "Alpha" in bsdf.inputs:
+                    bsdf.inputs["Alpha"].default_value = 0.80
         mats[key] = mat
 
     return mats
@@ -468,6 +470,48 @@ def add_shimenawa_rope(bm_rope, bm_shide, p0, p1, sag=0.22, max_r=0.14):
         add_box(bm_shide, (sp.x + 0.04, sp.y, sp.z - 0.28), (0.12, 0.04, 0.20), (0, 0, -0.24))
 
 
+def add_detailed_hanging_lantern(bm_dark, bm_glow, pos, radius=0.17, height=0.42):
+    """Japanese chochin paper lantern with dark cedar top/bottom rims and cord."""
+    x, y, z = pos
+    add_cylinder(bm_dark, (x, y, z + height), (x, y, z + height + 0.22), 0.025, 0.025, 6)
+    add_cylinder(bm_dark, (x, y, z + height - 0.05), (x, y, z + height + 0.02), radius * 0.88, radius * 0.72, 10)
+    add_cylinder(bm_glow, (x, y, z + 0.05), (x, y, z + height - 0.05), radius, radius, 10)
+    add_cylinder(bm_dark, (x, y, z), (x, y, z + 0.06), radius * 0.72, radius * 0.88, 10)
+
+
+def add_ceramic_jar(bm_pottery, pos, scale=1.0):
+    """Glazed ceramic sake/pickle jar (refs 01, 13, 14)."""
+    x, y, z = pos
+    s = scale
+    add_cylinder(bm_pottery, (x, y, z), (x, y, z + 0.30 * s), 0.19 * s, 0.27 * s, 10)
+    add_cylinder(bm_pottery, (x, y, z + 0.30 * s), (x, y, z + 0.54 * s), 0.27 * s, 0.16 * s, 10)
+    add_cylinder(bm_pottery, (x, y, z + 0.54 * s), (x, y, z + 0.64 * s), 0.14 * s, 0.17 * s, 10)
+
+
+def add_wooden_market_stall(bm_wood, bm_dark, bm_glow, bm_green, pos, rot_z_deg=0.0):
+    """Covered wooden market street stall with produce display & lantern (refs 01 & 14)."""
+    cx, cy, cz = pos
+    rot_m = Matrix.Rotation(math.radians(rot_z_deg), 4, "Z")
+    eul = (0.0, 0.0, math.radians(rot_z_deg))
+
+    def xf(lx, ly, lz):
+        v = rot_m @ Vector((lx, ly, lz))
+        return (cx + v.x, cy + v.y, cz + v.z)
+
+    # Counter base & corner posts
+    add_box(bm_wood, xf(0.0, 0.0, 0.45), (2.2, 1.15, 0.90), eul)
+    for dx in (-1.02, 1.02):
+        for dy in (-0.50, 0.50):
+            add_box(bm_dark, xf(dx, dy, 1.18), (0.09, 0.09, 2.36), eul)
+    # Sloped wooden shingle canopy
+    m_roof = rot_m.to_3x3() @ Euler((0.24, 0.0, 0.0), "XYZ").to_matrix()
+    add_box(bm_wood, xf(0.0, 0.0, 2.35), (2.55, 1.65, 0.10), m_roof.to_euler())
+    # Produce trays & lantern
+    for tx in (-0.62, 0.0, 0.62):
+        add_box(bm_green, xf(tx, -0.1, 0.98), (0.48, 0.44, 0.16), eul)
+    add_detailed_hanging_lantern(bm_dark, bm_glow, xf(0.95, -0.62, 1.75), radius=0.14, height=0.34)
+
+
 def add_physical_door_assembly(
     bm_frame, bm_panel, bm_gold, center, width=2.2, height=2.3,
     facing="-Y", style="shoji", add_jambs=True
@@ -608,8 +652,9 @@ def build_torii_gate(
             sag=0.28, max_r=0.14
         )
     if bm_glow is not None:
-        for lx in (-hw * 0.52, +hw * 0.52):
-            add_cylinder(bm_glow, xf((lx, -0.20, height * 0.60)), xf((lx, -0.20, height * 0.72)), 0.17, 0.17, 8)
+        for lx in (-hw * 0.68, -hw * 0.24, +hw * 0.24, +hw * 0.68):
+            add_cylinder(bm_glow, xf((lx, -0.18, height * 0.52)), xf((lx, -0.18, height * 0.65)), 0.13, 0.13, 8)
+            add_cylinder(bm_roof, xf((lx, -0.18, height * 0.65)), xf((lx, -0.18, height * 0.68)), 0.14, 0.11, 8)
 
 
 def build_arch_bridge_and_piers(col, mats, location=(0, 0, 0), rot_z_deg=0.0):
@@ -929,20 +974,27 @@ def build_sect_mansion_compound(col, mats, location=(0, 0, 0), rot_z_deg=0.0):
     add_box(bm_plaster, (0.0, 17.6, cz + 1.15), (33.6, 0.48, 2.3))
     add_box(bm_roof, (0.0, 17.6, cz + 2.42), (34.0, 0.82, 0.26))
 
-    # Ornate Arched Stone Compound Gatehouse (Y = -13.6) with twin wing roofs (ref 07!)
+    # Ornate Arched Stone Compound Gatehouse (Y = -13.6) with twin wing roofs & vertical banners (ref 07!)
     for side in (-1.0, 1.0):
         add_box(bm_stone, (side * 2.5, -13.6, cz + 2.1), (1.3, 1.2, 4.2))
         add_curved_roof_shell(bm_roof, (side * 3.1, -13.6), cz + 3.7, 2.8, 2.4, 0.85, 0.8, 0.12, 8, 5, 0.22, 0.12)
+        add_box(bm_dark, (side * 4.4, -14.2, cz + 1.4), (0.10, 0.10, 2.8))
+        add_box(bm_red, (side * 4.4, -14.28, cz + 1.8), (0.52, 0.04, 1.35))
+        add_box(bm_gold, (side * 4.4, -14.31, cz + 1.8), (0.30, 0.03, 0.75))
     add_box(bm_stone, (0.0, -13.6, cz + 3.85), (6.2, 1.25, 1.1))
     add_curved_roof_shell(bm_roof, (0.0, -13.6), cz + 4.40, 7.6, 3.2, 1.65, 4.4, 0.16, 12, 6, 0.44, 0.22)
 
-    # Koi Garden Pond & Rock Rim & Mini Arched Garden Bridge (front-left courtyard)
+    # Koi Garden Pond & Rock Rim & Mini Arched Garden Bridge & Lily Pads/Koi (ref 07)
     add_box(bm_water, (-6.8, -6.2, cz + 0.05), (9.2, 6.4, 0.12))
     add_box(bm_stone, (-6.8, -9.4, cz + 0.14), (9.6, 0.35, 0.28))
     add_box(bm_stone, (-6.8, -3.0, cz + 0.14), (9.6, 0.35, 0.28))
     add_curved_roof_shell(bm_wood, (-6.8, -6.2), cz + 0.40, 1.8, 6.8, 0.75, 0.4, 0.14, 6, 8, 0.0, 0.0)
     for rx, ry, rs in [(-10.8, -8.8, (1.1, 0.9, 0.8)), (-3.2, -3.8, (1.0, 0.8, 0.7)), (-10.5, -3.6, (1.2, 1.0, 0.9))]:
         add_faceted_rock(bm_stone, (rx, ry, cz + 0.25), rs, seed=int(abs(rx * 10)))
+    for kx, ky in [(-5.4, -5.8), (-8.2, -7.2), (-4.6, -7.6)]:
+        add_box(bm_red, (kx, ky, cz + 0.12), (0.38, 0.14, 0.05), (0, 0, kx * 0.4))
+    for lx, ly in [(-5.0, -4.5), (-8.6, -5.0), (-7.8, -8.0), (-4.2, -6.4)]:
+        add_cylinder(bm_gold, (lx, ly, cz + 0.10), (lx, ly, cz + 0.13), 0.36, 0.36, 8)
 
     # --- Main 2-Story Sect Leader Mansion Hall (centered at X=1.5, Y=+6.5) ---
     mx, my, mz = 1.5, 6.5, cz
@@ -960,15 +1012,12 @@ def build_sect_mansion_compound(col, mats, location=(0, 0, 0), rot_z_deg=0.0):
     add_box(bm_plaster, (mx, my - 5.8, gz + 3.55), (3.0, 0.22, 1.3))
     add_box(bm_idark, (mx, my - 4.4, gz + 1.45), (2.7, 0.20, 2.9))
 
-    # Back (+Y) and West (-X) walls
+    # Back (+Y), West (-X), and East (+X) walls — East wall is now a closed shoji wing facade (accessed internally!)
     add_box(bm_plaster, (mx, my + 5.8, gz + 2.1), (16.4, 0.22, 4.2))
     add_box(bm_plaster, (mx - 8.2, my, gz + 2.1), (0.22, 11.6, 4.2))
-    # East (+X) wall split north/south leaving 2.4m doorway open at (mx + 8.2, my) for Sect Private Study!
+    add_box(bm_plaster, (mx + 8.2, my, gz + 2.1), (0.22, 11.6, 4.2))
     for side in (-1.0, 1.0):
-        add_box(bm_plaster, (mx + 8.2, my + side * 3.5, gz + 2.1), (0.22, 4.6, 4.2))
-        add_box(bm_shoji, (mx + 8.23, my + side * 3.5, gz + 1.8), (0.24, 2.6, 2.0))
-    add_box(bm_plaster, (mx + 8.2, my, gz + 3.55), (0.22, 2.6, 1.3))
-    add_box(bm_idark, (mx + 7.0, my, gz + 1.45), (0.20, 2.4, 2.9))
+        add_box(bm_shoji, (mx + 8.23, my + side * 3.1, gz + 1.8), (0.24, 3.4, 2.0))
 
     for px in (-8.2, -4.1, -1.4, 1.4, 4.1, 8.2):
         for py in (-5.8, 5.8):
@@ -1007,19 +1056,19 @@ def build_sect_mansion_compound(col, mats, location=(0, 0, 0), rot_z_deg=0.0):
     for side in (-1.0, 1.0):
         add_box(bm_gold, (mx + side * 5.3, my, ridge_top + 0.58), (0.48, 0.36, 1.32), (0, side * 0.26, 0))
 
-    # --- Adjacent Barracks / Dojo Hall Wing on West side of Courtyard (Door at east wall dx+3.9, dy) ---
+    # --- Connected West Wing (Barracks / Dojo Hall + Covered Connecting Gallery, accessed internally!) ---
     dx, dy = -11.5, 9.0
     add_box(bm_stone, (dx, dy, cz + 0.30), (8.6, 13.0, 0.60))
-    add_stairs(bm_stone, (dx + 5.2, dy, cz), 3.0, 1.0, 0.60, 3, direction="-X", bm_ramp=bm_ramp)
-    # West, North, South walls + East wall split around 2.4m doorway at (dx + 3.9, dy)
+    # Covered connecting gallery linking West wing (dx+3.9) to Main Hall (mx-8.2)
+    add_box(bm_plaster, (-7.1, 8.2, cz + 2.2), (1.8, 4.2, 3.2))
+    add_box(bm_roof, (-7.1, 8.2, cz + 3.9), (2.4, 4.8, 0.28))
+    # Solid perimeter walls with shoji lattice windows (NO exterior entrance door!)
     add_box(bm_plaster, (dx - 3.9, dy, cz + 2.30), (0.22, 12.0, 3.40))
     add_box(bm_plaster, (dx, dy + 6.0, cz + 2.30), (7.8, 0.22, 3.40))
     add_box(bm_plaster, (dx, dy - 6.0, cz + 2.30), (7.8, 0.22, 3.40))
+    add_box(bm_plaster, (dx + 3.9, dy, cz + 2.30), (0.22, 12.0, 3.40))
     for side in (-1.0, 1.0):
-        add_box(bm_plaster, (dx + 3.9, dy + side * 3.6, cz + 2.30), (0.22, 4.8, 3.40))
-        add_box(bm_shoji, (dx + 3.93, dy + side * 3.6, cz + 2.10), (0.24, 3.2, 2.10))
-    add_box(bm_plaster, (dx + 3.9, dy, cz + 3.45), (0.22, 2.4, 1.10))
-    add_box(bm_idark, (dx + 2.7, dy, cz + 1.85), (0.20, 2.4, 2.60))
+        add_box(bm_shoji, (dx + 3.93, dy + side * 3.2, cz + 2.10), (0.24, 3.4, 2.10))
     for py in (-5.8, -1.3, 1.3, 5.8):
         add_box(bm_dark, (dx + 3.9, dy + py, cz + 2.30), (0.22, 0.22, 3.40))
     add_curved_roof_shell(bm_roof, (dx, dy), cz + 4.0, 10.6, 14.6, 2.9, 1.0, 0.16, 12, 10, 0.56, 0.30)
@@ -1039,17 +1088,12 @@ def build_sect_mansion_compound(col, mats, location=(0, 0, 0), rot_z_deg=0.0):
     finish_bmesh(bm_idark, "Mansion_Door_Recesses", col, parent=root, mat=mats["interior_dark"])
     finish_bmesh(bm_ramp, "Mansion_RampCol", col, parent=root, mat=mats["ramp_col"], hide_render=True)
 
-    # Physical 3D doors for Council Hall, Private Study, and Indoor Dojo (hidden at runtime in Godot by DoorPortal)
-    for dkey, dpos, dw, dh, dfacing, dstyle in [
-        ("Sect_Council_Hall", (mx, my - 5.8, gz), 2.65, 2.85, "-Y", "wood"),
-        ("Sect_Private_Study", (mx + 8.2, my, gz), 2.35, 2.80, "+X", "shoji"),
-        ("Indoor_Dojo", (dx + 3.9, dy, cz + 0.60), 2.35, 2.65, "+X", "shoji"),
-    ]:
-        bm_df, bm_dp, bm_dg = bmesh.new(), bmesh.new(), bmesh.new()
-        add_physical_door_assembly(bm_df, bm_dp, bm_dg, dpos, dw, dh, facing=dfacing, style=dstyle, add_jambs=True)
-        finish_bmesh(bm_df, f"PortalDoor_{dkey}_Frame", col, parent=root, mat=mats["wood_dark"])
-        finish_bmesh(bm_dp, f"PortalDoor_{dkey}_Panel", col, parent=root, mat=mats["wood"] if dstyle == "wood" else mats["shoji"])
-        finish_bmesh(bm_dg, f"PortalDoor_{dkey}_Gold", col, parent=root, mat=mats["gold"])
+    # ONLY ONE main exterior front entrance door on the 3-in-1 Mansion Complex (Sect_Council_Hall)
+    bm_df, bm_dp, bm_dg = bmesh.new(), bmesh.new(), bmesh.new()
+    add_physical_door_assembly(bm_df, bm_dp, bm_dg, (mx, my - 5.8, gz), 2.65, 2.85, facing="-Y", style="wood", add_jambs=True)
+    finish_bmesh(bm_df, "PortalDoor_Sect_Council_Hall_Frame", col, parent=root, mat=mats["wood_dark"])
+    finish_bmesh(bm_dp, "PortalDoor_Sect_Council_Hall_Panel", col, parent=root, mat=mats["wood"])
+    finish_bmesh(bm_dg, "PortalDoor_Sect_Council_Hall_Gold", col, parent=root, mat=mats["gold"])
     return root
 
 
@@ -1128,16 +1172,18 @@ def build_village_house(
         # Support brackets under porch canopy
         for bx in (-2.35, -0.05):
             add_box(bm_dark, (bx, -3.95, gz + 1.32), (0.13, 0.13, 2.22))
-    add_cylinder(bm_glow, (0.45, -3.95, gz + 1.88), (0.45, -3.95, gz + 2.30), 0.17, 0.17, 8)
+    add_detailed_hanging_lantern(bm_dark, bm_glow, (0.45, -3.95, gz + 1.88), radius=0.16, height=0.40)
     add_box(bm_wood, (0.72, -3.22, gz + 1.68), (0.34, 0.06, 0.72))
 
-    # Barrels, crates, & wooden flower planter box beside front entrance (ref 01!)
-    add_cylinder(bm_wood, (3.1, -3.65, gz), (3.1, -3.65, gz + 0.78), 0.26, 0.24, 10)
-    add_cylinder(bm_dark, (3.1, -3.65, gz + 0.22), (3.1, -3.65, gz + 0.27), 0.27, 0.27, 10)
-    add_cylinder(bm_dark, (3.1, -3.65, gz + 0.56), (3.1, -3.65, gz + 0.61), 0.26, 0.26, 10)
+    # Barrels, ceramic jars, crates, & wooden flower planter box beside front entrance (ref 01!)
+    for bx, by, bh in [(3.05, -3.65, 0.78), (2.42, -3.90, 0.64)]:
+        add_cylinder(bm_wood, (bx, by, gz), (bx, by, gz + bh), 0.24, 0.22, 10)
+        add_cylinder(bm_dark, (bx, by, gz + bh * 0.28), (bx, by, gz + bh * 0.34), 0.25, 0.25, 10)
+        add_cylinder(bm_dark, (bx, by, gz + bh * 0.72), (bx, by, gz + bh * 0.78), 0.24, 0.24, 10)
+    add_ceramic_jar(bm_dark, (-2.60, -3.65, gz), scale=0.85)
     add_box(bm_wood, (-3.25, -3.65, gz + 0.28), (0.62, 0.56, 0.56))
-    add_box(bm_wood, (2.25, -3.75, gz + 0.18), (0.85, 0.42, 0.34))
-    add_box(bm_green, (2.25, -3.75, gz + 0.40), (0.74, 0.32, 0.18))
+    add_box(bm_wood, (1.55, -3.72, gz + 0.18), (0.85, 0.42, 0.34))
+    add_box(bm_green, (1.55, -3.72, gz + 0.40), (0.74, 0.32, 0.18))
 
     # Upper story (variant 0/1: 2-story timber + shoji + balcony; variant 2: low workshop cottage)
     uz = gz + gh
@@ -1348,8 +1394,8 @@ def build_blacksmith_and_stalls(col, mats, location=(0, 0, 0), rot_z_deg=0.0):
     return root
 
 
-def build_wooden_boat(col, mats, name="Harbour_Boat", location=(0, 0, 0), rot_z_deg=0.0):
-    """Anime-style wooden harbour sailboat / sampan (ref 13) with billowing cream sail."""
+def build_wooden_boat(col, mats, name="Harbour_Boat", location=(0, 0, 0), rot_z_deg=0.0, furled=False):
+    """Anime-style wooden harbour sailboat / sampan (ref 02 & 13) with furled or billowing sail."""
     root = make_empty(name, col, location=location, rot_z_deg=rot_z_deg)
     bm_hull = bmesh.new()
     bm_dark = bmesh.new()
@@ -1371,28 +1417,34 @@ def build_wooden_boat(col, mats, name="Harbour_Boat", location=(0, 0, 0), rot_z_
 
     for bx in (-1.6, 0.0, 1.6):
         add_box(bm_dark, (bx, 0.0, 0.58), (0.45, 1.6, 0.08))
-    add_cylinder(bm_dark, (-0.2, 0.0, 0.35), (-0.2, 0.0, 5.4), 0.10, 0.07, 8)
-    add_cylinder(bm_dark, (-0.2, -1.7, 4.6), (-0.2, 1.7, 4.6), 0.06, 0.06, 6)
-    add_cylinder(bm_dark, (-0.2, -1.5, 1.6), (-0.2, 1.5, 1.6), 0.05, 0.05, 6)
-    # Curved bamboo-battened anime sampan sail + furled top roll (ref 13!)
-    add_cylinder(bm_sail, (-0.12, -1.5, 4.45), (-0.12, 1.5, 4.45), 0.22, 0.22, 8)
-    nx_s, nz_s = 6, 8
-    sg = []
-    for iz in range(nz_s + 1):
-        tz = iz / nz_s
-        z = 1.65 + tz * 2.75
-        row = []
-        for iy in range(nx_s + 1):
-            ty = -1.0 + 2.0 * (iy / nx_s)
-            y = ty * 1.42
-            billow = 0.36 * math.sin(tz * math.pi) * (1.0 - 0.4 * ty * ty)
-            row.append(bm_sail.verts.new((0.02 + billow, y, z)))
-        sg.append(row)
-    for iz in range(nz_s):
-        for iy in range(nx_s):
-            bm_sail.faces.new([sg[iz][iy], sg[iz][iy + 1], sg[iz + 1][iy + 1], sg[iz + 1][iy]])
-    for batten_z in (2.25, 2.95, 3.65):
-        add_cylinder(bm_dark, (0.28, -1.42, batten_z), (0.28, 1.42, batten_z), 0.035, 0.035, 6)
+    add_cylinder(bm_dark, (-0.2, 0.0, 0.35), (-0.2, 0.0, 5.1 if not furled else 4.2), 0.10, 0.07, 8)
+    if furled:
+        # Moored sampan: furled cloth roll slung along upper horizontal yardarm + bamboo cargo canopy (ref 02 & 13)
+        add_cylinder(bm_dark, (-0.2, -1.7, 3.85), (-0.2, 1.7, 3.85), 0.055, 0.055, 6)
+        add_cylinder(bm_sail, (-0.10, -1.5, 3.72), (-0.10, 1.5, 3.72), 0.20, 0.18, 8)
+        add_cylinder(bm_sail, (-0.9, 0.0, 0.72), (0.8, 0.0, 0.72), 0.72, 0.72, 10)
+    else:
+        add_cylinder(bm_dark, (-0.2, -1.7, 4.6), (-0.2, 1.7, 4.6), 0.06, 0.06, 6)
+        add_cylinder(bm_dark, (-0.2, -1.5, 1.6), (-0.2, 1.5, 1.6), 0.05, 0.05, 6)
+        # Curved bamboo-battened anime sampan sail + furled top roll (ref 13!)
+        add_cylinder(bm_sail, (-0.12, -1.5, 4.45), (-0.12, 1.5, 4.45), 0.22, 0.22, 8)
+        nx_s, nz_s = 6, 8
+        sg = []
+        for iz in range(nz_s + 1):
+            tz = iz / nz_s
+            z = 1.65 + tz * 2.75
+            row = []
+            for iy in range(nx_s + 1):
+                ty = -1.0 + 2.0 * (iy / nx_s)
+                y = ty * 1.42
+                billow = 0.36 * math.sin(tz * math.pi) * (1.0 - 0.4 * ty * ty)
+                row.append(bm_sail.verts.new((0.02 + billow, y, z)))
+            sg.append(row)
+        for iz in range(nz_s):
+            for iy in range(nx_s):
+                bm_sail.faces.new([sg[iz][iy], sg[iz][iy + 1], sg[iz + 1][iy + 1], sg[iz + 1][iy]])
+        for batten_z in (2.25, 2.95, 3.65):
+            add_cylinder(bm_dark, (0.28, -1.42, batten_z), (0.28, 1.42, batten_z), 0.035, 0.035, 6)
     # Steering oar
     add_cylinder(bm_dark, (-3.5, 0.3, 0.7), (-5.2, 0.5, -0.4), 0.04, 0.03, 6)
 
