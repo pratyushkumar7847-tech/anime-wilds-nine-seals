@@ -20,19 +20,17 @@ radiance_size = 2
 background_mode = 2
 sky = SubResource("Sky_day")
 ambient_light_source = 3
-ambient_light_sky_contribution = 0.55
+ambient_light_sky_contribution = 0.44
 tonemap_mode = 3
-tonemap_exposure = 1.04
-glow_enabled = true
-glow_intensity = 0.24
-glow_bloom = 0.04
+tonemap_exposure = 1.00
+glow_enabled = false
 fog_enabled = true
-fog_light_color = Color(0.70, 0.85, 0.98, 1)
-fog_density = 0.0007
+fog_light_color = Color(0.72, 0.86, 0.98, 1)
+fog_density = 0.0005
 fog_sky_affect = 0.0
 adjustment_enabled = true
-adjustment_saturation = 1.14
-adjustment_contrast = 1.05
+adjustment_saturation = 1.08
+adjustment_contrast = 1.07
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_player"]
 radius = 0.36
@@ -87,7 +85,7 @@ content_margin_bottom = 6.0
 
 [sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_sakura"]
 emission_shape = 3
-emission_box_extents = Vector3(55, 14, 55)
+emission_box_extents = Vector3(38, 12, 38)
 direction = Vector3(0.45, -1, 0.2)
 spread = 28.0
 initial_velocity_min = 1.4
@@ -136,10 +134,12 @@ environment = SubResource("Environment_day")
 
 [node name="SunLight" type="DirectionalLight3D" parent="."]
 transform = Transform3D(0.766044, -0.492404, 0.413176, 0, 0.642788, 0.766044, -0.642788, -0.586824, 0.492404, 0, 40, 0)
-light_color = Color(1, 0.96, 0.89, 1)
-light_energy = 1.75
+light_color = Color(1, 0.94, 0.84, 1)
+light_energy = 1.65
 shadow_enabled = true
-directional_shadow_max_distance = 140.0
+directional_shadow_mode = 1
+directional_shadow_blend_splits = false
+directional_shadow_max_distance = 85.0
 
 [node name="ExteriorWorld" type="Node3D" parent="."]
 
@@ -147,16 +147,16 @@ directional_shadow_max_distance = 140.0
 
 [node name="SakuraPetals" type="GPUParticles3D" parent="ExteriorWorld"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -28, 16, 0)
-amount = 90
-lifetime = 9.0
-visibility_aabb = AABB(-70, -20, -70, 140, 45, 140)
+amount = 48
+lifetime = 7.5
+visibility_aabb = AABB(-60, -18, -60, 120, 40, 120)
 process_material = SubResource("ParticleProcessMaterial_sakura")
 draw_pass_1 = SubResource("PlaneMesh_petal")
 
 [node name="WaterfallMist" type="GPUParticles3D" parent="ExteriorWorld"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -28, 1.4, -44)
-amount = 32
-lifetime = 3.2
+amount = 20
+lifetime = 2.8
 visibility_aabb = AABB(-14, -4, -10, 28, 18, 20)
 process_material = SubResource("ParticleProcessMaterial_wf_mist")
 draw_pass_1 = SubResource("QuadMesh_wf_mist")
@@ -183,7 +183,7 @@ margin = 0.25
 [node name="Camera3D" type="Camera3D" parent="Player/CameraPivot/SpringArm3D"]
 current = true
 fov = 62.0
-far = 420.0
+far = 280.0
 
 [node name="MobileHUD" type="CanvasLayer" parent="."]
 script = ExtResource("4_hud")

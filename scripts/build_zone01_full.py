@@ -99,25 +99,25 @@ def terrain_height(x, y):
 
     z_west = 1.65 + smoothstep(-30.0, -68.0, x) * 2.8 + smoothstep(-15.0, -85.0, y) * 2.0 + n1 * 0.40
     # Flat Waterfront Quay terrace (Z=1.65m) for pier abutments, Tea House & waterfront houses
-    quay_m = box_mask(x, y, -31.5, -14.5, -35.0, 35.0, feather=2.2)
+    quay_m = box_mask(x, y, -32.5, -14.5, -35.0, 35.0, feather=2.2)
     z_west = z_west * (1.0 - quay_m) + 1.65 * quay_m
     # Expanded Flat Town plateau (Z=2.50m) for wide-spaced village houses, Blacksmith & main streets
-    town_m = box_mask(x, y, -69.0, -33.5, -73.0, 36.0, feather=4.0)
+    town_m = box_mask(x, y, -69.0, -33.5, -86.0, 36.0, feather=4.0)
     z_west = z_west * (1.0 - town_m) + 2.50 * town_m
 
     # Flat Sect Leader Mansion plateau (Z=9.50m)
-    mansion_m = box_mask(x, y, -112.0, -67.5, -14.0, 32.0, feather=5.5)
+    mansion_m = box_mask(x, y, -112.0, -68.0, -10.5, 27.5, feather=4.2)
     z_west = z_west * (1.0 - mansion_m) + 9.50 * mansion_m
 
     rim_w = 1.0 - smoothstep(-132.0, -108.0, x)
-    z_west += rim_w * (_terrace_steps(16.0 + n1 * 3.0 + n2 * 2.0, step_h=6.5, sharpness=0.28))
+    z_west += rim_w * (_terrace_steps(16.0 + n1 * 3.0 + n2 * 2.0, step_h=6.5, sharpness=0.35))
 
     z = max(z, -3.4 * (1.0 - west_land) + z_west * west_land)
 
     # 2. North & North-West Towering Stepped Coastal Waterfall Cliffs (+25m to +36m)
     cliff_n = smoothstep(42.0, 62.0, wy) * (1.0 - smoothstep(42.0, 82.0, wx))
     raw_n = 10.5 + smoothstep(54.0, 84.0, y) * 16.5 + smoothstep(94.0, 125.0, y) * 8.0 + n1 * 2.0 + n2 * 1.2
-    z_cliff_n = _terrace_steps(raw_n, step_h=7.2, sharpness=0.24)
+    z_cliff_n = _terrace_steps(raw_n, step_h=7.2, sharpness=0.34)
     gorge_dist = abs(x + 28.0)
     gorge_m = 1.0 - smoothstep(8.5, 20.5, gorge_dist)
     if gorge_m > 0.01 and y > 36.0:
@@ -130,21 +130,22 @@ def terrain_height(x, y):
     z = z * (1.0 - overlook_m) + 10.50 * overlook_m
     # Iconic NE spire rock peak (ref 04 & 05)
     peak_m = box_mask(wx, wy, -10.0, 16.0, 84.0, 118.0, feather=9.0)
-    z_peak = _terrace_steps(29.0 + n1 * 2.5, step_h=6.8, sharpness=0.22)
+    z_peak = _terrace_steps(29.0 + n1 * 2.5, step_h=6.8, sharpness=0.32)
     z = max(z, z_peak * peak_m - 3.4 * (1.0 - peak_m))
 
-    # 3. East Cliff Shrine Island Promontory
+    # 3. East Cliff Shrine Island Promontory + Land Causeway to Overlook Stairs (Y=20..39)
     island_m = box_mask(wx, wy, 17.0, 58.0, -19.0, 34.0, feather=8.5)
-    shrine_shore = box_mask(x, y, 14.5, 34.0, -8.0, 14.0, feather=3.0)
-    island_m = max(island_m, shrine_shore)
-    z_isl = 2.15 + _terrace_steps(smoothstep(32.0, 54.0, x) * 6.5 + smoothstep(14.0, 34.0, y) * 3.2, step_h=3.2, sharpness=0.26) + n1 * 0.4
-    land_m = box_mask(x, y, 14.0, 34.0, -8.0, 14.0, feather=3.5)
+    shrine_shore = box_mask(x, y, 14.5, 38.0, -10.0, 24.0, feather=3.5)
+    overlook_approach = box_mask(x, y, 17.0, 27.0, 18.0, 39.5, feather=3.2)
+    island_m = max(island_m, shrine_shore, overlook_approach)
+    z_isl = 2.15 + _terrace_steps(smoothstep(36.0, 56.0, x) * 6.5 + smoothstep(22.0, 38.0, y) * 2.2, step_h=3.2, sharpness=0.34) + n1 * 0.4
+    land_m = max(box_mask(x, y, 14.0, 38.0, -10.0, 24.0, feather=3.5), overlook_approach)
     z_isl = z_isl * (1.0 - land_m) + 2.15 * land_m
     z = max(z, z_isl * island_m - 3.4 * (1.0 - island_m))
 
     # 4. South-East Sea Cave Coastal Headland
     se_cliff = box_mask(wx, wy, 48.0, 118.0, -122.0, -48.0, feather=11.0)
-    z_se = _terrace_steps(16.0 + n1 * 2.5 + n2 * 1.2, step_h=5.5, sharpness=0.25)
+    z_se = _terrace_steps(16.0 + n1 * 2.5 + n2 * 1.2, step_h=5.5, sharpness=0.34)
     cave_ch = box_mask(x, y, 50.0, 68.0, -68.0, -36.0, feather=3.5)
     z_se = z_se * (1.0 - cave_ch) - 2.0 * cave_ch
     z = max(z, z_se * se_cliff - 3.4 * (1.0 - se_cliff))
@@ -164,14 +165,21 @@ def is_cobblestone_road(x, y):
     # Main east-west street from bridge to mansion grand stairway
     if -56.0 <= x <= -15.5 and -5.5 <= y <= 5.5:
         return True
-    # Wide North Plaza connecting Main Street -> Dormitory, House 03, House 05 & Grand Stairs
+    # Wide North Plaza connecting Main Street -> Dormitory, House 03 & Grand Stairs
     if -62.0 <= x <= -34.0 and 0.0 <= y <= 26.0:
         return True
-    # Wide South Village Street (15m wide corridor from X=-58 to X=-42, connecting Blacksmith & Houses 06..12)
-    if -58.5 <= x <= -41.5 and -70.0 <= y <= 26.0:
+    # Wide South Village Street (connecting Blacksmith & Houses 05..12)
+    if -58.5 <= x <= -41.5 and -83.0 <= y <= 26.0:
         return True
     # Cross walkways connecting Harbour Quay to Main Street & South Street
     if -42.5 <= x <= -28.0 and -28.0 <= y <= -20.0:
+        return True
+    # East Harbour Bridge -> Cliff Shrine & North-East Overlook Stairs Approach
+    if 14.5 <= x <= 21.0 and -3.0 <= y <= 3.5:
+        return True
+    if 15.0 <= x <= 19.0 and 3.5 <= y <= 26.0:
+        return True
+    if 18.0 <= x <= 25.0 and 24.0 <= y <= 39.0:
         return True
     # North-East Overlook Cottage Plaza
     if 16.0 <= x <= 38.0 and 54.0 <= y <= 67.0:
@@ -211,7 +219,7 @@ def build_280m_terrain_and_water(col, mats):
                 f.material_index = 3
             elif cz < 0.75:
                 f.material_index = 2
-            elif nz < 0.70 or cz > 25.5:
+            elif nz < 0.62 or cz > 25.5:
                 f.material_index = 1
             else:
                 f.material_index = 0
@@ -246,7 +254,7 @@ def build_280m_terrain_and_water(col, mats):
         (59.0, -64.5, 5.5, (7.6, 2.8, 6.0), 16),
     ]:
         add_faceted_rock(bm_cave, (rx, ry, rz), rsc, seed=rsd)
-    finish_bmesh(bm_cave, "Zone01_SeaCave_CliffArch", col, mat=mats["cliff"], uv_scale=0.14)
+    finish_bmesh(bm_cave, "Zone01_SeaCave_CliffArch", col, mat=mats["cliff"], smooth=True, edge_split_deg=55, uv_scale=0.14)
 
     # Glowing Sea Cave Crystals inside cave mouth (ref 13)
     bm_crys = bmesh.new()
@@ -285,52 +293,76 @@ def build_280m_terrain_and_water(col, mats):
         add_faceted_rock(bm_mist, (mx, my, mz), (r0, r1 * 0.65, h), seed=int(abs(mx * 10 + my)))
     finish_bmesh(bm_mist, "Zone01_Waterfall_Mist", col, mat=mats["waterfall_foam"], smooth=True, uv_scale=0.18)
 
-    # Layered Stepped Anime Cliff Formations with Mossy Grass Ledges (refs 03, 04, 05)
+    # Layered Stepped Anime Cliff Formations with Smooth Beveled Sandstone Tiers & Clean Emerald Grass Caps
     bm_rocks = bmesh.new()
     bm_cliff_grass = bmesh.new()
     layered_specs = [
         # NW towering stepped cliff amphitheater framing left of waterfall (ref 04)
-        ((-49.0, 56.0, 3.0), (16.0, 14.0, 18.0), 4, 101, 15.0),
-        ((-50.0, 76.0, 6.0), (18.0, 16.0, 22.0), 4, 102, -12.0),
-        ((-38.5, 80.5, 11.0), (8.2, 9.5, 15.0), 3, 103, 8.0),
-        ((-17.5, 80.5, 11.0), (8.2, 9.5, 15.0), 3, 104, -10.0),
-        ((-39.5, 52.0, 0.0), (8.4, 9.2, 13.0), 3, 105, 12.0),
-        ((-16.5, 52.0, 0.0), (8.4, 9.2, 13.0), 3, 106, -14.0),
-        # Iconic NE stepped spire rock peak right of waterfall (ref 04 & 05)
-        ((2.0, 92.0, 10.0), (18.0, 16.0, 24.0), 5, 107, 22.0),
-        ((-8.0, 86.0, 10.0), (11.0, 10.0, 16.0), 3, 108, -18.0),
-        ((10.0, 80.0, 8.0), (10.0, 9.5, 14.0), 3, 109, 30.0),
-        # Overlook cliff shelf supporting NE cottages above cove (ref 04 & 05)
-        ((21.0, 48.0, 0.0), (11.0, 8.5, 10.4), 3, 110, 5.0),
-        ((34.5, 49.0, 0.0), (11.5, 9.0, 10.4), 3, 111, -8.0),
-        # East Cliff Shrine Island stepped coastal sea cliffs (ref 03!)
-        ((22.0, -9.5, -1.0), (8.5, 7.5, 6.2), 3, 112, 20.0),
-        ((35.5, -10.0, -1.0), (9.5, 8.5, 7.8), 3, 113, -25.0),
-        ((42.5, 5.0, -1.0), (10.5, 12.0, 9.2), 4, 114, 10.0),
-        ((36.5, 20.5, -1.0), (10.0, 9.5, 8.0), 3, 115, 35.0),
-        ((20.0, 18.0, -1.0), (7.5, 7.0, 5.4), 2, 116, -15.0),
-        # West Mansion backing & coastal rim cliffs
-        ((-106.0, -8.0, 6.0), (14.0, 16.0, 16.0), 4, 117, 15.0),
-        ((-108.0, 28.0, 6.0), (15.0, 16.0, 17.0), 4, 118, -20.0),
+        ((-49.0, 56.0, 3.0), (15.5, 13.5, 18.0), 4, 101, 15.0),
+        ((-50.0, 76.0, 6.0), (17.5, 15.5, 22.0), 4, 102, -12.0),
+        ((-38.5, 80.5, 11.0), (8.0, 9.2, 15.0), 3, 103, 8.0),
+        ((-17.5, 80.5, 11.0), (8.0, 9.2, 15.0), 3, 104, -10.0),
+        ((-39.5, 52.0, 0.0), (8.2, 9.0, 13.0), 3, 105, 12.0),
+        ((-16.5, 52.0, 0.0), (8.2, 9.0, 13.0), 3, 106, -14.0),
+        # Iconic NE stepped spire rock peak behind waterfall & well north of Overlook cottages
+        ((-1.0, 95.0, 10.0), (16.0, 14.0, 24.0), 5, 107, 22.0),
+        ((-8.0, 88.0, 10.0), (10.5, 9.5, 16.0), 3, 108, -18.0),
+        ((6.5, 89.0, 8.0), (9.5, 9.0, 14.0), 3, 109, 30.0),
+        # Flanking coastal cliffs framing NE Overlook Stairway (keeping X=16..28, Y=35..56 clear!)
+        ((6.0, 45.0, 0.0), (7.5, 7.5, 10.4), 3, 110, 8.0),
+        ((39.0, 45.0, 0.0), (9.5, 8.0, 10.4), 3, 111, -8.0),
+        # East Cliff Shrine Island stepped coastal sea cliffs (clear outer perimeter framing Shrine)
+        ((23.0, -15.0, -1.0), (7.2, 6.2, 5.4), 3, 112, 20.0),
+        ((41.5, -13.5, -1.0), (8.2, 7.2, 6.8), 3, 113, -25.0),
+        ((54.5, 6.5, -1.0), (8.5, 9.5, 8.4), 4, 114, 10.0),
+        ((46.0, 31.0, -1.0), (8.0, 7.5, 7.0), 3, 115, 35.0),
+        # West Mansion backing cliffs (pushed safely West of Mansion Compound X[-104..-68])
+        ((-120.5, -9.0, 6.0), (13.0, 14.0, 16.0), 4, 117, 15.0),
+        ((-121.5, 29.0, 6.0), (14.0, 14.5, 17.0), 4, 118, -20.0),
     ]
-    for bpos, bsize, btiers, bseed, brot in layered_specs:
+    cliff_groups = []
+    for c_idx, (bpos, bsize, btiers, bseed, brot) in enumerate(layered_specs):
+        bm_c_rock = bmesh.new()
+        bm_c_grass = bmesh.new()
+        add_layered_cliff_formation(bm_c_rock, bm_c_grass, bpos, bsize, tiers=btiers, seed=bseed, rot_z_deg=brot)
         add_layered_cliff_formation(bm_rocks, bm_cliff_grass, bpos, bsize, tiers=btiers, seed=bseed, rot_z_deg=brot)
+        # Store exact world-space AABB of each individual cliff formation for collision verification
+        c_pts = [v.co for v in bm_c_rock.verts] + [v.co for v in bm_c_grass.verts]
+        if c_pts:
+            cmin = Vector((min(p.x for p in c_pts), min(p.y for p in c_pts), min(p.z for p in c_pts)))
+            cmax = Vector((max(p.x for p in c_pts), max(p.y for p in c_pts), max(p.z for p in c_pts)))
+            cliff_groups.append((f"CliffFormation_{c_idx+1:02d}_seed{bseed}", cmin, cmax))
+        bm_c_rock.free()
+        bm_c_grass.free()
 
-    # Split boulders in waterfall + coastal surf boulders near bridge piers & East Shrine cliff (refs 02, 03, 04)
+    # Split boulders in waterfall + coastal surf boulders near bridge piers & East Shrine cliff (clear of roads/stairs!)
     rock_specs = [
         (-28.0, 84.5, 22.8, (2.6, 2.8, 3.6), 20),  # Upper waterfall crest split rock
         (-28.0, 53.5, 7.2, (3.2, 3.0, 4.8), 25),   # Mid-waterfall rock split (ref 04!)
-        (16.5, -12.5, 0.6, (3.2, 3.6, 2.2), 26), (17.5, 17.5, 0.8, (3.5, 3.2, 2.4), 27),
-        (-16.0, -35.5, 0.8, (3.0, 2.8, 2.0), 32), (-16.0, 34.5, 0.8, (3.0, 2.8, 2.0), 33),
-        (-4.0, 40.0, 0.5, (2.6, 2.4, 1.4), 34), (-38.0, 39.0, 0.4, (2.8, 2.4, 1.5), 35),
-        (11.0, -7.5, 0.1, (2.4, 2.2, 1.5), 36), (17.5, -11.0, 0.3, (2.8, 2.5, 1.8), 37),
-        (25.0, -15.5, 0.2, (3.2, 2.8, 2.0), 38), (3.5, -7.0, -0.5, (1.6, 1.4, 0.9), 39),
+        (11.0, -9.5, 0.2, (2.4, 2.2, 1.5), 36),
+        (15.5, -14.5, 0.4, (2.8, 2.5, 1.8), 37),
+        (25.0, -18.5, 0.2, (3.2, 2.8, 2.0), 38),
+        (-16.0, -38.0, 0.8, (2.8, 2.5, 1.8), 32),
+        (-16.0, 38.0, 0.8, (2.8, 2.5, 1.8), 33),
+        (-4.0, 40.0, 0.5, (2.6, 2.4, 1.4), 34),
+        (-38.0, 40.5, 0.4, (2.8, 2.4, 1.5), 35),
+        (3.5, -7.0, -0.5, (1.6, 1.4, 0.9), 39),
         (-5.5, -6.5, -0.5, (1.5, 1.3, 0.8), 40),
     ]
-    for bx, by, bz, bsc, bsd in rock_specs:
+    for r_idx, (bx, by, bz, bsc, bsd) in enumerate(rock_specs):
+        bm_r = bmesh.new()
+        add_faceted_rock(bm_r, (bx, by, bz), bsc, seed=bsd)
         add_faceted_rock(bm_rocks, (bx, by, bz), bsc, seed=bsd)
-    finish_bmesh(bm_rocks, "Zone01_Cliff_Boulders", col, mat=mats["cliff"], uv_scale=0.11)
-    finish_bmesh(bm_cliff_grass, "Zone01_Cliff_MossLedges", col, mat=mats["grass"], uv_scale=0.14)
+        r_pts = [v.co for v in bm_r.verts]
+        if r_pts:
+            rmin = Vector((min(p.x for p in r_pts), min(p.y for p in r_pts), min(p.z for p in r_pts)))
+            rmax = Vector((max(p.x for p in r_pts), max(p.y for p in r_pts), max(p.z for p in r_pts)))
+            cliff_groups.append((f"Boulder_{r_idx+1:02d}_seed{bsd}", rmin, rmax))
+        bm_r.free()
+
+    finish_bmesh(bm_rocks, "Zone01_Cliff_Boulders", col, mat=mats["cliff"], smooth=True, edge_split_deg=55, uv_scale=0.11)
+    finish_bmesh(bm_cliff_grass, "Zone01_Cliff_MossLedges", col, mat=mats["grass"], smooth=True, edge_split_deg=55, uv_scale=0.14)
+    return cliff_groups
 
 
 def build_grand_terrain_stairs(col, mats):
@@ -349,10 +381,14 @@ def build_grand_terrain_stairs(col, mats):
         add_stone_lantern(bm_stone, bm_glow, (-52.2, 8.0 + side * 3.8, 2.50), scale=1.0)
         add_stone_lantern(bm_stone, bm_glow, (-67.8, 8.0 + side * 3.8, 9.50), scale=1.0)
 
-    # Stone Stairway up to North-East Waterfall Overlook (X=22, Y=38..54, Z=terrain -> 10.50m)
+    # Stone Stairway up to North-East Waterfall Overlook (X=22, Y=38..54, Z=2.15 -> 10.50m)
     ov_z0 = terrain_height(22.0, 38.0)
-    add_stairs(bm_stone, (22.0, 38.0, ov_z0), 4.2, 16.0, 10.50 - ov_z0, 20, direction="+Y", bm_ramp=bm_ramp)
+    add_stairs(bm_stone, (22.0, 38.0, ov_z0), 4.4, 16.0, 10.50 - ov_z0, 20, direction="+Y", bm_ramp=bm_ramp)
+    # Solid stone retaining walls flanking & supporting the Overlook Stairway cleanly down to Z=0.0
+    add_box(bm_stone, (22.0, 47.0, 2.8), (4.4, 14.0, 5.6))
+    ov_slope = math.atan2(10.50 - ov_z0, 16.0)
     for side in (-1.0, 1.0):
+        add_box(bm_stone, (22.0 + side * 2.45, 46.0, 0.5 * (ov_z0 + 10.50) - 0.8), (0.58, 16.4, 3.2), (ov_slope, 0, 0))
         add_stone_lantern(bm_stone, bm_glow, (22.0 + side * 2.5, 37.8, ov_z0), scale=0.95)
         add_stone_lantern(bm_stone, bm_glow, (22.0 + side * 2.5, 54.4, 10.50), scale=0.95)
 
@@ -547,41 +583,132 @@ def _aabb_overlap_3d(a_min, a_max, b_min, b_max, margin=0.25):
     )
 
 
-def verify_and_fix_tree_clearances(col_world):
-    """Verify ZERO trees/canopies clip into any building, roof, porch, Torii gate, or stall."""
+def verify_all_clearances(col_world, cliff_groups):
+    """
+    Enforce world-space AABB clearances across the entire Zone 01 map:
+      1. Zero Building-vs-Building overlaps (no house-inside-house or retaining-wall overlap)
+      2. Zero Cliff/Rock-vs-Building overlaps (no cliff or rock clipping any roof/wall)
+      3. Zero Cliff/Rock-vs-Road/Stair overlaps (no rock blocking any street/staircase)
+      4. Zero Tree-vs-Building/Road/Stair overlaps
+    """
     bpy.context.view_layer.update()
     building_prefixes = (
         "Village_House_", "Town_Tea_House_Tavern", "Village_Blacksmith_Shop",
         "Sect_Leader_Mansion_Compound", "Cliff_Shrine_Building",
         "Street_Torii_", "Street_Stall_", "Harbour_Pier_And_ArchBridge",
     )
-    bldg_boxes = []
-    tree_roots = {}
-    for obj in col_world.objects:
-        if obj.type == "MESH":
-            nm = obj.name
-            if "rampcol" in nm.lower():
-                continue
-            if nm.startswith(("Sakura_Tree_", "Coastal_Pine_")):
-                root_nm = "_".join(nm.split("_")[:3])
-                tree_roots.setdefault(root_nm, []).append(obj)
-            elif nm.startswith(building_prefixes) or (obj.parent and obj.parent.name.startswith(building_prefixes)):
-                # Ignore ground plinths below z=0.4 when checking upper canopy clearance? Check full structure!
-                bmin, bmax = _world_aabb(obj)
-                bldg_boxes.append((nm, bmin, bmax))
 
-    overlaps = []
+    def bldg_root_key(obj):
+        p = obj
+        while p.parent is not None:
+            p = p.parent
+        nm = p.name if p != obj else obj.name
+        if nm.startswith("Street_Torii_"):
+            return "_".join(nm.split("_")[:3])
+        if nm.startswith("Street_Stall_"):
+            return "Street_Stall"
+        return nm
+
+    bldg_boxes = []
+    bldg_groups = {}
+    tree_roots = {}
+    stair_boxes = []
+    for obj in col_world.objects:
+        if obj.type != "MESH":
+            continue
+        nm = obj.name
+        if "rampcol" in nm.lower():
+            continue
+        if nm.startswith(("Sakura_Tree_", "Coastal_Pine_")):
+            root_nm = "_".join(nm.split("_")[:3])
+            tree_roots.setdefault(root_nm, []).append(obj)
+        elif nm == "Zone01_Grand_Stairs":
+            bmin, bmax = _world_aabb(obj)
+            stair_boxes.append((nm, bmin, bmax))
+        elif nm.startswith(building_prefixes) or (obj.parent and obj.parent.name.startswith(building_prefixes)):
+            bmin, bmax = _world_aabb(obj)
+            bldg_boxes.append((nm, bmin, bmax))
+            rkey = bldg_root_key(obj)
+            if rkey not in bldg_groups:
+                bldg_groups[rkey] = [bmin.copy(), bmax.copy()]
+            else:
+                gmin, gmax = bldg_groups[rkey]
+                gmin.x = min(gmin.x, bmin.x)
+                gmin.y = min(gmin.y, bmin.y)
+                gmin.z = min(gmin.z, bmin.z)
+                gmax.x = max(gmax.x, bmax.x)
+                gmax.y = max(gmax.y, bmax.y)
+                gmax.z = max(gmax.z, bmax.z)
+
+    errors = []
+
+    # 1. Building-vs-Building & Building-vs-Mansion-Retaining-Wall checks
+    bkeys = sorted(bldg_groups.keys())
+    for i in range(len(bkeys)):
+        for j in range(i + 1, len(bkeys)):
+            k1, k2 = bkeys[i], bkeys[j]
+            if {k1, k2} == {"Cliff_Shrine_Building", "Harbour_Pier_And_ArchBridge"}:
+                continue
+            if _aabb_overlap_3d(*bldg_groups[k1], *bldg_groups[k2], margin=0.10):
+                errors.append(f"[BLDG OVERLAP] {k1} overlaps {k2}")
+
+    # Mansion retaining walls at (-65.5, 8.0 +- 12.5, 6.0) size (5.5, 16.0, 7.2)
+    retaining_walls = [
+        ("Mansion_RetainingWall_S", Vector((-68.25, -12.5, 2.4)), Vector((-62.75, 3.5, 9.6))),
+        ("Mansion_RetainingWall_N", Vector((-68.25, 12.5, 2.4)), Vector((-62.75, 28.5, 9.6))),
+        ("Mansion_GrandStair_Corridor", Vector((-68.3, 4.0, 2.3)), Vector((-52.5, 12.0, 11.0))),
+        ("Overlook_Stair_Corridor", Vector((19.0, 37.5, 1.5)), Vector((25.0, 55.0, 12.0))),
+    ]
+    for rname, rmin, rmax in retaining_walls:
+        for bk in bkeys:
+            if bk == "Sect_Leader_Mansion_Compound" and "Mansion_" in rname:
+                continue
+            if _aabb_overlap_3d(*bldg_groups[bk], rmin, rmax, margin=0.25):
+                errors.append(f"[BLDG-VS-WALL/STAIR] {bk} overlaps {rname}")
+
+    # 2. Cliff/Rock-vs-Building checks
+    for cname, cmin, cmax in cliff_groups:
+        for bk in bkeys:
+            if bk.startswith(("Harbour_Pier", "Street_Stall")):
+                continue
+            if _aabb_overlap_3d(cmin, cmax, *bldg_groups[bk], margin=0.50):
+                errors.append(f"[CLIFF-VS-BLDG] {cname} ({cmin.x:.1f}..{cmax.x:.1f}, {cmin.y:.1f}..{cmax.y:.1f}) overlaps {bk}")
+
+    # 3. Cliff/Rock-vs-Road & Stairway checks
+    road_corridors = [
+        ("Road_Quay", Vector((-31.5, -34.0, 1.0)), Vector((-15.5, 34.0, 5.0))),
+        ("Road_MainStreet", Vector((-56.0, -5.5, 1.5)), Vector((-15.5, 5.5, 6.0))),
+        ("Road_NorthPlaza", Vector((-62.0, 0.0, 1.5)), Vector((-34.0, 26.0, 6.0))),
+        ("Road_SouthStreet", Vector((-58.5, -83.0, 1.5)), Vector((-41.5, 26.0, 6.0))),
+        ("Road_OverlookPlaza", Vector((16.0, 54.0, 9.5)), Vector((38.0, 67.0, 14.5))),
+        ("Road_ShrineToOverlook", Vector((15.0, 24.0, 1.5)), Vector((25.0, 39.0, 6.0))),
+    ] + retaining_walls
+    for cname, cmin, cmax in cliff_groups:
+        for rname, rmin, rmax in road_corridors:
+            if _aabb_overlap_3d(cmin, cmax, rmin, rmax, margin=0.25):
+                errors.append(f"[CLIFF-VS-ROAD/STAIR] {cname} ({cmin.x:.1f}..{cmax.x:.1f}, {cmin.y:.1f}..{cmax.y:.1f}) blocks {rname}")
+
+    # 4. Tree-vs-Building & Tree-Trunk-vs-Road checks
     for root_nm, meshes in sorted(tree_roots.items()):
         for m in meshes:
             tmin, tmax = _world_aabb(m)
             for bname, bmin, bmax in bldg_boxes:
                 if _aabb_overlap_3d(tmin, tmax, bmin, bmax, margin=0.35):
-                    overlaps.append((root_nm, m.name, bname, tmin, tmax, bmin, bmax))
-    if overlaps:
-        for rnm, mnm, bnm, tmin, tmax, bmin, bmax in overlaps:
-            print(f"[CLIP ERROR] {mnm} ({tmin.x:.1f}..{tmax.x:.1f}, {tmin.y:.1f}..{tmax.y:.1f}, {tmin.z:.1f}..{tmax.z:.1f}) overlaps {bnm} ({bmin.x:.1f}..{bmax.x:.1f}, {bmin.y:.1f}..{bmax.y:.1f}, {bmin.z:.1f}..{bmax.z:.1f})")
-        raise RuntimeError(f"Detected {len(overlaps)} tree-vs-building clipping overlaps! Adjust tree/building coordinates.")
-    print(f"[CLEARANCE OK] Verified {len(tree_roots)} trees against {len(bldg_boxes)} building meshes -> 0 overlaps!")
+                    errors.append(f"[TREE-VS-BLDG] {m.name} overlaps {bname}")
+            if m.name.endswith("_Bark"):
+                # Ensure no tree trunk stands on any cobblestone road or staircase
+                cx = 0.5 * (tmin.x + tmax.x)
+                cy = 0.5 * (tmin.y + tmax.y)
+                cz0, cz1 = tmin.z, tmax.z
+                for rname, rmin, rmax in road_corridors:
+                    if rmin.x - 0.8 <= cx <= rmax.x + 0.8 and rmin.y - 0.8 <= cy <= rmax.y + 0.8 and cz0 <= rmax.z and cz1 >= rmin.z:
+                        errors.append(f"[TREE-VS-ROAD] {m.name} ({cx:.1f},{cy:.1f}) stands on {rname}")
+
+    if errors:
+        for e in errors:
+            print(e)
+        raise RuntimeError(f"Detected {len(errors)} layout/clearance collisions! Fix coordinates.")
+    print(f"[CLEARANCE OK] Verified {len(bkeys)} buildings, {len(cliff_groups)} cliffs/boulders, {len(tree_roots)} trees -> 0 collisions!")
 
 
 def main():
@@ -595,7 +722,7 @@ def main():
     col_world = bpy.data.collections.new("Zone01_Full_Exterior")
     bpy.context.scene.collection.children.link(col_world)
 
-    build_280m_terrain_and_water(col_world, mats)
+    cliff_groups = build_280m_terrain_and_water(col_world, mats)
     build_grand_terrain_stairs(col_world, mats)
 
     # Grand Arch Bridge & Waterfront Piers (Z=0 water)
@@ -636,7 +763,7 @@ def main():
         (-25.0, -24.5, 85.0, 0.96, 1),  # 02: Waterfront facing East (+X) toward South Boat Pier
         (-38.0, 29.5, 0.0, 1.0, 0),     # 03: North Plaza East facing South (-Y) toward open plaza
         (-51.0, 28.0, 0.0, 1.05, 1),    # 04: Warrior Dormitory facing South (-Y) toward open plaza
-        (-64.0, 22.0, 90.0, 0.95, 2),   # 05: North Plaza West facing East (+X) into open plaza (clear of Dorm!)
+        (-61.5, -79.5, 90.0, 0.95, 2),  # 05: South Street West end facing East (+X) onto South Street (relocated cleanly off retaining wall!)
         (-38.5, -41.0, -90.0, 1.0, 0),  # 06: South Street East side facing West (-X) onto 14m wide avenue
         (-61.5, -21.0, 90.0, 1.0, 1),   # 07: South Street West side facing East (+X) onto 14m wide avenue
         (-61.5, -36.0, 90.0, 0.95, 0),  # 08: South Street West side facing East (+X) onto 14m wide avenue
@@ -713,14 +840,14 @@ def main():
 
     # Lush Sakura Tree Forest + Coastal Pines across the 280m x 280m Map (ZERO overlap with buildings/roofs/streets!)
     sakura_spots = [
-        (-22.5, 32.0, 1.05), (-34.5, 39.5, 1.05), (-18.5, -36.5, 1.00), (-27.5, -40.0, 0.95),
-        (-54.0, -10.5, 0.88), (-50.0, 40.0, 1.05), (-65.0, 36.5, 1.05), (-72.0, 34.5, 1.05),
+        (-22.5, 36.5, 1.05), (-34.5, 39.5, 1.05), (-18.5, -36.5, 1.00), (-27.5, -40.0, 0.95),
+        (-75.0, -28.5, 0.95), (-50.0, 40.0, 1.05), (-65.0, 36.5, 1.05), (-72.0, 34.5, 1.05),
         (-75.0, -17.0, 1.05), (-98.0, -17.0, 1.15), (-98.0, 33.0, 1.15), (-112.0, 8.0, 1.15),
-        (-73.0, -34.0, 1.05), (-73.0, -54.0, 1.05), (-27.0, -56.0, 1.00), (-50.0, -81.5, 1.05),
-        (19.0, 29.5, 0.95), (49.5, 27.5, 1.05), (50.5, -7.0, 1.05), (20.5, -13.5, 0.92),
+        (-73.0, -34.0, 1.05), (-73.0, -54.0, 1.05), (-27.0, -56.0, 1.00), (-50.0, -87.0, 1.05),
+        (29.5, 31.0, 0.95), (49.5, 27.5, 1.05), (50.5, -7.0, 1.05), (20.5, -13.5, 0.92),
         (-11.5, 45.5, 1.05), (-45.0, 44.0, 1.05), (8.5, 62.5, 1.02), (44.0, 64.0, 1.02),
         (24.5, 85.5, 1.05), (2.0, 96.0, 1.10), (-48.0, 84.0, 1.15), (-85.0, 65.0, 1.25),
-        (62.0, -74.0, 1.10), (82.0, -62.0, 1.15), (-65.0, -79.0, 1.10),
+        (62.0, -74.0, 1.10), (82.0, -62.0, 1.15), (-74.0, -79.0, 1.10),
     ]
     rng = random.Random(2026)
     for idx, (sx, sy, ssc) in enumerate(sakura_spots):
@@ -728,7 +855,7 @@ def main():
         build_sakura_tree(col_world, mats, f"Sakura_Tree_{idx+1:02d}", (sx, sy, sz), rng.uniform(0, 360), ssc, seed=100 + idx)
 
     pine_spots = [
-        (46, 28, 1.2), (52, 2, 1.1), (20, 28, 1.0), (-58, 48, 1.25), (-16, 62, 1.25),
+        (46, 28, 1.2), (52, 2, 1.1), (36, 31, 1.0), (-58, 48, 1.25), (-16, 62, 1.25),
         (-42, 74, 1.3), (-8, 92, 1.35), (16, 98, 1.35), (46, 86, 1.25), (72, -88, 1.3),
         (92, -76, 1.35), (56, -92, 1.2), (-108, -22, 1.3), (-115, 34, 1.4), (-76, -46, 1.15),
     ]
@@ -736,8 +863,8 @@ def main():
         pz = terrain_height(px, py)
         build_coastal_pine(col_world, mats, f"Coastal_Pine_{idx+1:02d}", (px, py, pz), rng.uniform(0, 360), psc)
 
-    # Verify ZERO tree-vs-building clipping before exporting!
-    verify_and_fix_tree_clearances(col_world)
+    # Verify ZERO building/cliff/road/stair/tree collisions before exporting!
+    verify_all_clearances(col_world, cliff_groups)
 
     # Export Full Exterior World GLB
     export_collection_glb("Zone01_Full_Exterior", os.path.join(GLB_DIR, "Zone01_Terrain_And_Props.glb"))

@@ -67,15 +67,28 @@ def load_painterly_materials(tex_dir):
         if key == "seal_rune":
             nt.links.new(tex_node.outputs["Color"], bsdf.inputs["Emission Color"])
             bsdf.inputs["Emission Strength"].default_value = em_str
+        elif key == "cliff":
+            nrm_path = os.path.join(tex_dir, "tex_cliff_rock_normal.png")
+            if os.path.exists(nrm_path):
+                nrm_img = bpy.data.images.load(nrm_path, check_existing=True)
+                nrm_img.colorspace_settings.name = "Non-Color"
+                nrm_tex = nt.nodes.new("ShaderNodeTexImage")
+                nrm_tex.image = nrm_img
+                nrm_tex.location = (-360, -60)
+                nrm_node = nt.nodes.new("ShaderNodeNormalMap")
+                nrm_node.inputs["Strength"].default_value = 0.55
+                nrm_node.location = (-120, -60)
+                nt.links.new(nrm_tex.outputs["Color"], nrm_node.inputs["Color"])
+                nt.links.new(nrm_node.outputs["Normal"], bsdf.inputs["Normal"])
         elif em_col is not None and em_str > 0.0:
             bsdf.inputs["Emission Color"].default_value = em_col
             bsdf.inputs["Emission Strength"].default_value = em_str
         mats[key] = mat
 
     extras = {
-        "pine": ((0.15, 0.44, 0.22, 1.0), 0.84, 0.0, (0.04, 0.10, 0.04, 1.0), 0.05),
-        "bark": ((0.27, 0.19, 0.14, 1.0), 0.90, 0.0, None, 0.0),
-        "blossom_deep": ((0.84, 0.38, 0.58, 1.0), 0.82, 0.0, (0.82, 0.36, 0.56, 1.0), 0.10),
+        "pine": ((0.14, 0.38, 0.20, 1.0), 0.86, 0.0, (0.03, 0.08, 0.03, 1.0), 0.03),
+        "bark": ((0.14, 0.09, 0.07, 1.0), 0.92, 0.0, None, 0.0),
+        "blossom_deep": ((0.82, 0.34, 0.54, 1.0), 0.84, 0.0, (0.78, 0.32, 0.52, 1.0), 0.08),
         "lantern_glow": ((1.0, 0.88, 0.56, 1.0), 0.45, 0.0, (1.0, 0.80, 0.42, 1.0), 2.4),
         "sail_cloth": ((0.94, 0.90, 0.80, 1.0), 0.86, 0.0, None, 0.0),
         "noren_blue": ((0.19, 0.26, 0.52, 1.0), 0.84, 0.0, None, 0.0),
@@ -247,38 +260,82 @@ def add_sphere(bm, center, radius, subdivisions=2, scale=(1, 1, 1)):
     bmesh.ops.create_icosphere(bm, subdivisions=subdivisions, radius=radius, matrix=mat)
 
 
-def add_faceted_rock(bm, center, scale_xyz=(2.0, 2.0, 1.5), seed=1, rot_z_deg=0.0):
-    """Stratified faceted cliff rock boulder matching refs/zone01/03, 04, 05."""
-    rng = random.Random(seed)
-    bm_tmp = bmesh.new()
-    bmesh.ops.create_icosphere(bm_tmp, subdivisions=2, radius=1.0)
+def _build_beveled_rock_tier(bm, center, scale_xyz, seed=1, rot_z_deg=0.0, sides=10, flat_cap=False):
+    """
+    Build a smooth-shaded, beveled blocky sandstone tier or grass cap.
+    Uses clean multi-ring polygonal profiles (no spiky random triangles).
+    """
     sx, sy, sz = scale_xyz
     rot_m = Matrix.Rotation(math.radians(rot_z_deg), 3, "Z")
-    for v in bm_tmp.verts:
-        # Crisp angular cliff facets + flat top/bottom ledges
-        strata = round(v.co.z * 3.0) / 3.0
-        nz = v.co.z * 0.62 + strata * 0.38
-        if nz > 0.72:
-            nz = 0.72 + (nz - 0.72) * 0.25
-        ang = math.atan2(v.co.y, v.co.x)
-        r_mod = 0.82 + 0.22 * math.sin(ang * 3.0 + seed) + 0.10 * math.cos(ang * 5.0 - seed * 0.7) + rng.uniform(-0.06, 0.06)
-        local_p = Vector((
-            v.co.x * sx * r_mod,
-            v.co.y * sy * r_mod,
-            nz * sz,
-        ))
-        v.co = (rot_m @ local_p) + Vector(center)
-    bm_tmp.verts.ensure_lookup_table()
-    vm = {v.index: bm.verts.new(v.co) for v in bm_tmp.verts}
-    for f in bm_tmp.faces:
-        bm.faces.new([vm[v.index] for v in f.verts])
-    bm_tmp.free()
+    cvec = Vector(center)
+
+    # Ring profile: (z_norm, radial_scale, bevel_inset)
+    if flat_cap:
+        rings = [
+            (-0.45, 0.96),
+            (0.05, 1.02),
+            (0.38, 0.92),
+            (0.50, 0.72),
+        ]
+    else:
+        rings = [
+            (-0.78, 1.08),
+            (-0.35, 1.02),
+            (0.18, 0.96),
+            (0.56, 0.84),
+            (0.72, 0.68),
+        ]
+
+    # Precompute smooth blocky contour per radial angle (no high-freq spikes)
+    ang_radii = []
+    for k in range(sides):
+        ang = (2.0 * math.pi * k) / sides
+        blocky = (
+            0.92
+            + 0.10 * math.cos(ang * 2.0 + seed * 0.73)
+            + 0.07 * math.sin(ang * 3.0 - seed * 1.17)
+            + 0.04 * math.cos(ang * 4.0 + seed * 0.41)
+        )
+        ang_radii.append((math.cos(ang), math.sin(ang), blocky))
+
+    ring_verts = []
+    for z_norm, r_sc in rings:
+        rv = []
+        for ca, sa, blocky in ang_radii:
+            # Slight batter taper jitter per ring for natural sedimentary blocks
+            r_tot = r_sc * blocky
+            lp = Vector((ca * sx * r_tot, sa * sy * r_tot, z_norm * sz))
+            rv.append(bm.verts.new(cvec + (rot_m @ lp)))
+        ring_verts.append(rv)
+
+    # Side quad strips
+    for r_i in range(len(ring_verts) - 1):
+        r0 = ring_verts[r_i]
+        r1 = ring_verts[r_i + 1]
+        for k in range(sides):
+            kn = (k + 1) % sides
+            bm.faces.new([r0[k], r0[kn], r1[kn], r1[k]])
+
+    # Clean bottom & top caps (fan from center vertex for clean smooth normals)
+    bot_c = bm.verts.new(cvec + (rot_m @ Vector((0.0, 0.0, rings[0][0] * sz))))
+    top_c = bm.verts.new(cvec + (rot_m @ Vector((0.0, 0.0, rings[-1][0] * sz))))
+    r_bot = ring_verts[0]
+    r_top = ring_verts[-1]
+    for k in range(sides):
+        kn = (k + 1) % sides
+        bm.faces.new([bot_c, r_bot[kn], r_bot[k]])
+        bm.faces.new([top_c, r_top[k], r_top[kn]])
+
+
+def add_faceted_rock(bm, center, scale_xyz=(2.0, 2.0, 1.5), seed=1, rot_z_deg=0.0):
+    """Beveled blocky sandstone rock mass (smooth-shaded, zero spiky triangles)."""
+    _build_beveled_rock_tier(bm, center, scale_xyz, seed=seed, rot_z_deg=rot_z_deg, sides=10, flat_cap=False)
 
 
 def add_layered_cliff_formation(bm_rock, bm_grass, base_center, size_xyz, tiers=4, seed=1, rot_z_deg=0.0):
     """
-    Build a multi-tiered stepped anime rock cliff formation with crisp rocky ledges
-    and grassy mossy terrace caps (matching refs/zone01/03, 04, 05).
+    Build a multi-tiered stepped anime sandstone cliff formation with smooth-shaded
+    beveled blocky rock tiers and clean emerald grass terrace caps.
     """
     bx, by, bz = base_center
     sx, sy, sz = size_xyz
@@ -287,18 +344,20 @@ def add_layered_cliff_formation(bm_rock, bm_grass, base_center, size_xyz, tiers=
     tier_h = sz / max(1, tiers)
     for t in range(tiers):
         frac = t / max(1, tiers)
-        shrink = 1.0 - frac * 0.42
-        ox = rng.uniform(-0.14, 0.14) * sx * shrink
-        oy = rng.uniform(-0.14, 0.14) * sy * shrink
+        shrink = 1.0 - frac * 0.40
+        ox = rng.uniform(-0.10, 0.10) * sx * shrink
+        oy = rng.uniform(-0.10, 0.10) * sy * shrink
         off = rot_m @ Vector((ox, oy, (t + 0.45) * tier_h))
         pos = Vector((bx, by, bz)) + off
-        ts = (sx * shrink * rng.uniform(0.92, 1.08), sy * shrink * rng.uniform(0.92, 1.08), tier_h * 0.72)
-        add_faceted_rock(bm_rock, pos, ts, seed=seed * 31 + t * 7, rot_z_deg=rot_z_deg + rng.uniform(-18, 18))
-        # Add mossy grass ledge cap on top of intermediate & top tiers
+        ts = (sx * shrink * rng.uniform(0.94, 1.06), sy * shrink * rng.uniform(0.94, 1.06), tier_h * 0.72)
+        t_rot = rot_z_deg + rng.uniform(-14, 14)
+        t_seed = seed * 31 + t * 7
+        _build_beveled_rock_tier(bm_rock, pos, ts, seed=t_seed, rot_z_deg=t_rot, sides=10, flat_cap=False)
+        # Clean emerald grass cap sitting snugly on top of top & stepped terrace tiers
         if bm_grass is not None and (t == tiers - 1 or t % 2 == 0):
-            cap_pos = pos + Vector((0.0, 0.0, ts[2] * 0.56))
-            cap_s = (ts[0] * 0.78, ts[1] * 0.78, 0.38)
-            add_faceted_rock(bm_grass, cap_pos, cap_s, seed=seed * 41 + t * 11, rot_z_deg=rot_z_deg)
+            cap_pos = pos + Vector((0.0, 0.0, ts[2] * 0.70))
+            cap_s = (ts[0] * 0.74, ts[1] * 0.74, 0.42)
+            _build_beveled_rock_tier(bm_grass, cap_pos, cap_s, seed=t_seed, rot_z_deg=t_rot, sides=10, flat_cap=True)
 
 
 def add_waterfall_cascade(bm, top_center, bot_center, width_top, width_bot, lip_out=2.2, segs_u=12, segs_v=14):
@@ -1532,7 +1591,10 @@ def build_wooden_boat(col, mats, name="Harbour_Boat", location=(0, 0, 0), rot_z_
 
 
 def build_sakura_tree(col, mats, name="Sakura_Tree", location=(0, 0, 0), rot_z_deg=0.0, scale=1.0, seed=42):
-    """Lush layered anime Sakura Tree (refs 01, 03, 05) with sinuous branches & 20 airy blossom puffs."""
+    """
+    Layered fluffy anime Sakura Tree with darker twisted gnarled trunk,
+    visible forked boughs, and multi-cluster scalloped blossom cloud shelves.
+    """
     rng = random.Random(seed)
     root = make_empty(name, col, location=location, rot_z_deg=rot_z_deg)
     root.scale = (scale, scale, scale)
@@ -1540,70 +1602,87 @@ def build_sakura_tree(col, mats, name="Sakura_Tree", location=(0, 0, 0), rot_z_d
     bm_blossom = bmesh.new()
     bm_deep = bmesh.new()
 
-    add_tapered_branch(
-        bm_bark,
-        [(0, 0, -0.25), (0.12, -0.06, 0.9), (0.48, 0.14, 2.1), (0.85, 0.26, 3.2), (1.0, 0.22, 4.2)],
-        [0.48, 0.35, 0.28, 0.22, 0.14], 7
-    )
-    for ang_deg in (20, 110, 205, 300):
-        a = math.radians(ang_deg)
+    # Darker twisted gnarled main trunk with subtle helical sway
+    tw = rng.uniform(-0.18, 0.18)
+    trunk_pts = [
+        (0.0, 0.0, -0.30),
+        (0.18 + tw, -0.14, 0.85),
+        (0.55 - tw * 0.6, 0.22 + tw, 1.95),
+        (0.38 + tw, 0.46, 2.95),
+        (0.72, 0.24 - tw, 3.95),
+    ]
+    add_tapered_branch(bm_bark, trunk_pts, [0.46, 0.33, 0.26, 0.20, 0.13], 7)
+
+    # Flared gnarled root buttresses
+    for ang_deg in (18, 108, 198, 292):
+        a = math.radians(ang_deg + rng.uniform(-12, 12))
         add_tapered_branch(
             bm_bark,
-            [(0.15 * math.cos(a), 0.15 * math.sin(a), 0.55), (0.68 * math.cos(a), 0.68 * math.sin(a), 0.08), (1.05 * math.cos(a), 1.05 * math.sin(a), -0.22)],
-            [0.16, 0.11, 0.05], 5
+            [(0.16 * math.cos(a), 0.16 * math.sin(a), 0.55), (0.68 * math.cos(a), 0.68 * math.sin(a), 0.06), (1.08 * math.cos(a), 1.08 * math.sin(a), -0.24)],
+            [0.16, 0.10, 0.04], 5
         )
 
+    # Crooked spreading main boughs & secondary twigs reaching into blossom shelves
     boughs = [
-        ([(0.48, 0.14, 2.10), (-0.50, -0.60, 2.95), (-2.35, -1.55, 4.05)], [0.18, 0.13, 0.05]),
-        ([(0.78, 0.22, 2.90), (1.95, -0.50, 3.80), (3.35, -1.15, 4.70)], [0.16, 0.11, 0.04]),
-        ([(0.85, 0.26, 3.20), (0.48, 1.65, 4.30), (0.20, 3.05, 5.20)], [0.15, 0.10, 0.04]),
-        ([(1.00, 0.22, 4.10), (1.50, 1.10, 5.35), (1.80, 1.50, 6.00)], [0.13, 0.08, 0.04]),
-        ([(1.00, 0.22, 4.10), (-0.30, 0.55, 5.20), (-1.05, 0.70, 6.10)], [0.13, 0.08, 0.04]),
+        ([trunk_pts[2], (-0.45, -0.65, 2.85), (-1.75, -1.25, 3.65), (-2.65, -1.65, 4.25)], [0.17, 0.13, 0.08, 0.04]),
+        ([trunk_pts[2], (1.55, -0.55, 3.10), (2.75, -1.10, 4.05), (3.45, -0.75, 4.70)], [0.16, 0.11, 0.07, 0.04]),
+        ([trunk_pts[3], (0.55, 1.45, 3.95), (0.20, 2.55, 4.85), (-0.35, 3.05, 5.45)], [0.15, 0.10, 0.06, 0.03]),
+        ([trunk_pts[4], (1.35, 1.05, 5.10), (1.85, 1.45, 5.95)], [0.12, 0.07, 0.03]),
+        ([trunk_pts[4], (-0.25, 0.55, 5.05), (-1.15, 0.70, 6.00)], [0.12, 0.07, 0.03]),
+        ([trunk_pts[3], (-1.15, 1.10, 3.95), (-2.15, 1.40, 4.75)], [0.13, 0.08, 0.04]),
     ]
     for pts, rads in boughs:
         add_tapered_branch(bm_bark, pts, rads, 5)
 
-    # Multi-layered airy blossom clusters (bright outer puffs + deeper pink shaded underside puffs)
-    outer_clusters = [
-        ((-2.50, -1.60, 4.55), 1.35, (1.35, 1.25, 0.62)),
-        ((-1.40, -0.85, 5.05), 1.20, (1.28, 1.18, 0.60)),
-        ((-2.95, -0.65, 4.25), 1.05, (1.25, 1.15, 0.56)),
-        ((3.25, -1.15, 5.10), 1.40, (1.38, 1.24, 0.62)),
-        ((2.20, -0.55, 5.55), 1.25, (1.25, 1.15, 0.60)),
-        ((3.65, -0.15, 4.75), 1.05, (1.22, 1.18, 0.56)),
-        ((0.25, 2.85, 5.65), 1.40, (1.32, 1.24, 0.62)),
-        ((-0.75, 2.35, 5.30), 1.10, (1.25, 1.15, 0.58)),
-        ((1.75, 1.35, 6.45), 1.35, (1.32, 1.22, 0.64)),
-        ((-0.85, 0.60, 6.55), 1.45, (1.36, 1.26, 0.64)),
-        ((0.50, 0.15, 7.10), 1.45, (1.38, 1.28, 0.66)),
-        ((1.20, -1.00, 6.00), 1.10, (1.20, 1.15, 0.58)),
-        ((-1.05, -0.35, 5.80), 1.10, (1.22, 1.15, 0.58)),
-        ((0.30, -1.65, 5.30), 1.00, (1.25, 1.15, 0.56)),
-    ]
-    inner_clusters = [
-        ((-1.90, -1.20, 4.10), 1.15, (1.28, 1.18, 0.55)),
-        ((2.55, -0.85, 4.65), 1.20, (1.30, 1.20, 0.55)),
-        ((0.25, 2.15, 5.10), 1.15, (1.25, 1.18, 0.55)),
-        ((0.40, 0.35, 5.95), 1.30, (1.32, 1.22, 0.58)),
-        ((-0.65, 0.25, 5.45), 1.15, (1.25, 1.18, 0.55)),
-        ((1.25, 0.90, 5.75), 1.15, (1.25, 1.18, 0.55)),
+    # Multi-cluster fluffy blossom tufts: core shelves + clustered satellite puffs (NO smooth spheres!)
+    canopy_shelves = [
+        # (center, base_radius, n_subpuffs, z_squash)
+        ((-2.55, -1.55, 4.55), 1.05, 4, 0.62),
+        ((-1.45, -0.85, 5.10), 0.95, 3, 0.60),
+        ((3.25, -0.95, 5.05), 1.10, 4, 0.62),
+        ((2.15, -0.45, 5.55), 0.95, 3, 0.60),
+        ((0.15, 2.85, 5.65), 1.05, 4, 0.62),
+        ((-2.05, 1.35, 5.05), 0.95, 3, 0.60),
+        ((1.75, 1.35, 6.40), 1.05, 3, 0.64),
+        ((-0.95, 0.65, 6.45), 1.10, 4, 0.64),
+        ((0.45, 0.25, 7.05), 1.15, 4, 0.66),
+        ((0.85, -1.15, 5.85), 0.90, 3, 0.58),
     ]
 
-    def emit_clusters(clist, target_bm):
-        for c_pos, c_rad, c_scale in clist:
-            bm_tmp = bmesh.new()
-            add_sphere(bm_tmp, (0, 0, 0), c_rad, subdivisions=2, scale=c_scale)
-            for v in bm_tmp.verts:
-                n = 0.14 * math.sin(v.co.x * 3.1 + rng.uniform(0, 0.6)) * math.cos(v.co.y * 2.9)
-                v.co += v.co.normalized() * n + Vector(c_pos)
-            bm_tmp.verts.ensure_lookup_table()
-            vm = {v.index: target_bm.verts.new(v.co) for v in bm_tmp.verts}
-            for f in bm_tmp.faces:
-                target_bm.faces.new([vm[v.index] for v in f.verts])
-            bm_tmp.free()
+    def add_fluffy_tuft(target_bm, pos, rad, squash, subdiv, tuft_seed):
+        bm_tmp = bmesh.new()
+        add_sphere(bm_tmp, (0, 0, 0), rad, subdivisions=subdiv, scale=(1.15, 1.08, squash))
+        for v in bm_tmp.verts:
+            d = v.co.normalized()
+            ang = math.atan2(d.y, d.x)
+            # Scalloped multi-lobe blossom cloud silhouette instead of smooth ball
+            lobe = (
+                0.18 * math.sin(ang * 4.0 + tuft_seed * 0.7) * math.cos(d.z * 3.1)
+                + 0.14 * math.cos(ang * 3.0 - tuft_seed * 1.1)
+                + 0.08 * math.sin((d.x + d.y) * 4.2 + tuft_seed)
+            )
+            v.co += d * (rad * lobe) + Vector(pos)
+        bm_tmp.verts.ensure_lookup_table()
+        vm = {v.index: target_bm.verts.new(v.co) for v in bm_tmp.verts}
+        for f in bm_tmp.faces:
+            target_bm.faces.new([vm[v.index] for v in f.verts])
+        bm_tmp.free()
 
-    emit_clusters(outer_clusters, bm_blossom)
-    emit_clusters(inner_clusters, bm_deep)
+    for s_idx, (c_pos, c_rad, n_sub, z_sq) in enumerate(canopy_shelves):
+        cx, cy, cz = c_pos
+        # Main upper sunlit blossom lobe
+        add_fluffy_tuft(bm_blossom, (cx, cy, cz + 0.12), c_rad, z_sq, 2, seed + s_idx * 13)
+        # Shaded lower/inner blossom belly for anime two-tone depth
+        add_fluffy_tuft(bm_deep, (cx * 0.94, cy * 0.94, cz - 0.34), c_rad * 0.88, z_sq * 0.88, 1, seed + s_idx * 19)
+        # Satellite airy blossom tufts breaking up the silhouette into fluffy clouds
+        for k in range(n_sub):
+            a = (2.0 * math.pi * k) / n_sub + rng.uniform(-0.4, 0.4)
+            dist = c_rad * rng.uniform(0.62, 0.88)
+            px = cx + math.cos(a) * dist
+            py = cy + math.sin(a) * dist
+            pz = cz + rng.uniform(-0.18, 0.32)
+            pr = c_rad * rng.uniform(0.52, 0.74)
+            add_fluffy_tuft(bm_blossom, (px, py, pz), pr, z_sq * 1.05, 1, seed + s_idx * 31 + k * 7)
 
     finish_bmesh(bm_bark, f"{name}_Bark", col, parent=root, mat=mats["bark"], smooth=True)
     finish_bmesh(bm_blossom, f"{name}_Canopy", col, parent=root, mat=mats["blossom"], smooth=True)

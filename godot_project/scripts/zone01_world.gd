@@ -182,8 +182,10 @@ func _prepare_exterior_collisions_and_shaders() -> void:
 			mi.material_override = mist_mat
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			continue
-		# Skip decorative foliage/canopies/lanterns/shide for collision to keep 60 FPS on Android
+		# Skip decorative foliage/canopies/lanterns/shide for collision & shadow casting to keep Android smooth
 		if "canopy" in nm or "needles" in nm or "lantern" in nm or "shide" in nm or "shimenawa" in nm or "brass" in nm or "planter" in nm:
+			if "lantern" in nm or "shide" in nm or "shimenawa" in nm or "brass" in nm or "planter" in nm:
+				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			continue
 		if "rampcol" in nm:
 			mi.create_trimesh_collision()
@@ -555,7 +557,7 @@ func _exit_to_exterior(_portal: DoorPortal) -> void:
 		world_env.environment = _exterior_env
 	get_viewport().msaa_3d = Viewport.MSAA_2X
 	if player_cam:
-		player_cam.far = 420.0
+		player_cam.far = 280.0
 	if player_spring:
 		player_spring.spring_length = 6.2
 	for gp in [sakura_petals, waterfall_mist]:
