@@ -53,15 +53,19 @@ def _add_open_shoji_vista_bay(bm_dark, bm_shoji, bm_rail, wall_axis, wall_coord,
             add_box(bm_dark, (wall_coord, ly - s * leaf_w * 0.46, 1.42), (0.10, 0.08, 2.82))
             add_box(bm_dark, (wall_coord, ly + s * leaf_w * 0.46, 1.42), (0.10, 0.08, 2.82))
             add_box(bm_dark, (wall_coord, ly, 0.28), (0.09, leaf_w, 0.52))
-        # Exterior veranda deck + railing
+        # Exterior veranda deck + enclosed side & front railings
         vx = wall_coord + out_sign * 1.15
-        add_box(bm_dark, (vx, span_center, -0.06), (2.3, bay_w + 1.6, 0.14))
-        rx = wall_coord + out_sign * 2.20
-        add_box(bm_rail, (rx, span_center, 0.88), (0.12, bay_w + 1.4, 0.10))
-        add_box(bm_rail, (rx, span_center, 0.46), (0.09, bay_w + 1.4, 0.08))
+        add_box(bm_dark, (vx, span_center, -0.06), (2.4, bay_w + 2.0, 0.16))
+        rx = wall_coord + out_sign * 2.25
+        add_box(bm_rail, (rx, span_center, 0.88), (0.12, bay_w + 1.8, 0.10))
+        add_box(bm_rail, (rx, span_center, 0.46), (0.09, bay_w + 1.8, 0.08))
         for k in range(5):
             py = span_center - bay_w * 0.5 + bay_w * (k / 4.0)
             add_box(bm_rail, (rx, py, 0.46), (0.12, 0.12, 0.92))
+        for end_s in (-1.0, 1.0):
+            ey = span_center + end_s * (bay_w * 0.5 + 0.85)
+            add_box(bm_rail, (wall_coord + out_sign * 1.15, ey, 0.88), (2.3, 0.12, 0.10))
+            add_box(bm_rail, (wall_coord + out_sign * 1.15, ey, 0.46), (2.3, 0.12, 0.88))
     else:
         # Wall runs along X at Y = wall_coord
         add_box(bm_dark, (span_center, wall_coord, 2.88), (bay_w, 0.18, 0.14))
@@ -77,13 +81,17 @@ def _add_open_shoji_vista_bay(bm_dark, bm_shoji, bm_rail, wall_axis, wall_coord,
             add_box(bm_dark, (lx + s * leaf_w * 0.46, wall_coord, 1.42), (0.08, 0.10, 2.82))
             add_box(bm_dark, (lx, wall_coord, 0.28), (leaf_w, 0.09, 0.52))
         vy = wall_coord + out_sign * 1.15
-        add_box(bm_dark, (span_center, vy, -0.06), (bay_w + 1.6, 2.3, 0.14))
-        ry = wall_coord + out_sign * 2.20
-        add_box(bm_rail, (span_center, ry, 0.88), (bay_w + 1.4, 0.12, 0.10))
-        add_box(bm_rail, (span_center, ry, 0.46), (bay_w + 1.4, 0.09, 0.08))
+        add_box(bm_dark, (span_center, vy, -0.06), (bay_w + 2.0, 2.4, 0.16))
+        ry = wall_coord + out_sign * 2.25
+        add_box(bm_rail, (span_center, ry, 0.88), (bay_w + 1.8, 0.12, 0.10))
+        add_box(bm_rail, (span_center, ry, 0.46), (bay_w + 1.8, 0.09, 0.08))
         for k in range(5):
             px = span_center - bay_w * 0.5 + bay_w * (k / 4.0)
             add_box(bm_rail, (px, ry, 0.46), (0.12, 0.12, 0.92))
+        for end_s in (-1.0, 1.0):
+            ex = span_center + end_s * (bay_w * 0.5 + 0.85)
+            add_box(bm_rail, (ex, wall_coord + out_sign * 1.15, 0.88), (0.12, 2.3, 0.10))
+            add_box(bm_rail, (ex, wall_coord + out_sign * 1.15, 0.46), (0.12, 2.3, 0.88))
 
 
 def _add_interior_shell(
@@ -94,35 +102,36 @@ def _add_interior_shell(
     """Build standard Japanese interior perimeter walls, rafters, and doorways (supports open vista walls)."""
     p_bm = pillar_mat_bm if pillar_mat_bm is not None else bm_dark
     hw, hd = w * 0.5, d * 0.5
+    wall_h = h + 0.30
 
     # Perimeter posts
     for px in (-hw, -hw * 0.35, hw * 0.35, hw):
         for py in (-hd, hd):
-            add_cylinder(p_bm, (px, py, 0), (px, py, h), 0.18, 0.16, 10)
+            add_cylinder(p_bm, (px, py, 0), (px, py, wall_h), 0.18, 0.16, 10)
     for py in (-hd * 0.35, hd * 0.35):
         for px in (-hw, hw):
-            add_cylinder(p_bm, (px, py, 0), (px, py, h), 0.18, 0.16, 10)
+            add_cylinder(p_bm, (px, py, 0), (px, py, wall_h), 0.18, 0.16, 10)
 
-    # Back (+Y), Left (-X), Right (+X) walls (closed unless open_* requested)
+    # Back (+Y), Left (-X), Right (+X) walls (closed unless open_* requested; reach ceiling cleanly)
     if not open_back:
-        add_box(bm_plaster, (0, hd, h * 0.5), (w, 0.18, h))
+        add_box(bm_plaster, (0, hd, wall_h * 0.5), (w + 0.2, 0.18, wall_h))
     else:
-        add_box(p_bm, (0, hd, h - 0.14), (w + 0.2, 0.24, 0.28))
+        add_box(p_bm, (0, hd, h - 0.10), (w + 0.2, 0.24, 0.48))
     if not open_left:
-        add_box(bm_plaster, (-hw, 0, h * 0.5), (0.18, d, h))
+        add_box(bm_plaster, (-hw, 0, wall_h * 0.5), (0.18, d + 0.2, wall_h))
     else:
-        add_box(p_bm, (-hw, 0, h - 0.14), (0.24, d + 0.2, 0.28))
+        add_box(p_bm, (-hw, 0, h - 0.10), (0.24, d + 0.2, 0.48))
     if not open_right:
-        add_box(bm_plaster, (hw, 0, h * 0.5), (0.18, d, h))
+        add_box(bm_plaster, (hw, 0, wall_h * 0.5), (0.18, d + 0.2, wall_h))
     else:
-        add_box(p_bm, (hw, 0, h - 0.14), (0.24, d + 0.2, 0.28))
+        add_box(p_bm, (hw, 0, h - 0.10), (0.24, d + 0.2, 0.48))
 
     # Front (-Y) wall with center exit doorway
     wing_w = (w - door_w) * 0.5
     for side in (-1.0, 1.0):
-        add_box(bm_plaster, (side * (door_w * 0.5 + wing_w * 0.5), -hd, h * 0.5), (wing_w, 0.18, h))
+        add_box(bm_plaster, (side * (door_w * 0.5 + wing_w * 0.5), -hd, wall_h * 0.5), (wing_w, 0.18, wall_h))
         add_box(bm_wood, (side * (door_w * 0.5 + 0.45), -hd + 0.14, 1.4), (0.9, 0.08, 2.8))
-    add_box(bm_plaster, (0, -hd, h - 0.65), (door_w, 0.18, 1.3))
+    add_box(bm_plaster, (0, -hd, 2.8 + (wall_h - 2.8) * 0.5), (door_w, 0.18, wall_h - 2.8))
     add_box(p_bm, (0, -hd, 2.95), (w, 0.24, 0.24))
 
     # Exposed timber ceiling beams & rafters
@@ -158,7 +167,7 @@ def build_cliff_shrine_interior(col, mats):
     bm_shide = bmesh.new()
 
     # Hardwood floor + crisp perimeter tatami layout (ref 06)
-    add_box(bm_wood, (0, 0, -0.12), (16.0, 14.0, 0.24))
+    add_box(bm_wood, (0, 0, -0.14), (16.4, 14.4, 0.28))
     for tx, ty in [(-4.2, -3.5), (4.2, -3.5), (-4.2, 3.8), (4.2, 3.8), (0.0, -4.6), (0.0, 4.6)]:
         add_box(bm_tatami, (tx, ty, 0.02), (3.4, 1.7, 0.04))
 
@@ -172,6 +181,9 @@ def build_cliff_shrine_interior(col, mats):
     _add_open_shoji_vista_bay(bm_dark, bm_shoji, bm_red, "Y", 6.5, 0.0, 14.4, 5.0, open_w=4.4, out_sign=1.0)
     _add_open_shoji_vista_bay(bm_dark, bm_shoji, bm_red, "X", 7.5, -1.8, 5.8, 5.0, open_w=3.4, out_sign=1.0)
     _add_open_shoji_vista_bay(bm_dark, bm_shoji, bm_red, "X", 7.5, +3.6, 5.0, 5.0, open_w=2.8, out_sign=1.0)
+    # Close corner wall seams on open back & right walls
+    add_box(bm_plaster, (7.5, -5.6, 2.65), (0.18, 1.8, 5.3))
+    add_box(bm_plaster, (7.5, 6.3, 2.65), (0.18, 0.6, 5.3))
 
     # Shimenawa ropes + shide streamers over open sanctuary bays & left wall
     add_shimenawa_rope(bm_rope, bm_shide, (-2.6, 6.25, 3.35), (2.6, 6.25, 3.35), sag=0.22, max_r=0.14)
@@ -199,7 +211,7 @@ def build_cliff_shrine_interior(col, mats):
     add_cylinder(bm_gold, (-6.0, 2.2, 0.0), (-6.0, 2.2, 0.78), 0.32, 0.38, 12)
 
     finish_bmesh(bm_wood, "ShrineInt_FloorWood", col, parent=root, mat=mats["wood"])
-    finish_bmesh(bm_dark, "ShrineInt_Rafters", col, parent=root, mat=mats["wood_dark"])
+    finish_bmesh(bm_dark, "ShrineInt_CedarVeranda", col, parent=root, mat=mats["wood_dark"])
     finish_bmesh(bm_red, "ShrineInt_CrimsonPillars", col, parent=root, mat=mats["shrine_red"])
     finish_bmesh(bm_plaster, "ShrineInt_Walls", col, parent=root, mat=mats["plaster"])
     finish_bmesh(bm_shoji, "ShrineInt_Shoji", col, parent=root, mat=mats["shoji"])
@@ -231,7 +243,9 @@ def build_sect_council_hall(col, mats):
     bm_roof = bmesh.new()
     bm_ramp = bmesh.new()
 
-    _add_tatami_grid(bm_tatami, bm_wood, 0, 0, 0.0, 8, 12, 1.85, 1.05)
+    # Full-coverage hardwood subfloor extending past all perimeter walls (w=18, d=15)
+    add_box(bm_wood, (0, 0, -0.14), (19.0, 16.0, 0.28))
+    _add_tatami_grid(bm_tatami, bm_wood, 0, 0, 0.0, 8, 12, 1.85, 1.05, add_subfloor=False)
     _add_interior_shell(
         bm_wood, bm_dark, bm_plaster, bm_glow,
         w=18.0, d=15.0, h=7.4, pillar_mat_bm=bm_red, door_w=3.0,
@@ -243,9 +257,13 @@ def build_sect_council_hall(col, mats):
     _add_open_shoji_vista_bay(bm_dark, bm_shoji, bm_red, "X", 9.0, +3.8, 5.6, 7.4, open_w=3.4, out_sign=1.0)
     # West wall: open vista bay at front (-Y) and solid wall + interior DoorPortal recess at Y=0 for Dojo wing
     _add_open_shoji_vista_bay(bm_dark, bm_shoji, bm_red, "X", -9.0, -3.8, 5.6, 7.4, open_w=3.2, out_sign=-1.0)
-    add_box(bm_plaster, (-9.0, 4.4, 3.7), (0.18, 6.2, 7.4))
-    add_box(bm_plaster, (-9.0, 0.0, 5.1), (0.18, 2.8, 4.6))
-    add_box(bm_plaster, (9.0, 0.0, 5.1), (0.18, 2.8, 4.6))
+    add_box(bm_plaster, (-9.0, 4.4, 3.85), (0.18, 6.4, 7.7))
+    add_box(bm_plaster, (-9.0, 0.0, 5.2), (0.18, 2.8, 5.0))
+    add_box(bm_plaster, (9.0, 0.0, 5.2), (0.18, 2.8, 5.0))
+    # Close corner wall seams at Y=+-7.05
+    for sx in (-9.0, 9.0):
+        add_box(bm_plaster, (sx, -7.05, 3.85), (0.18, 1.1, 7.7))
+    add_box(bm_plaster, (9.0, 7.05, 3.85), (0.18, 1.1, 7.7))
 
     # Raised Sect Leader Throne Dais at back (+Y = +5.2) + smooth RampCol
     add_box(bm_wood, (0, 5.2, 0.35), (10.5, 4.0, 0.70))
@@ -264,12 +282,14 @@ def build_sect_council_hall(col, mats):
         _add_floor_lantern(bm_dark, bm_glow, (side * 6.4, 2.2, 0.0), h=1.05)
         _add_floor_lantern(bm_dark, bm_glow, (side * 3.8, 5.2, 0.70), h=1.10)
 
-    # Walkable Upstairs Mezzanine Gallery & Stairs at Z=4.85m (high above Throne canopy, Part (c) of 3-in-1 Mansion!)
-    add_stairs(bm_wood, (-6.8, 1.0, 0.0), 2.0, 4.6, 4.85, 14, direction="+Y", bm_ramp=bm_ramp)
-    add_box(bm_wood, (0.0, 6.1, 4.78), (16.6, 2.5, 0.18))
-    add_box(bm_red, (0.0, 4.90, 5.62), (16.4, 0.12, 0.10))
-    for rx in (-8.0, -5.4, -2.8, 0.0, 2.8, 5.4, 8.0):
-        add_box(bm_red, (rx, 4.90, 5.22), (0.12, 0.12, 0.85))
+    # Walkable Upstairs Mezzanine Gallery & Stairs at Z=4.85m (clear stair opening at X in [-7.8, -5.8]!)
+    add_stairs(bm_wood, (-6.8, 0.8, 0.0), 2.0, 4.1, 4.85, 14, direction="+Y", bm_ramp=bm_ramp)
+    add_box(bm_wood, (0.0, 6.15, 4.78), (17.8, 2.7, 0.22))
+    # Mezzanine front railings with clear opening at stair top (X in [-7.8, -5.8])
+    add_box(bm_red, (1.5, 4.86, 5.62), (14.6, 0.12, 0.10))
+    add_box(bm_red, (-8.35, 4.86, 5.62), (1.1, 0.12, 0.10))
+    for rx in (-8.8, -7.8, -5.8, -3.0, 0.0, 3.0, 6.0, 8.8):
+        add_box(bm_red, (rx, 4.86, 5.22), (0.12, 0.12, 0.85))
     add_box(bm_dark, (4.6, 6.4, 5.30), (2.2, 1.0, 0.85))  # Upstairs archive chest/table
 
     # Long Strategy War Table + Scroll Map + Brush Rack + Zabuton Cushions (ref 08)
@@ -310,7 +330,7 @@ def build_sect_private_study(col, mats):
     bm_gold = bmesh.new()
     bm_glow = bmesh.new()
 
-    add_box(bm_wood, (0, 0, -0.12), (14.0, 12.0, 0.24))
+    add_box(bm_wood, (0, 0, -0.14), (14.2, 12.2, 0.28))
     _add_tatami_grid(bm_tatami, bm_wood, 1.4, -1.6, 0.0, 2, 4, 1.8, 0.95, add_subfloor=False)
     _add_interior_shell(
         bm_wood, bm_dark, bm_plaster, bm_glow,
@@ -320,8 +340,10 @@ def build_sect_private_study(col, mats):
 
     # Wide Open Shoji Terrace Balcony Door on Right (+X = +6.5) overlooking bay & bridge (ref 09!)
     _add_open_shoji_vista_bay(bm_dark, bm_shoji, bm_dark, "X", 6.5, -0.5, 8.2, 4.6, open_w=4.4, out_sign=1.0)
-    # Side shoji window in back-right corner
-    add_box(bm_shoji, (6.45, 4.0, 2.0), (0.08, 2.0, 1.8))
+    # Close corner wall segments on right (+X) wall & side shoji window
+    add_box(bm_plaster, (6.5, -5.05, 2.45), (0.18, 1.0, 4.9))
+    add_box(bm_plaster, (6.5, 4.55, 2.45), (0.18, 2.0, 4.9))
+    add_box(bm_shoji, (6.45, 4.3, 2.0), (0.08, 1.4, 1.8))
 
     # Back Wall Bookshelves, Scrolls, & Katana Weapon Rack (ref 09)
     for bx in (-4.2, 4.2):
@@ -378,7 +400,7 @@ def build_tavern_interior(col, mats):
     bm_gold = bmesh.new()
     bm_ramp = bmesh.new()
 
-    add_box(bm_wood, (0, 0, -0.12), (17.0, 14.0, 0.24))
+    add_box(bm_wood, (0, 0, -0.14), (17.6, 14.6, 0.28))
     _add_interior_shell(
         bm_wood, bm_dark, bm_plaster, bm_glow,
         w=16.4, d=13.4, h=5.8, pillar_mat_bm=bm_dark, door_w=3.2,
@@ -387,8 +409,11 @@ def build_tavern_interior(col, mats):
 
     # Wide Open Shoji Vista Doorways on Back (+Y = +6.7) and Right (+X = +8.2) looking out at Street & Bridge (ref 10!)
     _add_open_shoji_vista_bay(bm_dark, bm_shoji, bm_dark, "Y", 6.7, 2.2, 8.2, 5.8, open_w=4.2, out_sign=1.0)
-    add_box(bm_plaster, (-4.9, 6.7, 2.9), (6.4, 0.18, 5.8))
+    add_box(bm_plaster, (-5.0, 6.7, 3.05), (6.4, 0.18, 6.1))
+    add_box(bm_plaster, (7.25, 6.7, 3.05), (2.0, 0.18, 6.1))
     _add_open_shoji_vista_bay(bm_dark, bm_shoji, bm_dark, "X", 8.2, -0.5, 9.6, 5.8, open_w=5.2, out_sign=1.0)
+    add_box(bm_plaster, (8.2, -6.0, 3.05), (0.18, 1.5, 6.1))
+    add_box(bm_plaster, (8.2, 5.5, 3.05), (0.18, 2.5, 6.1))
 
     # Bar Counter along Left (-X) + Back Shelving + Ceramic Jars + Noren Curtains (ref 10!)
     add_box(bm_dark, (-4.4, 0.2, 0.58), (1.1, 8.2, 1.16))
@@ -401,12 +426,17 @@ def build_tavern_interior(col, mats):
         bm_t = bm_blue if idx == 0 else (bm_red if idx == 1 else bm_gold)
         add_box(bm_t, (-4.4, ny, 3.15), (0.08, 2.3, 1.15))
 
-    # Walkable Mezzanine Loft Gallery + Stairs (ref 10!)
-    add_stairs(bm_wood, (-5.8, 4.4, 0.0), 1.8, 2.4, 3.80, 10, direction="+Y", bm_ramp=bm_ramp)
-    add_box(bm_wood, (-5.8, 0.0, 3.80), (4.6, 13.0, 0.22))
-    add_box(bm_dark, (-3.55, 0.0, 4.65), (0.14, 13.0, 0.12))
+    # Walkable Mezzanine Loft Gallery + Stairs with clear stairwell cutout (X in [-7.7, -5.9], Y in [1.4, 5.4])
+    add_stairs(bm_wood, (-6.8, 1.4, 0.0), 1.8, 4.0, 3.80, 12, direction="+Y", bm_ramp=bm_ramp)
+    add_box(bm_wood, (-4.7, 0.0, 3.80), (2.4, 13.2, 0.22))
+    add_box(bm_wood, (-7.0, -2.6, 3.80), (2.3, 8.0, 0.22))
+    add_box(bm_wood, (-7.0, 6.0, 3.80), (2.3, 1.2, 0.22))
+    add_box(bm_dark, (-3.55, 0.0, 4.65), (0.14, 13.2, 0.12))
     for py in (-5.5, -2.5, 0.5, 3.5, 6.0):
         add_box(bm_dark, (-3.55, py, 4.25), (0.12, 0.12, 0.85))
+    # Stairwell guard rails
+    add_box(bm_dark, (-5.9, 3.4, 4.65), (0.12, 4.0, 0.12))
+    add_box(bm_dark, (-7.0, 1.4, 4.65), (2.2, 0.12, 0.12))
     add_box(bm_dark, (0.0, 6.65, 4.65), (12.0, 0.14, 0.12))
 
     # Dining Tables & Benches + Glowing Table Lamps + Wall Kamidana Shrine (ref 10)
@@ -444,7 +474,8 @@ def build_indoor_dojo(col, mats):
     bm_gold = bmesh.new()
     bm_glow = bmesh.new()
 
-    _add_tatami_grid(bm_tatami, bm_wood, 0, -0.4, 0.0, 7, 10, 1.8, 1.0)
+    add_box(bm_wood, (0, 0, -0.14), (17.0, 15.0, 0.28))
+    _add_tatami_grid(bm_tatami, bm_wood, 0, -0.4, 0.0, 7, 10, 1.8, 1.0, add_subfloor=False)
     _add_interior_shell(bm_wood, bm_dark, bm_plaster, bm_glow, w=16.0, d=14.0, h=4.8, pillar_mat_bm=bm_dark, door_w=2.8)
 
     add_box(bm_wood, (0, 5.6, 0.25), (8.0, 2.4, 0.50))
@@ -484,7 +515,7 @@ def build_warrior_dormitory(col, mats):
     bm_glow = bmesh.new()
 
     # Main hardwood floor across full inn + 2 Tatami sleeping rooms on West (-X) matching ref 12!
-    add_box(bm_wood, (0.0, 0.0, -0.12), (15.4, 13.4, 0.24))
+    add_box(bm_wood, (0.0, 0.0, -0.14), (16.0, 14.0, 0.28))
     _add_tatami_grid(bm_tatami, bm_wood, -3.2, 0, 0.0, 4, 11, 1.8, 1.05, add_subfloor=False)
     _add_interior_shell(
         bm_wood, bm_dark, bm_plaster, bm_glow,
@@ -495,6 +526,9 @@ def build_warrior_dormitory(col, mats):
     # Open Shoji Veranda Balcony along Right (+X = +7.5) corridor looking out at waterfall & town (ref 12!)
     _add_open_shoji_vista_bay(bm_dark, bm_shoji, bm_dark, "X", 7.5, -2.8, 5.8, 4.2, open_w=3.6, out_sign=1.0)
     _add_open_shoji_vista_bay(bm_dark, bm_shoji, bm_dark, "X", 7.5, +3.2, 5.8, 4.2, open_w=3.6, out_sign=1.0)
+    add_box(bm_plaster, (7.5, -6.1, 2.25), (0.18, 0.9, 4.5))
+    add_box(bm_plaster, (7.5, 0.2, 2.25), (0.18, 0.5, 4.5))
+    add_box(bm_plaster, (7.5, 6.3, 2.25), (0.18, 0.6, 4.5))
 
     # Partition wall dividing the 2 sleeping rooms + open shoji entry doorways + hallway floor lanterns
     add_box(bm_plaster, (-3.2, 0.0, 2.0), (7.6, 0.14, 4.0))
@@ -538,7 +572,8 @@ def build_hero_home_interior(col, mats):
     bm_gold = bmesh.new()
     bm_glow = bmesh.new()
 
-    _add_tatami_grid(bm_tatami, bm_wood, 0, 0, 0.0, 5, 8, 1.8, 1.0)
+    add_box(bm_wood, (0, 0, -0.14), (12.0, 10.5, 0.28))
+    _add_tatami_grid(bm_tatami, bm_wood, 0, 0, 0.0, 5, 8, 1.8, 1.0, add_subfloor=False)
     _add_interior_shell(
         bm_wood, bm_dark, bm_plaster, bm_glow,
         w=11.0, d=9.5, h=4.0, pillar_mat_bm=bm_dark, door_w=2.4,
@@ -547,6 +582,8 @@ def build_hero_home_interior(col, mats):
 
     # Wide Open Shoji Balcony at Back (+Y = +4.75) overlooking Harbour & Bridge (ref 11!)
     _add_open_shoji_vista_bay(bm_dark, bm_shoji, bm_dark, "Y", 4.75, 0.0, 10.4, 4.0, open_w=4.6, out_sign=1.0)
+    for sx in (-5.35, 5.35):
+        add_box(bm_plaster, (sx, 4.75, 2.15), (0.4, 0.18, 4.3))
     # Left wall shoji window
     add_box(bm_shoji, (-5.45, 0.5, 1.85), (0.08, 2.4, 1.75))
 

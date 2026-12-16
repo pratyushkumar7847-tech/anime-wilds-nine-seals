@@ -39,7 +39,7 @@ def load_painterly_materials(tex_dir):
         "cliff": ("tex_cliff_rock.png", 0.90, 0.0, None, 0.0),
         "grass": ("tex_grass_meadow.png", 0.92, 0.0, None, 0.0),
         "sand": ("tex_sand_shore.png", 0.90, 0.0, None, 0.0),
-        "blossom": ("tex_sakura_petal.png", 0.82, 0.0, (0.98, 0.72, 0.84, 1.0), 0.16),
+        "blossom": ("tex_sakura_petal.png", 0.78, 0.0, (0.98, 0.62, 0.78, 1.0), 0.14),
         "gold": ("tex_gold_trim.png", 0.32, 0.78, None, 0.0),
         "tatami": ("tex_tatami.png", 0.86, 0.0, None, 0.0),
         "seal_rune": ("tex_seal_rune.png", 0.35, 0.15, (0.25, 0.92, 1.0, 1.0), 2.5),
@@ -73,9 +73,9 @@ def load_painterly_materials(tex_dir):
         mats[key] = mat
 
     extras = {
-        "pine": ((0.18, 0.44, 0.25, 1.0), 0.84, 0.0, (0.04, 0.10, 0.04, 1.0), 0.04),
+        "pine": ((0.15, 0.44, 0.22, 1.0), 0.84, 0.0, (0.04, 0.10, 0.04, 1.0), 0.05),
         "bark": ((0.27, 0.19, 0.14, 1.0), 0.90, 0.0, None, 0.0),
-        "blossom_deep": ((0.88, 0.48, 0.65, 1.0), 0.84, 0.0, (0.85, 0.44, 0.62, 1.0), 0.10),
+        "blossom_deep": ((0.84, 0.38, 0.58, 1.0), 0.82, 0.0, (0.82, 0.36, 0.56, 1.0), 0.10),
         "lantern_glow": ((1.0, 0.88, 0.56, 1.0), 0.45, 0.0, (1.0, 0.80, 0.42, 1.0), 2.4),
         "sail_cloth": ((0.94, 0.90, 0.80, 1.0), 0.86, 0.0, None, 0.0),
         "noren_blue": ((0.19, 0.26, 0.52, 1.0), 0.84, 0.0, None, 0.0),
@@ -83,8 +83,9 @@ def load_painterly_materials(tex_dir):
         "shimenawa": ((0.76, 0.63, 0.36, 1.0), 0.88, 0.0, None, 0.0),
         "shide_white": ((0.96, 0.95, 0.91, 1.0), 0.78, 0.0, (0.95, 0.94, 0.90, 1.0), 0.08),
         "interior_dark": ((0.05, 0.04, 0.04, 1.0), 0.95, 0.0, None, 0.0),
-        "water_ref": ((0.10, 0.55, 0.66, 1.0), 0.12, 0.0, (0.05, 0.25, 0.30, 1.0), 0.14),
-        "waterfall_ref": ((0.36, 0.80, 0.95, 1.0), 0.22, 0.0, (0.28, 0.72, 0.92, 1.0), 0.42),
+        "water_ref": ((0.08, 0.62, 0.72, 1.0), 0.10, 0.0, (0.05, 0.28, 0.34, 1.0), 0.16),
+        "waterfall_ref": ((0.38, 0.82, 0.96, 1.0), 0.22, 0.0, (0.42, 0.86, 0.98, 1.0), 0.48),
+        "waterfall_foam": ((0.90, 0.97, 1.0, 1.0), 0.55, 0.0, (0.86, 0.96, 1.0, 1.0), 0.45),
         "futon_blue": ((0.22, 0.30, 0.50, 1.0), 0.86, 0.0, None, 0.0),
         "iron_metal": ((0.24, 0.25, 0.28, 1.0), 0.35, 0.85, None, 0.0),
         "ramp_col": ((0.20, 0.90, 0.40, 1.0), 0.90, 0.0, None, 0.0),
@@ -176,10 +177,11 @@ def apply_triplanar_uv(bm, uv_scale=0.35, planar_fit=False):
 
 def finish_bmesh(
     bm, name, col, parent=None, mat=None, smooth=False,
-    edge_split_deg=None, uv_scale=0.32, planar_fit=False, hide_render=False
+    edge_split_deg=None, uv_scale=0.32, planar_fit=False, hide_render=False, skip_uv=False
 ):
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    apply_triplanar_uv(bm, uv_scale=uv_scale, planar_fit=planar_fit)
+    if not skip_uv:
+        apply_triplanar_uv(bm, uv_scale=uv_scale, planar_fit=planar_fit)
     mesh = bpy.data.meshes.new(name)
     bm.to_mesh(mesh)
     bm.free()
@@ -245,28 +247,103 @@ def add_sphere(bm, center, radius, subdivisions=2, scale=(1, 1, 1)):
     bmesh.ops.create_icosphere(bm, subdivisions=subdivisions, radius=radius, matrix=mat)
 
 
-def add_faceted_rock(bm, center, scale_xyz=(2.0, 2.0, 1.5), seed=1):
+def add_faceted_rock(bm, center, scale_xyz=(2.0, 2.0, 1.5), seed=1, rot_z_deg=0.0):
     """Stratified faceted cliff rock boulder matching refs/zone01/03, 04, 05."""
     rng = random.Random(seed)
     bm_tmp = bmesh.new()
     bmesh.ops.create_icosphere(bm_tmp, subdivisions=2, radius=1.0)
     sx, sy, sz = scale_xyz
+    rot_m = Matrix.Rotation(math.radians(rot_z_deg), 3, "Z")
     for v in bm_tmp.verts:
-        # Quantize Z slightly for stratified rock ledges + angular noise
-        strata = round(v.co.z * 3.5) / 3.5
-        nz = v.co.z * 0.65 + strata * 0.35
+        # Crisp angular cliff facets + flat top/bottom ledges
+        strata = round(v.co.z * 3.0) / 3.0
+        nz = v.co.z * 0.62 + strata * 0.38
+        if nz > 0.72:
+            nz = 0.72 + (nz - 0.72) * 0.25
         ang = math.atan2(v.co.y, v.co.x)
-        r_mod = 0.84 + 0.22 * math.sin(ang * 3.0 + seed) + rng.uniform(-0.08, 0.08)
-        v.co = Vector((
+        r_mod = 0.82 + 0.22 * math.sin(ang * 3.0 + seed) + 0.10 * math.cos(ang * 5.0 - seed * 0.7) + rng.uniform(-0.06, 0.06)
+        local_p = Vector((
             v.co.x * sx * r_mod,
             v.co.y * sy * r_mod,
             nz * sz,
-        )) + Vector(center)
+        ))
+        v.co = (rot_m @ local_p) + Vector(center)
     bm_tmp.verts.ensure_lookup_table()
     vm = {v.index: bm.verts.new(v.co) for v in bm_tmp.verts}
     for f in bm_tmp.faces:
         bm.faces.new([vm[v.index] for v in f.verts])
     bm_tmp.free()
+
+
+def add_layered_cliff_formation(bm_rock, bm_grass, base_center, size_xyz, tiers=4, seed=1, rot_z_deg=0.0):
+    """
+    Build a multi-tiered stepped anime rock cliff formation with crisp rocky ledges
+    and grassy mossy terrace caps (matching refs/zone01/03, 04, 05).
+    """
+    bx, by, bz = base_center
+    sx, sy, sz = size_xyz
+    rng = random.Random(seed)
+    rot_m = Matrix.Rotation(math.radians(rot_z_deg), 3, "Z")
+    tier_h = sz / max(1, tiers)
+    for t in range(tiers):
+        frac = t / max(1, tiers)
+        shrink = 1.0 - frac * 0.42
+        ox = rng.uniform(-0.14, 0.14) * sx * shrink
+        oy = rng.uniform(-0.14, 0.14) * sy * shrink
+        off = rot_m @ Vector((ox, oy, (t + 0.45) * tier_h))
+        pos = Vector((bx, by, bz)) + off
+        ts = (sx * shrink * rng.uniform(0.92, 1.08), sy * shrink * rng.uniform(0.92, 1.08), tier_h * 0.72)
+        add_faceted_rock(bm_rock, pos, ts, seed=seed * 31 + t * 7, rot_z_deg=rot_z_deg + rng.uniform(-18, 18))
+        # Add mossy grass ledge cap on top of intermediate & top tiers
+        if bm_grass is not None and (t == tiers - 1 or t % 2 == 0):
+            cap_pos = pos + Vector((0.0, 0.0, ts[2] * 0.56))
+            cap_s = (ts[0] * 0.78, ts[1] * 0.78, 0.38)
+            add_faceted_rock(bm_grass, cap_pos, cap_s, seed=seed * 41 + t * 11, rot_z_deg=rot_z_deg)
+
+
+def add_waterfall_cascade(bm, top_center, bot_center, width_top, width_bot, lip_out=2.2, segs_u=12, segs_v=14):
+    """
+    Build a curved S-profile waterfall ribbon with dedicated [0..1] UVs
+    (u across width, v=0 at top crest -> v=1 at plunge base) for animated foam shaders.
+    """
+    uv_layer = bm.loops.layers.uv.verify()
+    p0 = Vector(top_center)
+    p1 = Vector(bot_center)
+    horiz = Vector((p1.x - p0.x, p1.y - p0.y, 0.0))
+    if horiz.length < 1e-4:
+        fwd = Vector((0.0, -1.0, 0.0))
+    else:
+        fwd = horiz.normalized()
+    right = Vector((fwd.y, -fwd.x, 0.0)).normalized()
+
+    grid = []
+    for iv in range(segs_v + 1):
+        v = iv / segs_v
+        # Smooth parabolic water arc at crest (curving outward before plunging down)
+        arc = math.sin(v * math.pi) * lip_out * (1.0 - 0.35 * v)
+        z = p0.z + (p1.z - p0.z) * (v ** 1.35)
+        xy = Vector((p0.x, p0.y, 0.0)).lerp(Vector((p1.x, p1.y, 0.0)), v) + fwd * arc
+        w = width_top + (width_bot - width_top) * v
+        row = []
+        for iu in range(segs_u + 1):
+            u = iu / segs_u
+            lateral = (u - 0.5) * w
+            # Subtle vertical fluted ripple across the curtain
+            ripple = math.sin(u * math.pi * 4.0) * 0.22 * math.sin(v * math.pi)
+            pt = Vector((xy.x, xy.y, z)) + right * lateral + fwd * ripple
+            row.append((bm.verts.new(pt), u, v))
+        grid.append(row)
+
+    for iv in range(segs_v):
+        for iu in range(segs_u):
+            v00, u00, w00 = grid[iv][iu]
+            v10, u10, w10 = grid[iv][iu + 1]
+            v11, u11, w11 = grid[iv + 1][iu + 1]
+            v01, u01, w01 = grid[iv + 1][iu]
+            f = bm.faces.new([v00, v10, v11, v01])
+            uvs = [(u00, w00), (u10, w10), (u11, w11), (u01, w01)]
+            for loop, uv in zip(f.loops, uvs):
+                loop[uv_layer].uv = uv
 
 
 def add_extruded_rect_strip(bm, center_pts, width_y, height_z):

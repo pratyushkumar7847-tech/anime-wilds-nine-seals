@@ -49,7 +49,7 @@ def set_world_sky(mode="day"):
     nt.nodes.clear()
     out = nt.nodes.new("ShaderNodeOutputWorld")
     bg = nt.nodes.new("ShaderNodeBackground")
-    hdr_name = "kloppenheim_02_puresky_1k.hdr" if mode == "night" else "kloofendal_48d_partly_cloudy_puresky_2k.hdr"
+    hdr_name = "kloppenheim_02_puresky_1k.hdr" if mode == "night" else "kloofendal_48d_partly_cloudy_puresky_2k.jpg"
     hdr_path = os.path.join(PH_DIR, hdr_name)
     if os.path.exists(hdr_path):
         env = nt.nodes.new("ShaderNodeTexEnvironment")

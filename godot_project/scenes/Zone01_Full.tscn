@@ -1,15 +1,16 @@
-[gd_scene load_steps=18 format=3]
+[gd_scene load_steps=21 format=3]
 
 [ext_resource type="Script" path="res://scripts/zone01_world.gd" id="1_world"]
 [ext_resource type="PackedScene" path="res://assets/zone01/Zone01_Terrain_And_Props.glb" id="2_map"]
 [ext_resource type="Script" path="res://scripts/player_controller.gd" id="3_player"]
 [ext_resource type="Script" path="res://scripts/mobile_hud.gd" id="4_hud"]
 [ext_resource type="Script" path="res://scripts/joystick_pad.gd" id="5_joy"]
-[ext_resource type="Texture2D" path="res://assets/textures/polyhaven/kloofendal_48d_partly_cloudy_puresky_2k.hdr" id="6_sky_hdr"]
+[ext_resource type="Texture2D" path="res://assets/textures/polyhaven/kloofendal_48d_partly_cloudy_puresky_2k.jpg" id="6_sky_jpg"]
 
 [sub_resource type="PanoramaSkyMaterial" id="PanoramaSkyMaterial_day"]
-panorama = ExtResource("6_sky_hdr")
-energy_multiplier = 1.12
+panorama = ExtResource("6_sky_jpg")
+filter = true
+energy_multiplier = 1.06
 
 [sub_resource type="Sky" id="Sky_day"]
 sky_material = SubResource("PanoramaSkyMaterial_day")
@@ -19,15 +20,19 @@ radiance_size = 2
 background_mode = 2
 sky = SubResource("Sky_day")
 ambient_light_source = 3
-ambient_light_sky_contribution = 0.72
-tonemap_mode = 4
+ambient_light_sky_contribution = 0.55
+tonemap_mode = 3
 tonemap_exposure = 1.04
 glow_enabled = true
-glow_intensity = 0.40
-glow_bloom = 0.12
+glow_intensity = 0.24
+glow_bloom = 0.04
 fog_enabled = true
-fog_light_color = Color(0.68, 0.84, 0.96, 1)
-fog_density = 0.0014
+fog_light_color = Color(0.70, 0.85, 0.98, 1)
+fog_density = 0.0007
+fog_sky_affect = 0.0
+adjustment_enabled = true
+adjustment_saturation = 1.14
+adjustment_contrast = 1.05
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_player"]
 radius = 0.36
@@ -102,6 +107,27 @@ albedo_color = Color(1, 0.78, 0.88, 0.92)
 material = SubResource("StandardMaterial3D_petal")
 size = Vector2(0.14, 0.09)
 
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_wf_mist"]
+emission_shape = 3
+emission_box_extents = Vector3(6.5, 1.4, 2.2)
+direction = Vector3(0, 1, 0.35)
+spread = 40.0
+initial_velocity_min = 0.8
+initial_velocity_max = 1.9
+gravity = Vector3(0, -0.35, 0)
+scale_min = 0.9
+scale_max = 2.0
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_wf_mist"]
+transparency = 1
+billboard_mode = 1
+shading_mode = 0
+albedo_color = Color(0.92, 0.98, 1.0, 0.36)
+
+[sub_resource type="QuadMesh" id="QuadMesh_wf_mist"]
+material = SubResource("StandardMaterial3D_wf_mist")
+size = Vector2(2.4, 2.4)
+
 [node name="Zone01_Full" type="Node3D"]
 script = ExtResource("1_world")
 
@@ -110,8 +136,8 @@ environment = SubResource("Environment_day")
 
 [node name="SunLight" type="DirectionalLight3D" parent="."]
 transform = Transform3D(0.766044, -0.492404, 0.413176, 0, 0.642788, 0.766044, -0.642788, -0.586824, 0.492404, 0, 40, 0)
-light_color = Color(1, 0.96, 0.88, 1)
-light_energy = 1.65
+light_color = Color(1, 0.96, 0.89, 1)
+light_energy = 1.75
 shadow_enabled = true
 directional_shadow_max_distance = 140.0
 
@@ -126,6 +152,14 @@ lifetime = 9.0
 visibility_aabb = AABB(-70, -20, -70, 140, 45, 140)
 process_material = SubResource("ParticleProcessMaterial_sakura")
 draw_pass_1 = SubResource("PlaneMesh_petal")
+
+[node name="WaterfallMist" type="GPUParticles3D" parent="ExteriorWorld"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -28, 1.4, -44)
+amount = 32
+lifetime = 3.2
+visibility_aabb = AABB(-14, -4, -10, 28, 18, 20)
+process_material = SubResource("ParticleProcessMaterial_wf_mist")
+draw_pass_1 = SubResource("QuadMesh_wf_mist")
 
 [node name="InteriorsRoot" type="Node3D" parent="."]
 

@@ -8,6 +8,8 @@ config_version=5
 config/name="Anime Wilds: Nine Seals"
 run/main_scene="res://scenes/Zone01_Full.tscn"
 config/features=PackedStringArray("4.8", "Mobile")
+boot_splash/show_image=false
+boot_splash/bg_color=Color(0.05, 0.06, 0.09, 1)
 
 [display]
 

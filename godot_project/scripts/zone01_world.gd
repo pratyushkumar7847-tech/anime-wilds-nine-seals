@@ -7,6 +7,7 @@ extends Node3D
 @onready var sun: DirectionalLight3D = $SunLight
 @onready var world_env: WorldEnvironment = $WorldEnvironment
 @onready var sakura_petals: GPUParticles3D = $ExteriorWorld/SakuraPetals
+@onready var waterfall_mist: GPUParticles3D = get_node_or_null("ExteriorWorld/WaterfallMist")
 @onready var player_cam: Camera3D = $Player/CameraPivot/SpringArm3D/Camera3D
 @onready var player_spring: SpringArm3D = $Player/CameraPivot/SpringArm3D
 
@@ -17,6 +18,7 @@ var _ext_portals: Array[DoorPortal] = []
 var _is_transitioning: bool = false
 var _exterior_env: Environment = null
 var _interior_env: Environment = null
+var _vista_backdrop: Node3D = null
 var _interior_cache: Dictionary = {}
 
 var _interior_scenes := {
@@ -49,22 +51,100 @@ func _ready() -> void:
 	hud.set_location_text("Zone 01: Sakura Harbour (280m)")
 	_exterior_env = world_env.environment
 	_build_lightweight_interior_env()
+	_build_lightweight_interior_vista()
 	_prepare_exterior_collisions_and_shaders()
 	_spawn_exterior_door_portals()
 
 
 func _build_lightweight_interior_env() -> void:
-	# Lean mobile interior environment: no sky radiance sampling, no fog, no expensive bloom pass
+	# Keep the bright sunlit Poly Haven cloud sky visible outside open interior doors/windows!
+	# Use flat ambient color (no expensive sky radiance convolution) + no bloom/fog for 45-60 FPS on Android.
 	_interior_env = Environment.new()
-	_interior_env.background_mode = Environment.BG_COLOR
-	_interior_env.background_color = Color(0.08, 0.06, 0.05)
+	if _exterior_env != null and _exterior_env.sky != null:
+		_interior_env.background_mode = Environment.BG_SKY
+		_interior_env.sky = _exterior_env.sky
+	else:
+		_interior_env.background_mode = Environment.BG_COLOR
+		_interior_env.background_color = Color(0.45, 0.72, 0.94)
 	_interior_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	_interior_env.ambient_light_color = Color(0.92, 0.84, 0.72)
-	_interior_env.ambient_light_energy = 1.05
-	_interior_env.tonemap_mode = Environment.TONE_MAPPER_AGX
-	_interior_env.tonemap_exposure = 1.02
+	_interior_env.ambient_light_color = Color(0.98, 0.90, 0.78)
+	_interior_env.ambient_light_energy = 1.18
+	_interior_env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	_interior_env.tonemap_exposure = 1.04
 	_interior_env.glow_enabled = false
 	_interior_env.fog_enabled = false
+
+
+func _build_lightweight_interior_vista() -> void:
+	# Super-lightweight (~15 simple unshadowed meshes, 0 collision) scenic exterior harbour vista
+	# visible outside open shoji verandas so players NEVER see a black void below the horizon.
+	_vista_backdrop = Node3D.new()
+	_vista_backdrop.name = "InteriorVistaBackdrop"
+	_vista_backdrop.visible = false
+
+	var mat_sea := StandardMaterial3D.new()
+	mat_sea.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat_sea.albedo_color = Color(0.14, 0.70, 0.80)
+
+	var mat_hill := StandardMaterial3D.new()
+	mat_hill.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat_hill.albedo_color = Color(0.32, 0.62, 0.30)
+
+	var mat_cliff := StandardMaterial3D.new()
+	mat_cliff.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat_cliff.albedo_color = Color(0.58, 0.50, 0.40)
+
+	var mat_sakura := StandardMaterial3D.new()
+	mat_sakura.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat_sakura.albedo_color = Color(0.98, 0.70, 0.82)
+
+	var mat_shrine := StandardMaterial3D.new()
+	mat_shrine.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat_shrine.albedo_color = Color(0.76, 0.22, 0.18)
+
+	var sea := MeshInstance3D.new()
+	var sm := CylinderMesh.new()
+	sm.top_radius = 165.0
+	sm.bottom_radius = 165.0
+	sm.height = 0.4
+	sm.radial_segments = 16
+	sea.mesh = sm
+	sea.material_override = mat_sea
+	sea.position = Vector3(0.0, -13.0, 0.0)
+	sea.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_vista_backdrop.add_child(sea)
+
+	# Distant coastal hills & sakura clusters framing the East (+X) and North (-Z) open verandas
+	var hill_specs := [
+		[Vector3(68.0, -4.0, -52.0), Vector3(44.0, 22.0, 34.0), mat_hill],
+		[Vector3(88.0, -2.0, 22.0), Vector3(38.0, 24.0, 42.0), mat_cliff],
+		[Vector3(-18.0, -1.0, -78.0), Vector3(68.0, 28.0, 32.0), mat_hill],
+		[Vector3(-68.0, 0.0, -56.0), Vector3(42.0, 26.0, 36.0), mat_cliff],
+		[Vector3(38.0, -7.5, -24.0), Vector3(22.0, 12.0, 18.0), mat_cliff],
+		[Vector3(38.0, -1.8, -24.0), Vector3(20.0, 2.2, 16.0), mat_hill],
+		[Vector3(34.0, 1.5, -21.0), Vector3(5.5, 4.5, 5.5), mat_sakura],
+		[Vector3(42.0, 1.2, -26.0), Vector3(4.5, 3.8, 4.5), mat_shrine],
+		[Vector3(24.0, -6.5, 18.0), Vector3(14.0, 7.0, 14.0), mat_hill],
+		[Vector3(22.0, -1.5, 16.0), Vector3(5.2, 4.2, 5.2), mat_sakura],
+		[Vector3(-24.0, -6.0, -34.0), Vector3(18.0, 8.0, 14.0), mat_hill],
+		[Vector3(-20.0, -0.8, -32.0), Vector3(6.0, 4.5, 6.0), mat_sakura],
+		[Vector3(-36.0, 1.2, 12.0), Vector3(6.5, 5.0, 6.5), mat_sakura],
+	]
+	for spec in hill_specs:
+		var mi := MeshInstance3D.new()
+		var sp := SphereMesh.new()
+		sp.radius = 0.5
+		sp.height = 1.0
+		sp.radial_segments = 10
+		sp.rings = 6
+		mi.mesh = sp
+		mi.material_override = spec[2]
+		mi.position = spec[0]
+		mi.scale = spec[1]
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_vista_backdrop.add_child(mi)
+
+	interiors_root.add_child(_vista_backdrop)
 
 
 func _prepare_exterior_collisions_and_shaders() -> void:
@@ -94,6 +174,14 @@ func _prepare_exterior_collisions_and_shaders() -> void:
 			mi.material_override = wf
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			continue
+		elif "waterfall_mist" in nm:
+			var mist_mat := StandardMaterial3D.new()
+			mist_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			mist_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			mist_mat.albedo_color = Color(0.92, 0.98, 1.0, 0.55)
+			mi.material_override = mist_mat
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			continue
 		# Skip decorative foliage/canopies/lanterns/shide for collision to keep 60 FPS on Android
 		if "canopy" in nm or "needles" in nm or "lantern" in nm or "shide" in nm or "shimenawa" in nm or "brass" in nm or "planter" in nm:
 			continue
@@ -120,6 +208,104 @@ func _set_interior_colliders_enabled(int_node: Node3D, enabled: bool) -> void:
 	for cshape in int_node.find_children("*", "CollisionShape3D", true, false):
 		if cshape is CollisionShape3D:
 			cshape.disabled = not enabled
+
+
+func _add_box_collider(body: StaticBody3D, center: Vector3, size: Vector3) -> void:
+	var cs := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = size
+	cs.shape = box
+	cs.position = center
+	body.add_child(cs)
+
+
+func _add_interior_safety_colliders(inst: Node3D, key: String) -> void:
+	# 100% solid StaticBody3D / BoxShape3D floor slabs under every room, wing, veranda, mezzanine,
+	# plus perimeter wall & railing colliders so the player can NEVER fall through floors or edges.
+	var body := StaticBody3D.new()
+	body.name = "InteriorSafetyBoxes"
+
+	match key:
+		"Cliff_Shrine_Interior":
+			# Room [-7.5..7.5] x Z[-6.5..6.5], plus back veranda Z[-8.85..-6.5] & right veranda X[7.5..9.85]
+			_add_box_collider(body, Vector3(1.1, -0.45, -1.2), Vector3(19.6, 0.90, 16.8))
+			_add_box_collider(body, Vector3(-7.7, 1.5, -1.2), Vector3(0.4, 3.2, 16.0))
+			_add_box_collider(body, Vector3(9.85, 1.5, -1.2), Vector3(0.4, 3.2, 16.0))
+			_add_box_collider(body, Vector3(1.1, 1.5, -8.85), Vector3(18.0, 3.2, 0.4))
+			_add_box_collider(body, Vector3(-4.5, 1.5, 6.65), Vector3(6.6, 3.2, 0.4))
+			_add_box_collider(body, Vector3(4.5, 1.5, 6.65), Vector3(6.6, 3.2, 0.4))
+			_add_box_collider(body, Vector3(8.7, 1.5, 6.45), Vector3(2.6, 3.2, 0.4))
+		"Sect_Council_Hall":
+			# Room [-9..9] x Z[-7.5..7.5], plus left front veranda X[-11.35..-9] & right veranda X[9..11.35]
+			_add_box_collider(body, Vector3(0.0, -0.45, 0.0), Vector3(24.0, 0.90, 16.4))
+			_add_box_collider(body, Vector3(-11.35, 1.5, 3.8), Vector3(0.4, 3.2, 7.6))
+			_add_box_collider(body, Vector3(-9.15, 1.5, -4.4), Vector3(0.4, 3.2, 6.8))
+			_add_box_collider(body, Vector3(-10.2, 1.5, 0.8), Vector3(2.5, 3.2, 0.4))
+			_add_box_collider(body, Vector3(-10.2, 1.5, 6.8), Vector3(2.5, 3.2, 0.4))
+			_add_box_collider(body, Vector3(11.35, 1.5, 0.0), Vector3(0.4, 3.2, 15.6))
+			_add_box_collider(body, Vector3(0.0, 1.5, -7.65), Vector3(23.0, 3.2, 0.4))
+			_add_box_collider(body, Vector3(-5.4, 1.5, 7.65), Vector3(8.0, 3.2, 0.4))
+			_add_box_collider(body, Vector3(5.4, 1.5, 7.65), Vector3(8.0, 3.2, 0.4))
+			# 2nd-floor Mezzanine Gallery slab (top at y=4.89) + guard rails (open at X in [-7.8, -5.8] stair top)
+			_add_box_collider(body, Vector3(0.0, 4.74, -6.15), Vector3(18.0, 0.30, 2.8))
+			_add_box_collider(body, Vector3(1.5, 5.75, -4.86), Vector3(14.6, 1.8, 0.25))
+			_add_box_collider(body, Vector3(-8.4, 5.75, -4.86), Vector3(1.2, 1.8, 0.25))
+			_add_box_collider(body, Vector3(-8.95, 5.75, -6.15), Vector3(0.3, 1.8, 2.8))
+			_add_box_collider(body, Vector3(8.95, 5.75, -6.15), Vector3(0.3, 1.8, 2.8))
+		"Sect_Private_Study":
+			# Room [-6.5..6.5] x Z[-5.5..5.5], plus right veranda X[6.5..8.85]
+			_add_box_collider(body, Vector3(1.15, -0.45, 0.0), Vector3(16.8, 0.90, 12.6))
+			_add_box_collider(body, Vector3(-6.65, 1.5, 0.0), Vector3(0.4, 3.2, 12.0))
+			_add_box_collider(body, Vector3(8.85, 1.5, 0.0), Vector3(0.4, 3.2, 12.0))
+			_add_box_collider(body, Vector3(1.15, 1.5, -5.65), Vector3(16.2, 3.2, 0.4))
+			_add_box_collider(body, Vector3(-3.9, 1.5, 5.65), Vector3(5.6, 3.2, 0.4))
+			_add_box_collider(body, Vector3(3.9, 1.5, 5.65), Vector3(5.6, 3.2, 0.4))
+			_add_box_collider(body, Vector3(7.65, 1.5, 4.55), Vector3(2.6, 3.2, 0.4))
+			_add_box_collider(body, Vector3(7.65, 1.5, -3.55), Vector3(2.6, 3.2, 0.4))
+		"Tavern_Interior":
+			# Room [-8.2..8.2] x Z[-6.7..6.7], plus back veranda Z[-9.05..-6.7] & right veranda X[8.2..10.55]
+			_add_box_collider(body, Vector3(1.1, -0.45, -1.1), Vector3(20.4, 0.90, 17.4))
+			_add_box_collider(body, Vector3(-8.35, 1.5, -1.1), Vector3(0.4, 3.2, 16.6))
+			_add_box_collider(body, Vector3(10.55, 1.5, -1.1), Vector3(0.4, 3.2, 16.6))
+			_add_box_collider(body, Vector3(1.1, 1.5, -9.05), Vector3(19.6, 3.2, 0.4))
+			_add_box_collider(body, Vector3(-4.9, 1.5, 6.85), Vector3(6.8, 3.2, 0.4))
+			_add_box_collider(body, Vector3(4.9, 1.5, 6.85), Vector3(6.8, 3.2, 0.4))
+			_add_box_collider(body, Vector3(-2.1, 1.5, -7.85), Vector3(0.4, 3.2, 2.5))
+			_add_box_collider(body, Vector3(9.35, 1.5, 5.3), Vector3(2.6, 3.2, 0.4))
+			# 2nd-floor Mezzanine Loft slabs (with stairwell opening at X[-7.7..-5.9], Z[-5.4..-1.4])
+			_add_box_collider(body, Vector3(-4.7, 3.76, 0.0), Vector3(2.4, 0.28, 13.4))
+			_add_box_collider(body, Vector3(-7.0, 3.76, 2.6), Vector3(2.4, 0.28, 8.0))
+			_add_box_collider(body, Vector3(-7.0, 3.76, -6.0), Vector3(2.4, 0.28, 1.4))
+			_add_box_collider(body, Vector3(-3.55, 4.75, 0.0), Vector3(0.25, 1.8, 13.4))
+			_add_box_collider(body, Vector3(-5.9, 4.75, -3.4), Vector3(0.25, 1.8, 4.0))
+			_add_box_collider(body, Vector3(-7.0, 4.75, -1.4), Vector3(2.2, 1.8, 0.25))
+		"Indoor_Dojo":
+			_add_box_collider(body, Vector3(0.0, -0.45, 0.0), Vector3(17.6, 0.90, 15.6))
+			_add_box_collider(body, Vector3(-8.15, 1.5, 0.0), Vector3(0.4, 3.2, 15.0))
+			_add_box_collider(body, Vector3(8.15, 1.5, 0.0), Vector3(0.4, 3.2, 15.0))
+			_add_box_collider(body, Vector3(0.0, 1.5, -7.15), Vector3(16.6, 3.2, 0.4))
+			_add_box_collider(body, Vector3(-4.8, 1.5, 7.15), Vector3(6.8, 3.2, 0.4))
+			_add_box_collider(body, Vector3(4.8, 1.5, 7.15), Vector3(6.8, 3.2, 0.4))
+		"Warrior_Dormitory":
+			# Room [-7.5..7.5] x Z[-6.5..6.5], plus right veranda X[7.5..9.85]
+			_add_box_collider(body, Vector3(1.15, -0.45, 0.0), Vector3(18.8, 0.90, 14.4))
+			_add_box_collider(body, Vector3(-7.65, 1.5, 0.0), Vector3(0.4, 3.2, 13.8))
+			_add_box_collider(body, Vector3(9.85, 1.5, 0.0), Vector3(0.4, 3.2, 13.8))
+			_add_box_collider(body, Vector3(1.15, 1.5, -6.65), Vector3(18.2, 3.2, 0.4))
+			_add_box_collider(body, Vector3(-4.5, 1.5, 6.65), Vector3(6.4, 3.2, 0.4))
+			_add_box_collider(body, Vector3(4.5, 1.5, 6.65), Vector3(6.4, 3.2, 0.4))
+			_add_box_collider(body, Vector3(8.7, 1.5, 5.7), Vector3(2.6, 3.2, 0.4))
+			_add_box_collider(body, Vector3(8.7, 1.5, -6.1), Vector3(2.6, 3.2, 0.4))
+		"Hero_Home_Interior":
+			# Room [-5.5..5.5] x Z[-4.75..4.75], plus back veranda Z[-7.10..-4.75]
+			_add_box_collider(body, Vector3(0.0, -0.45, -1.1), Vector3(12.4, 0.90, 13.2))
+			_add_box_collider(body, Vector3(-5.65, 1.5, -1.1), Vector3(0.4, 3.2, 12.6))
+			_add_box_collider(body, Vector3(5.65, 1.5, -1.1), Vector3(0.4, 3.2, 12.6))
+			_add_box_collider(body, Vector3(0.0, 1.5, -7.10), Vector3(11.6, 3.2, 0.4))
+			_add_box_collider(body, Vector3(-3.4, 1.5, 4.90), Vector3(4.6, 3.2, 0.4))
+			_add_box_collider(body, Vector3(3.4, 1.5, 4.90), Vector3(4.6, 3.2, 0.4))
+
+	inst.add_child(body)
 
 
 func _make_interior_door(
@@ -163,26 +349,27 @@ func _get_or_build_interior(key: String) -> Node3D:
 		if "rampcol" in nm:
 			mi.create_trimesh_collision()
 			mi.visible = false
-		elif "lantern" in nm or "glow" in nm or "noren" in nm or "gold" in nm or "rune" in nm or "tatami" in nm or "canopy" in nm or "rafter" in nm:
+		elif "lantern" in nm or "glow" in nm or "noren" in nm or "gold" in nm or "rune" in nm or "tatami" in nm or "canopy" in nm:
 			continue
 		else:
 			mi.create_trimesh_collision()
 
+	# Add guaranteed solid BoxShape3D floor slabs, veranda slabs, mezzanine slabs & perimeter railings
+	_add_interior_safety_colliders(inst, key)
+
 	# Single lightweight unshadowed warm interior fill light (paired with _interior_env ambient)
 	var ilight := OmniLight3D.new()
-	ilight.light_color = Color(1.0, 0.90, 0.72)
-	ilight.light_energy = 1.45
-	ilight.omni_range = 18.0
-	ilight.omni_attenuation = 1.15
+	ilight.light_color = Color(1.0, 0.91, 0.75)
+	ilight.light_energy = 1.55
+	ilight.omni_range = 20.0
+	ilight.omni_attenuation = 1.10
 	ilight.shadow_enabled = false
-	ilight.position = Vector3(0.0, 4.0, 0.0)
+	ilight.position = Vector3(0.0, 4.2, 0.0)
 	inst.add_child(ilight)
 
 	var exit_z: float = _interior_half_depths.get(key, 6.5)
 
-	# 3-in-1 Connected Mansion Interior Links:
-	# - Sect_Council_Hall has 1 exterior front door (EXTERIOR) + West interior door to Indoor_Dojo + East interior door to Sect_Private_Study + walkable stairs to 2nd floor!
-	# - Indoor_Dojo & Sect_Private_Study return directly back inside Sect_Council_Hall!
+	# 3-in-1 Connected Mansion Interior Links
 	if key == "Indoor_Dojo":
 		inst.add_child(_make_interior_door(
 			"Sect_Council_Hall", "Council Hall",
@@ -202,13 +389,11 @@ func _get_or_build_interior(key: String) -> Node3D:
 			Vector3.ZERO, 0.0
 		))
 		if key == "Sect_Council_Hall":
-			# Part (a): Connected West Wing (Indoor_Dojo)
 			inst.add_child(_make_interior_door(
 				"Indoor_Dojo", "Dojo Wing",
 				Vector3(-8.9, 0.0, 0.0), 90.0, 2.4, 2.7, "shoji", false,
 				Vector3.ZERO, 0.0
 			))
-			# Part (b): Connected Side Wing (Sect_Private_Study)
 			inst.add_child(_make_interior_door(
 				"Sect_Private_Study", "Private Study",
 				Vector3(8.9, 0.0, 0.0), -90.0, 2.4, 2.7, "shoji", false,
@@ -221,8 +406,7 @@ func _get_or_build_interior(key: String) -> Node3D:
 
 
 func _spawn_exterior_door_portals() -> void:
-	# Exterior front entrances (NOTE: 3-in-1 Sect Mansion Complex has ONLY ONE exterior front door: Sect_Council_Hall!)
-	# Each entry: [zone_key, label, door_pos, door_rot_y_deg, return_pos, width, height, style]
+	# Exterior front entrances (synced with spaced Zone 01 buildings)
 	var portal_defs := [
 		[
 			"Cliff_Shrine_Interior", "Cliff Shrine",
@@ -236,18 +420,18 @@ func _spawn_exterior_door_portals() -> void:
 		],
 		[
 			"Tavern_Interior", "Tea House Tavern",
-			Vector3(-20.90, 2.25, -16.50), 90.0,
-			Vector3(-18.50, 2.25, -16.50), 2.65, 2.65, "shoji"
+			Vector3(-20.40, 2.25, -16.50), 90.0,
+			Vector3(-17.80, 2.25, -16.50), 2.65, 2.65, "shoji"
 		],
 		[
 			"Warrior_Dormitory", "Village Inn / Dorm",
-			Vector3(-50.76, 3.02, -16.25), 0.0,
-			Vector3(-50.76, 3.10, -13.10), 2.10, 2.25, "shoji"
+			Vector3(-52.26, 3.02, -24.75), 0.0,
+			Vector3(-52.26, 3.10, -21.50), 2.10, 2.25, "shoji"
 		],
 		[
 			"Hero_Home_Interior", "Hero Home",
-			Vector3(-22.40, 2.15, 10.70), 90.0,
-			Vector3(-19.50, 1.85, 10.70), 2.10, 2.25, "shoji"
+			Vector3(-21.90, 2.15, 11.70), 90.0,
+			Vector3(-18.80, 1.85, 11.70), 2.10, 2.25, "shoji"
 		],
 	]
 	_ext_portals.clear()
@@ -299,11 +483,12 @@ func _enter_interior(portal: DoorPortal, is_internal_wing: bool = false) -> void
 		_pending_return_pos = portal.return_position
 		_pending_return_yaw = portal.return_yaw
 
-	# Disable exterior colliders, hide exterior world, stop particles, and kill expensive exterior passes
+	# Disable heavy exterior meshes, colliders, particles & 2048px shadows for 45-60 FPS on mobile
 	_set_exterior_colliders_enabled(false)
-	if sakura_petals:
-		sakura_petals.emitting = false
-		sakura_petals.visible = false
+	for gp in [sakura_petals, waterfall_mist]:
+		if gp:
+			gp.emitting = false
+			gp.visible = false
 	exterior_root.visible = false
 	exterior_root.process_mode = Node.PROCESS_MODE_DISABLED
 
@@ -312,9 +497,11 @@ func _enter_interior(portal: DoorPortal, is_internal_wing: bool = false) -> void
 		sun.shadow_enabled = false
 	if _interior_env:
 		world_env.environment = _interior_env
+	if _vista_backdrop:
+		_vista_backdrop.visible = true
 	get_viewport().msaa_3d = Viewport.MSAA_DISABLED
 	if player_cam:
-		player_cam.far = 48.0
+		player_cam.far = 200.0
 	if player_spring:
 		player_spring.spring_length = 4.2
 
@@ -353,6 +540,9 @@ func _exit_to_exterior(_portal: DoorPortal) -> void:
 			interiors_root.remove_child(_active_interior)
 		_active_interior = null
 
+	if _vista_backdrop:
+		_vista_backdrop.visible = false
+
 	for p in _ext_portals:
 		if is_instance_valid(p):
 			p.force_reset_closed()
@@ -367,9 +557,10 @@ func _exit_to_exterior(_portal: DoorPortal) -> void:
 		player_cam.far = 420.0
 	if player_spring:
 		player_spring.spring_length = 6.2
-	if sakura_petals:
-		sakura_petals.visible = true
-		sakura_petals.emitting = true
+	for gp in [sakura_petals, waterfall_mist]:
+		if gp:
+			gp.visible = true
+			gp.emitting = true
 
 	exterior_root.visible = true
 	exterior_root.process_mode = Node.PROCESS_MODE_INHERIT
