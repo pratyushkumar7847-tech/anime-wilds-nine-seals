@@ -342,6 +342,7 @@ func _get_or_build_interior(key: String) -> Node3D:
 
 	var packed: PackedScene = _interior_scenes[key]
 	var inst := packed.instantiate() as Node3D
+	inst.name = key
 	for node in inst.find_children("*", "MeshInstance3D", true, false):
 		var mi := node as MeshInstance3D
 		var nm := mi.name.to_lower()
