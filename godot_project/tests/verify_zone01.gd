@@ -17,7 +17,7 @@ func _initialize() -> void:
 		push_error("Failed to load Zone01_Full.tscn")
 		quit(1)
 		return
-	var scene_inst := packed.instantiate()
+	var scene_inst := packed.instantiate() as Node3D
 	root.add_child(scene_inst)
 
 	for _i in 4:
@@ -65,10 +65,17 @@ func _initialize() -> void:
 		var portal := p as DoorPortal
 		portal.activate(player)
 		await process_frame
-		await process_frame
+		await physics_frame
+		await physics_frame
 		var int_root := scene_inst.get_node("InteriorsRoot")
-		if int_root.get_child_count() != 1:
+		var active_int := int_root.get_node_or_null(portal.target_zone_key) as Node3D
+		if active_int == null or not active_int.visible:
 			push_error("Interior failed to spawn for: " + portal.target_zone_key)
+			quit(1)
+			return
+		var vista := int_root.get_node_or_null("InteriorVistaBackdrop") as Node3D
+		if vista == null or not vista.visible:
+			push_error("InteriorVistaBackdrop missing or hidden inside: " + portal.target_zone_key)
 			quit(1)
 			return
 		print("[INTERIOR OK] ", portal.target_zone_key, " player_in=", player.global_position)
@@ -78,7 +85,7 @@ func _initialize() -> void:
 			push_error("Interior switched to non-sky background (black void risk): " + portal.target_zone_key)
 			quit(1)
 			return
-		var space := scene_inst.get_world_3d().direct_space_state
+		var space: PhysicsDirectSpaceState3D = scene_inst.get_world_3d().direct_space_state
 		var floor_checks := {
 			"Cliff_Shrine_Interior": [Vector2(-6.5, -5.5), Vector2(6.5, -5.5), Vector2(8.5, 0.0), Vector2(0.0, -7.8), Vector2(-6.5, 5.5)],
 			"Sect_Council_Hall": [Vector2(-8.0, -6.5), Vector2(8.0, -6.5), Vector2(10.2, 3.8), Vector2(-10.2, 3.8), Vector2(-8.0, 6.5)],
@@ -89,7 +96,7 @@ func _initialize() -> void:
 		if floor_checks.has(portal.target_zone_key):
 			for pt in floor_checks[portal.target_zone_key]:
 				var q := PhysicsRayQueryParameters3D.create(Vector3(pt.x, 1.5, pt.y), Vector3(pt.x, -2.0, pt.y))
-				var hit := space.intersect_ray(q)
+				var hit: Dictionary = space.intersect_ray(q)
 				if hit.is_empty():
 					push_error("Missing interior floor collision in " + portal.target_zone_key + " at " + str(pt))
 					quit(1)
@@ -111,14 +118,15 @@ func _initialize() -> void:
 				var wkey: String = wdp.target_zone_key
 				wdp.activate(player)
 				await process_frame
-				await process_frame
+				await physics_frame
+				await physics_frame
 				print("[3-IN-1 WING OK] ", wkey, " player_in=", player.global_position)
 				var wing_pts := [Vector2(-6.5, -5.0), Vector2(6.5, -5.0), Vector2(0.0, 5.0)]
 				if wkey == "Sect_Private_Study":
 					wing_pts = [Vector2(-5.5, -4.5), Vector2(5.5, -4.5), Vector2(7.6, 0.0), Vector2(0.0, 4.5)]
 				for pt in wing_pts:
 					var wq := PhysicsRayQueryParameters3D.create(Vector3(pt.x, 1.5, pt.y), Vector3(pt.x, -2.0, pt.y))
-					var whit := space.intersect_ray(wq)
+					var whit: Dictionary = space.intersect_ray(wq)
 					if whit.is_empty():
 						push_error("Missing interior floor collision in " + wkey + " at " + str(pt))
 						quit(1)
@@ -126,7 +134,8 @@ func _initialize() -> void:
 				var ret_portals := int_root.find_children("*", "DoorPortal", true, false)
 				(ret_portals[0] as DoorPortal).activate(player)
 				await process_frame
-				await process_frame
+				await physics_frame
+				await physics_frame
 				print("[3-IN-1 RETURN TO COUNCIL OK] ", player.global_position)
 
 		var exit_portals := int_root.find_children("*", "DoorPortal", true, false)
