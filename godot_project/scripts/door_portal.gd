@@ -25,13 +25,17 @@ var _tex_wood_warm: Texture2D = preload("res://assets/textures/zone01/tex_wood_w
 var _tex_shoji: Texture2D = preload("res://assets/textures/zone01/tex_shoji_paper.png")
 var _tex_gold: Texture2D = preload("res://assets/textures/zone01/tex_gold_trim.png")
 
+static var _shared_mats: Dictionary = {}
+
 
 func _ready() -> void:
 	_build_3d_door_assembly()
 	_build_trigger_areas()
 
 
-func _make_tex_mat(tex: Texture2D, rough: float = 0.78, metal: float = 0.0, emit_strength: float = 0.0) -> StandardMaterial3D:
+func _get_shared_mat(key: String, tex: Texture2D, rough: float = 0.78, metal: float = 0.0, emit_strength: float = 0.0) -> StandardMaterial3D:
+	if _shared_mats.has(key):
+		return _shared_mats[key] as StandardMaterial3D
 	var mat := StandardMaterial3D.new()
 	mat.albedo_texture = tex
 	mat.roughness = rough
@@ -40,13 +44,14 @@ func _make_tex_mat(tex: Texture2D, rough: float = 0.78, metal: float = 0.0, emit
 		mat.emission_enabled = true
 		mat.emission = Color(0.98, 0.90, 0.72)
 		mat.emission_energy_multiplier = emit_strength
+	_shared_mats[key] = mat
 	return mat
 
 
 func _build_3d_door_assembly() -> void:
-	var frame_mat := _make_tex_mat(_tex_wood_dark, 0.80)
-	var gold_mat := _make_tex_mat(_tex_gold, 0.32, 0.78)
-	var panel_mat := _make_tex_mat(_tex_shoji, 0.84, 0.0, 0.14) if door_style == "shoji" else _make_tex_mat(_tex_wood_warm, 0.75)
+	var frame_mat := _get_shared_mat("frame", _tex_wood_dark, 0.80)
+	var gold_mat := _get_shared_mat("gold", _tex_gold, 0.32, 0.78)
+	var panel_mat := _get_shared_mat("shoji", _tex_shoji, 0.84, 0.0, 0.14) if door_style == "shoji" else _get_shared_mat("wood", _tex_wood_warm, 0.75)
 
 	var hw := door_width * 0.5
 	var post_w := 0.14
@@ -137,6 +142,34 @@ func _populate_door_leaf(
 	kick.position = Vector3(offset_x, 0.28, 0.0)
 	pivot.add_child(kick)
 
+	# 3D Kumiko lattice mullions on shoji doors, or raised panel rail on wood doors
+	if door_style == "shoji":
+		for mx in [-w * 0.16, w * 0.16]:
+			var muntin := MeshInstance3D.new()
+			var mm := BoxMesh.new()
+			mm.size = Vector3(0.035, h * 0.72, 0.07)
+			muntin.mesh = mm
+			muntin.material_override = frame_mat
+			muntin.position = Vector3(offset_x + mx, h * 0.56, 0.0)
+			pivot.add_child(muntin)
+		for mz in [0.95, 1.40, 1.85]:
+			if mz < h - 0.16:
+				var rail := MeshInstance3D.new()
+				var rm := BoxMesh.new()
+				rm.size = Vector3(w - 0.08, 0.035, 0.07)
+				rail.mesh = rm
+				rail.material_override = frame_mat
+				rail.position = Vector3(offset_x, mz, 0.0)
+				pivot.add_child(rail)
+	else:
+		var mid_rail := MeshInstance3D.new()
+		var mrm := BoxMesh.new()
+		mrm.size = Vector3(w - 0.06, 0.11, 0.09)
+		mid_rail.mesh = mrm
+		mid_rail.material_override = frame_mat
+		mid_rail.position = Vector3(offset_x, h * 0.52, 0.0)
+		pivot.add_child(mid_rail)
+
 	# Brass/gold door pull handle
 	var handle := MeshInstance3D.new()
 	var hm := BoxMesh.new()
@@ -179,11 +212,20 @@ func _build_trigger_areas() -> void:
 func _on_prox_entered(body: Node3D) -> void:
 	if body is PlayerController:
 		_set_open(true)
+		body.set_nearby_portal(self)
+		var hud := get_tree().get_first_node_in_group("mobile_hud") as MobileHUD
+		if hud:
+			var label := prompt_text if is_exit_portal else ("Enter " + prompt_text)
+			hud.show_interact_prompt(true, label)
 
 
 func _on_prox_exited(body: Node3D) -> void:
 	if body is PlayerController:
 		_set_open(false)
+		body.set_nearby_portal(null)
+		var hud := get_tree().get_first_node_in_group("mobile_hud") as MobileHUD
+		if hud:
+			hud.show_interact_prompt(false)
 
 
 func _on_walk_through(body: Node3D) -> void:
@@ -232,4 +274,9 @@ func force_reset_closed() -> void:
 
 func activate(player: Node3D) -> void:
 	if player is PlayerController:
+		if player.has_method("set_nearby_portal"):
+			player.set_nearby_portal(null)
+		var hud := get_tree().get_first_node_in_group("mobile_hud") as MobileHUD
+		if hud:
+			hud.show_interact_prompt(false)
 		triggered.emit(self)

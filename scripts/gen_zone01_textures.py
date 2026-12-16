@@ -115,15 +115,15 @@ def generate_all_textures(out_dir):
     tile_curve = np.sin(col_t * np.pi) * 0.55 + 0.45
     tile_step = np.clip((0.92 - row_t) * 32.0, 0.0, 1.0)
     moss_n = _fbm(S, (6, 12, 24), (0.5, 0.3, 0.2), seed=43)
-    moss_mask = np.clip((moss_n - 0.64) * 2.8, 0.0, 0.40)[..., None]
-    roof_base = np.array([0.16, 0.21, 0.29]) + np.array([0.11, 0.14, 0.18]) * tile_curve[..., None]
-    roof_rgb = roof_base * (0.60 + 0.40 * tile_step[..., None])
-    roof_rgb = roof_rgb * (1.0 - moss_mask) + np.array([0.28, 0.40, 0.27]) * moss_mask
+    moss_mask = np.clip((moss_n - 0.68) * 2.4, 0.0, 0.32)[..., None]
+    roof_base = np.array([0.19, 0.24, 0.33]) + np.array([0.12, 0.16, 0.21]) * tile_curve[..., None]
+    roof_rgb = roof_base * (0.66 + 0.34 * tile_step[..., None])
+    roof_rgb = roof_rgb * (1.0 - moss_mask) + np.array([0.30, 0.44, 0.30]) * moss_mask
     save("tex_roof_slate", roof_rgb)
 
     # 5. Warm Plaster & Aged Stucco Cream
     pl_n = _fbm(S, (6, 16, 32), (0.5, 0.3, 0.2), seed=51)[..., None]
-    plaster = np.array([0.80, 0.76, 0.68]) * (1 - pl_n) + np.array([0.93, 0.90, 0.83]) * pl_n
+    plaster = np.array([0.84, 0.80, 0.72]) * (1 - pl_n) + np.array([0.95, 0.92, 0.86]) * pl_n
     save("tex_plaster_cream", plaster)
 
     # 6. Shoji Rice-Paper + Cedar Lattice Grid (ref 01, 06, 10, 12)
@@ -131,7 +131,7 @@ def generate_all_textures(out_dir):
     gy = np.abs((vv * 8.0) % 1.0 - 0.5)
     grid_mask = ((gx > 0.42) | (gy > 0.41)).astype(np.float32)[..., None]
     paper_n = _fbm(S, (8, 24, 48), (0.5, 0.3, 0.2), seed=59)[..., None]
-    paper_col = np.array([0.88, 0.84, 0.74]) + paper_n * np.array([0.10, 0.10, 0.09])
+    paper_col = np.array([0.90, 0.86, 0.76]) + paper_n * np.array([0.09, 0.09, 0.08])
     mullion_col = np.array([0.25, 0.18, 0.13])
     shoji_rgb = paper_col * (1.0 - grid_mask) + mullion_col * grid_mask
     save("tex_shoji_paper", shoji_rgb)
@@ -145,25 +145,25 @@ def generate_all_textures(out_dir):
     dist_edge = np.maximum(np.abs(cx), np.abs(cy))
     mortar = np.clip((0.45 - dist_edge) * 26.0, 0.0, 1.0)
     stone_var = ((np.sin(np.floor(warp_u * 6.0) * 19.3 + np.floor(warp_v * 6.0) * 41.7) * 913.1) % 1.0) * 0.12 - 0.06
-    cob_c = np.array([0.50, 0.50, 0.47]) + (stone_n + stone_var)[..., None] * np.array([0.22, 0.21, 0.19])
-    cob_rgb = cob_c * mortar[..., None] + np.array([0.32, 0.38, 0.29]) * (1.0 - mortar[..., None])
+    cob_c = np.array([0.56, 0.56, 0.53]) + (stone_n + stone_var)[..., None] * np.array([0.20, 0.19, 0.17])
+    cob_rgb = cob_c * mortar[..., None] + np.array([0.38, 0.44, 0.34]) * (1.0 - mortar[..., None])
     save("tex_cobblestone", cob_rgb)
 
-    # 8. Coastal Cliff Rock Strata (painterly ochre/taupe fractured blocks - ref 03, 04, 05)
+    # 8. Coastal Cliff Rock Strata (sunlit ochre/taupe stratified sandstone - ref 03, 04, 05)
     rock_warp = _fbm(S, (6, 12, 24), (0.55, 0.30, 0.15), seed=71)
-    strata = np.sin((vv * 16.0 + rock_warp * 2.5)) * 0.5 + 0.5
-    cracks = np.abs(np.sin((uu * 8.0 + rock_warp * 1.8) * np.pi))
-    crack_mask = np.clip(cracks * 4.5, 0.35, 1.0)
+    strata = np.sin((vv * 14.0 + rock_warp * 1.6)) * 0.5 + 0.5
+    cracks = np.abs(np.sin((uu * 6.0 + rock_warp * 1.2) * np.pi))
+    crack_mask = np.clip(cracks * 5.0, 0.58, 1.0)
     rock_n = _fbm(S, (8, 24, 48), (0.5, 0.3, 0.2), seed=73)
     rock_t = np.clip(0.45 * strata + 0.55 * rock_n, 0.0, 1.0)[..., None]
-    rock_rgb = (np.array([0.38, 0.31, 0.25]) * (1 - rock_t) + np.array([0.67, 0.58, 0.46]) * rock_t) * crack_mask[..., None]
+    rock_rgb = (np.array([0.52, 0.44, 0.35]) * (1 - rock_t) + np.array([0.78, 0.69, 0.56]) * rock_t) * crack_mask[..., None]
     save("tex_cliff_rock", rock_rgb)
 
-    # 9. Lush Painterly Emerald Meadow Grass (ref 04 & 05)
+    # 9. Lush Painterly Emerald-Lime Meadow Grass (ref 04 & 05)
     grass_n = _fbm(S, (6, 16, 40), (0.5, 0.3, 0.2), seed=83)[..., None]
     blade_n = _tile_noise(S, 64, seed=89)[..., None]
-    grass_rgb = np.array([0.25, 0.50, 0.21]) * (1 - grass_n) + np.array([0.52, 0.74, 0.33]) * grass_n
-    grass_rgb *= (0.90 + 0.14 * blade_n)
+    grass_rgb = np.array([0.30, 0.56, 0.23]) * (1 - grass_n) + np.array([0.58, 0.80, 0.36]) * grass_n
+    grass_rgb *= (0.92 + 0.12 * blade_n)
     save("tex_grass_meadow", grass_rgb)
 
     # 10. Golden Coastal Sand (ref 02 & 05)

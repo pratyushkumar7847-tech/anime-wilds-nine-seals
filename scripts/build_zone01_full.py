@@ -50,6 +50,7 @@ TEX_DIR = os.path.join(PROJECT_ROOT, "godot_project", "assets", "textures", "zon
 GLB_DIR = os.path.join(PROJECT_ROOT, "godot_project", "assets", "zone01")
 INT_DIR = os.path.join(GLB_DIR, "interiors")
 RENDER_DIR = os.path.join(PROJECT_ROOT, "renders")
+PREVIEW_DIR = os.path.join(PROJECT_ROOT, "previews")
 FINAL_RENDER = os.path.join(RENDER_DIR, "zone01_full_map_check.png")
 SEAM_RENDER = os.path.join(RENDER_DIR, "zone01_seam_closeup_check.png")
 
@@ -90,7 +91,7 @@ def terrain_height(x, y):
     quay_m = box_mask(x, y, -30.5, -14.5, -35.0, 35.0, feather=2.2)
     z_west = z_west * (1.0 - quay_m) + 1.65 * quay_m
     # Flat Town plateau (Z=2.50m) for village houses, Blacksmith & main streets
-    town_m = box_mask(x, y, -60.0, -34.0, -66.0, 30.0, feather=4.0)
+    town_m = box_mask(x, y, -62.5, -34.0, -66.0, 30.0, feather=4.0)
     z_west = z_west * (1.0 - town_m) + 2.50 * town_m
 
     # Flat Sect Leader Mansion plateau (Z=9.50m)
@@ -157,6 +158,9 @@ def is_cobblestone_road(x, y):
         return True
     # Path to Blacksmith & Market
     if -46.0 <= x <= -34.0 and -24.0 <= y <= 4.0:
+        return True
+    # North-East Overlook Cottage Plaza
+    if 17.0 <= x <= 36.0 and 54.0 <= y <= 65.0:
         return True
     return False
 
@@ -280,6 +284,8 @@ def build_grand_terrain_stairs(col, mats):
     add_stairs(bm_stone, (-53.0, 8.0, 2.50), 6.4, 15.0, 7.00, 20, direction="-X", bm_ramp=bm_ramp)
     for side in (-1.0, 1.0):
         add_box(bm_stone, (-60.5, 8.0 + side * 3.55, 6.0), (15.6, 0.65, 3.4), (0, 0.435, 0))
+        # Stone retaining terrace walls flanking the grand stairway (ref 07)
+        add_box(bm_stone, (-65.5, 8.0 + side * 12.5, 6.0), (5.5, 16.0, 7.2))
         add_stone_lantern(bm_stone, bm_glow, (-52.2, 8.0 + side * 3.8, 2.50), scale=1.0)
         add_stone_lantern(bm_stone, bm_glow, (-67.8, 8.0 + side * 3.8, 9.50), scale=1.0)
 
@@ -377,13 +383,20 @@ def setup_sunlit_sky_and_lighting(col):
     nt.nodes.clear()
     out = nt.nodes.new("ShaderNodeOutputWorld")
     bg = nt.nodes.new("ShaderNodeBackground")
-    sky = nt.nodes.new("ShaderNodeTexSky")
-    sky.sky_type = "HOSEK_WILKIE"
-    sky.sun_elevation = math.radians(38)
-    sky.sun_rotation = math.radians(135)
-    sky.turbidity = 2.2
-    bg.inputs["Strength"].default_value = 0.85
-    nt.links.new(sky.outputs["Color"], bg.inputs["Color"])
+    hdr_path = os.path.join(PROJECT_ROOT, "godot_project", "assets", "textures", "polyhaven", "kloofendal_48d_partly_cloudy_puresky_2k.hdr")
+    if os.path.exists(hdr_path):
+        env = nt.nodes.new("ShaderNodeTexEnvironment")
+        env.image = bpy.data.images.load(hdr_path, check_existing=True)
+        bg.inputs["Strength"].default_value = 0.95
+        nt.links.new(env.outputs["Color"], bg.inputs["Color"])
+    else:
+        sky = nt.nodes.new("ShaderNodeTexSky")
+        sky.sky_type = "HOSEK_WILKIE"
+        sky.sun_elevation = math.radians(38)
+        sky.sun_rotation = math.radians(135)
+        sky.turbidity = 2.2
+        bg.inputs["Strength"].default_value = 0.85
+        nt.links.new(sky.outputs["Color"], bg.inputs["Color"])
     nt.links.new(bg.outputs["Background"], out.inputs["Surface"])
 
     sun_data = bpy.data.lights.new("Sun_GoldenDay", type="SUN")
@@ -496,24 +509,25 @@ def main():
     # Distinct Town Tea House & Tavern (ref 10) on flat waterfront quay (Z=1.65m)
     build_tea_house_tavern(col_world, mats, location=(-25.5, 16.5, terrain_height(-25.5, 16.5)), rot_z_deg=90.0)
 
-    # Distinct Blacksmith Forge & Market Stalls (ref 14) on flat town plateau (Z=2.50m)
-    build_blacksmith_and_stalls(col_world, mats, location=(-38.0, -14.0, terrain_height(-38.0, -14.0)), rot_z_deg=90.0)
+    # Distinct Blacksmith Forge & Market Stalls (ref 14) facing -X onto South Village Street
+    build_blacksmith_and_stalls(col_world, mats, location=(-40.5, -13.0, terrain_height(-40.5, -13.0)), rot_z_deg=-90.0)
 
-    # 14 Modular Village Houses across Waterfront, Main Street, South Village & Waterfall Overlook
+    # 14 Modular Village Houses across Waterfront, Main Plaza, South Street & Waterfall Overlook
+    # NOTE: Local front is -Y; rot_z=0 faces -Y (South), +90 faces +X (East), -90 faces -X (West), 180 faces +Y (North)
     house_placements = [
-        (-25.5, -9.5, 90.0, 1.0, 0),
-        (-25.5, -24.5, 85.0, 0.96, 1),
-        (-38.0, 25.0, 0.0, 1.0, 0),
-        (-47.5, 16.5, 0.0, 1.05, 1),
-        (-49.0, 26.5, 180.0, 0.95, 2),
-        (-42.0, -30.0, 90.0, 1.0, 0),
-        (-55.0, -18.0, -90.0, 1.0, 1),
-        (-56.0, -32.0, -90.0, 0.95, 0),
-        (-41.0, -45.0, 90.0, 1.02, 1),
-        (-56.0, -46.0, -90.0, 0.98, 2),
-        (-42.0, -60.0, 80.0, 1.0, 0),
-        (-56.0, -60.0, -85.0, 1.0, 1),
-        # Upper Waterfall Overlook Cottages (ref 04 & 05) on flat overlook terrace (Z=10.50m)
+        (-25.5, -9.5, 90.0, 1.0, 0),    # Waterfront facing East (+X) toward harbour quay
+        (-25.5, -24.5, 85.0, 0.96, 1),  # Waterfront facing East (+X) toward South Boat Pier
+        (-38.0, 25.0, 0.0, 1.0, 0),     # North Plaza East facing South (-Y) toward street
+        (-47.5, 16.5, 0.0, 1.05, 1),    # House_04 (Warrior Dormitory) facing South (-Y) toward plaza
+        (-56.5, 21.0, 90.0, 0.95, 2),   # North Plaza West facing East (+X) toward plaza
+        (-41.5, -30.0, -90.0, 1.0, 0),  # South Street East side facing West (-X) toward street
+        (-55.5, -18.0, 90.0, 1.0, 1),   # South Street West side facing East (+X) toward street
+        (-56.0, -32.0, 90.0, 0.95, 0),  # South Street West side facing East (+X) toward street
+        (-41.0, -45.0, -90.0, 1.02, 1), # South Street East side facing West (-X) toward street
+        (-56.0, -46.0, 90.0, 0.98, 2),  # South Street West side facing East (+X) toward street
+        (-41.5, -60.0, -82.0, 1.0, 0),  # South Street East side facing West (-X) toward street
+        (-56.0, -60.0, 85.0, 1.0, 1),   # South Street West side facing East (+X) toward street
+        # Upper Waterfall Overlook Cottages (ref 04 & 05) facing South (-Y) toward Overlook terrace & bay
         (20.5, 66.0, 15.0, 0.92, 2),
         (33.5, 72.0, -18.0, 0.90, 1),
     ]
@@ -522,7 +536,8 @@ def main():
         build_village_house(
             col_world, mats, f"Village_House_{idx+1:02d}",
             (hx, hy, hz), hrot, hsc, hvar,
-            has_door_alcove=(idx == 3)  # House_04 = Warrior Dormitory entrance
+            has_door_alcove=True,
+            portal_door_key=("Warrior_Dormitory" if idx == 3 else None),
         )
 
     # Street Torii Gates with shimenawa ropes & glowing lanterns (ref 01 & 04)
@@ -543,10 +558,10 @@ def main():
     finish_bmesh(bm_t_shide, "Street_Torii_Shide", col_world, mat=mats["shide_white"])
     finish_bmesh(bm_t_glow, "Street_Torii_Lanterns", col_world, mat=mats["lantern_glow"])
 
-    # Lush Sakura Tree Forest + Coastal Pines across the 280m x 280m Map
+    # Lush Sakura Tree Forest + Coastal Pines across the 280m x 280m Map (kept clear of cobblestone streets)
     sakura_spots = [
-        (-20.0, -13.0, 1.05), (-25.5, 28.0, 1.1), (-33.5, 7.0, 0.95), (-45.0, -8.0, 1.0), (-44.0, -22.0, 0.95),
-        (-36.0, -38.0, 1.15), (-52.0, -39.0, 1.05), (-48.0, -53.0, 1.0), (-62.0, -14.0, 1.1), (-68.0, 26.0, 1.15),
+        (-22.0, -17.0, 1.05), (-31.5, 29.0, 1.1), (-33.5, 7.0, 0.95), (-34.0, -7.5, 1.0), (-40.5, -22.5, 0.95),
+        (-35.5, -38.0, 1.15), (-55.0, -39.0, 1.05), (-54.0, -53.0, 1.0), (-62.0, -14.0, 1.1), (-68.0, 26.0, 1.15),
         (-76.0, -13.0, 1.1), (-96.0, -13.0, 1.2), (-98.0, 28.0, 1.15), (-72.0, 32.0, 1.05), (-108.0, 12.0, 1.2),
         (17.5, 16.0, 0.98), (38.0, 22.0, 1.15), (42.0, -4.0, 1.05), (22.0, -12.0, 0.95), (48.0, 14.0, 1.1),
         (-12.0, 48.0, 1.1), (-46.0, 52.0, 1.15), (15.0, 62.0, 1.1), (40.0, 64.0, 1.05), (28.0, 79.0, 1.2),
@@ -594,36 +609,65 @@ def main():
     bpy.context.scene.collection.children.link(col_cam)
     setup_sunlit_sky_and_lighting(col_cam)
 
-    cam_aerial = create_camera("Cam_AerialIso", col_cam, loc=(72.0, -86.0, 74.0), target=(-16.0, 12.0, 6.0), lens=28.0)
-    cam_harbour = create_camera("Cam_HarbourEye", col_cam, loc=(-12.0, -30.0, 4.2), target=(8.0, 10.0, 5.5), lens=24.0)
-    street_z = terrain_height(-46.0, 0.0) + 2.10
-    cam_street = create_camera("Cam_VillageStreet", col_cam, loc=(-46.0, 0.0, street_z), target=(-6.0, 0.0, 3.8), lens=26.0)
-    cam_shrine = create_camera("Cam_CliffShrineView", col_cam, loc=(35.0, -12.0, 13.0), target=(-26.0, 18.0, 6.0), lens=24.0)
+    previews_only = "--previews-only" in sys.argv
+    if not previews_only:
+        cam_aerial = create_camera("Cam_AerialIso", col_cam, loc=(72.0, -86.0, 74.0), target=(-16.0, 12.0, 6.0), lens=28.0)
+        cam_harbour = create_camera("Cam_HarbourEye", col_cam, loc=(-12.0, -30.0, 4.2), target=(8.0, 10.0, 5.5), lens=24.0)
+        street_z = terrain_height(-46.0, 0.0) + 2.10
+        cam_street = create_camera("Cam_VillageStreet", col_cam, loc=(-46.0, 0.0, street_z), target=(-6.0, 0.0, 3.8), lens=26.0)
+        cam_shrine = create_camera("Cam_CliffShrineView", col_cam, loc=(35.0, -12.0, 13.0), target=(-26.0, 18.0, 6.0), lens=24.0)
 
-    render_four_angles([
-        ("Aerial", cam_aerial, "01_aerial.png"),
-        ("Harbour", cam_harbour, "02_harbour.png"),
-        ("Street", cam_street, "03_street.png"),
-        ("Shrine", cam_shrine, "04_shrine.png"),
-    ], out_path=FINAL_RENDER)
+        render_four_angles([
+            ("Aerial", cam_aerial, "01_aerial.png"),
+            ("Harbour", cam_harbour, "02_harbour.png"),
+            ("Street", cam_street, "03_street.png"),
+            ("Shrine", cam_shrine, "04_shrine.png"),
+        ], out_path=FINAL_RENDER)
 
-    # Close-up Seam & Entrance Audit Render
-    cam_mansion_stairs = create_camera("Cam_MansionStairs", col_cam, loc=(-46.0, 0.5, 5.2), target=(-75.0, 8.0, 10.5), lens=26.0)
-    cam_shrine_door = create_camera("Cam_ShrineDoor", col_cam, loc=(17.0, -3.5, 5.5), target=(31.0, 10.5, 7.8), lens=28.0)
-    cam_tavern_pier = create_camera("Cam_TavernPier", col_cam, loc=(-8.0, 8.0, 4.2), target=(-24.0, 16.5, 3.2), lens=26.0)
-    cam_village_close = create_camera("Cam_VillageClose", col_cam, loc=(-48.5, -4.0, 4.8), target=(-43.5, 16.0, 4.0), lens=26.0)
+        # Close-up Seam & Entrance Audit Render
+        cam_mansion_stairs = create_camera("Cam_MansionStairs", col_cam, loc=(-46.0, 0.5, 5.2), target=(-75.0, 8.0, 10.5), lens=26.0)
+        cam_shrine_door = create_camera("Cam_ShrineDoor", col_cam, loc=(17.0, -3.5, 5.5), target=(31.0, 10.5, 7.8), lens=28.0)
+        cam_tavern_pier = create_camera("Cam_TavernPier", col_cam, loc=(-8.0, 8.0, 4.2), target=(-24.0, 16.5, 3.2), lens=26.0)
+        cam_village_close = create_camera("Cam_VillageClose", col_cam, loc=(-48.5, -4.0, 4.8), target=(-43.5, 16.0, 4.0), lens=26.0)
 
-    render_four_angles([
-        ("MansionStairs", cam_mansion_stairs, "05_mansion_stairs.png"),
-        ("ShrineDoor", cam_shrine_door, "06_shrine_door.png"),
-        ("TavernPier", cam_tavern_pier, "07_tavern_pier.png"),
-        ("VillageClose", cam_village_close, "08_village_close.png"),
-    ], out_path=SEAM_RENDER, labels=[
-        "1. MANSION GRAND STAIRS & GATE",
-        "2. CLIFF SHRINE STAIRS & DOOR",
-        "3. TAVERN & HARBOUR PIER STEPS",
-        "4. VILLAGE HOUSES & SMITHY",
-    ])
+        render_four_angles([
+            ("MansionStairs", cam_mansion_stairs, "05_mansion_stairs.png"),
+            ("ShrineDoor", cam_shrine_door, "06_shrine_door.png"),
+            ("TavernPier", cam_tavern_pier, "07_tavern_pier.png"),
+            ("VillageClose", cam_village_close, "08_village_close.png"),
+        ], out_path=SEAM_RENDER, labels=[
+            "1. MANSION GRAND STAIRS & GATE",
+            "2. CLIFF SHRINE STAIRS & DOOR",
+            "3. TAVERN & HARBOUR PIER STEPS",
+            "4. VILLAGE HOUSES & SMITHY",
+        ])
+
+    # Dedicated Previews in previews/ for visual review (upright houses + doors, street match, Poly Haven sky & water)
+    os.makedirs(PREVIEW_DIR, exist_ok=True)
+    cam_south_street = create_camera("Cam_SouthStreetDoors", col_cam, loc=(-48.0, -58.0, 5.2), target=(-48.0, -10.0, 4.5), lens=26.0)
+    cam_smithy_doors = create_camera("Cam_SmithyAndHouses", col_cam, loc=(-50.0, -24.0, 4.4), target=(-40.5, -14.0, 4.0), lens=26.0)
+    cam_sky_water = create_camera("Cam_SkyWaterHarbour", col_cam, loc=(-14.0, -26.0, 4.8), target=(14.0, 12.0, 7.2), lens=24.0)
+    cam_ref05_iso = create_camera("Cam_Ref05Iso", col_cam, loc=(44.0, -78.0, 44.0), target=(-24.0, 12.0, 5.0), lens=26.0)
+
+    scene = bpy.context.scene
+    scene.render.engine = "CYCLES"
+    scene.cycles.device = "CPU"
+    scene.cycles.use_denoising = True
+    scene.render.image_settings.file_format = "PNG"
+    scene.render.resolution_x = 1280
+    scene.render.resolution_y = 720
+    scene.cycles.samples = 14
+    for cam_obj, out_name in [
+        (cam_south_street, "01_houses_and_doors_street.png"),
+        (cam_smithy_doors, "02_smithy_and_front_doors.png"),
+        (cam_sky_water, "03_polyhaven_sky_and_water.png"),
+        (cam_ref05_iso, "04_zone01_isometric_overview.png"),
+    ]:
+        out_p = os.path.join(PREVIEW_DIR, out_name)
+        scene.camera = cam_obj
+        scene.render.filepath = out_p
+        bpy.ops.render.render(write_still=True)
+        print(f"[PREVIEW] Saved {out_p}")
 
 
 if __name__ == "__main__":

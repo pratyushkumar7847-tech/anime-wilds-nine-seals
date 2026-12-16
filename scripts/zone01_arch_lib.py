@@ -104,6 +104,40 @@ def load_painterly_materials(tex_dir):
         if em_col is not None and em_str > 0.0:
             bsdf.inputs["Emission Color"].default_value = em_col
             bsdf.inputs["Emission Strength"].default_value = em_str
+        if key == "water_ref":
+            ph_dir = os.path.join(os.path.dirname(tex_dir), "polyhaven")
+            nor_p = os.path.join(ph_dir, "water_ripple_nor_1k.jpg")
+            disp_p = os.path.join(ph_dir, "water_caustic_disp_1k.jpg")
+            if os.path.exists(nor_p):
+                nt = mat.node_tree
+                coord = nt.nodes.new("ShaderNodeTexCoord")
+                mapping = nt.nodes.new("ShaderNodeMapping")
+                mapping.inputs["Scale"].default_value = (12.0, 12.0, 1.0)
+                nt.links.new(coord.outputs["UV"], mapping.inputs["Vector"])
+
+                nor_img = bpy.data.images.load(nor_p, check_existing=True)
+                nor_img.colorspace_settings.name = "Non-Color"
+                nor_tex = nt.nodes.new("ShaderNodeTexImage")
+                nor_tex.image = nor_img
+                nt.links.new(mapping.outputs["Vector"], nor_tex.inputs["Vector"])
+
+                nrm_map = nt.nodes.new("ShaderNodeNormalMap")
+                nrm_map.inputs["Strength"].default_value = 0.35
+                nt.links.new(nor_tex.outputs["Color"], nrm_map.inputs["Color"])
+                nt.links.new(nrm_map.outputs["Normal"], bsdf.inputs["Normal"])
+
+                if os.path.exists(disp_p):
+                    disp_img = bpy.data.images.load(disp_p, check_existing=True)
+                    disp_tex = nt.nodes.new("ShaderNodeTexImage")
+                    disp_tex.image = disp_img
+                    nt.links.new(mapping.outputs["Vector"], disp_tex.inputs["Vector"])
+                    mix = nt.nodes.new("ShaderNodeMix")
+                    mix.data_type = "RGBA"
+                    mix.inputs["Factor"].default_value = 0.22
+                    mix.inputs["A"].default_value = (0.08, 0.56, 0.68, 1.0)
+                    mix.inputs["B"].default_value = (0.34, 0.88, 0.90, 1.0)
+                    nt.links.new(disp_tex.outputs["Color"], mix.inputs["Factor"])
+                    nt.links.new(mix.outputs["Result"], bsdf.inputs["Base Color"])
         mats[key] = mat
 
     return mats
@@ -434,6 +468,94 @@ def add_shimenawa_rope(bm_rope, bm_shide, p0, p1, sag=0.22, max_r=0.14):
         add_box(bm_shide, (sp.x + 0.04, sp.y, sp.z - 0.28), (0.12, 0.04, 0.20), (0, 0, -0.24))
 
 
+def add_physical_door_assembly(
+    bm_frame, bm_panel, bm_gold, center, width=2.2, height=2.3,
+    facing="-Y", style="shoji", add_jambs=True
+):
+    """
+    Build real 3D physical double Japanese door leaves (sliding shoji lattice or
+    hinged paneled wood) + optional carved jambs, lintel, sill, and brass pulls.
+    facing: '-Y', '+Y', '-X', '+X' in parent's local coordinates.
+    """
+    cx, cy, cz = center
+    rot_map = {"-Y": 0.0, "+X": 90.0, "+Y": 180.0, "-X": -90.0}
+    rot_deg = rot_map.get(facing, 0.0)
+    rot_m = Matrix.Rotation(math.radians(rot_deg), 4, "Z")
+
+    def xf(lx, ly, lz):
+        v = rot_m @ Vector((lx, ly, lz))
+        return (cx + v.x, cy + v.y, cz + v.z)
+
+    eul = (0.0, 0.0, math.radians(rot_deg))
+    hw = width * 0.5
+    post_w = 0.14
+    leaf_w = (width - post_w * 0.6) * 0.5
+
+    if add_jambs:
+        for side in (-1.0, 1.0):
+            add_box(bm_frame, xf(side * hw, 0.0, height * 0.5), (post_w, 0.22, height + 0.10), eul)
+        add_box(bm_frame, xf(0.0, 0.0, height + 0.06), (width + post_w * 2.0, 0.26, 0.18), eul)
+        add_box(bm_frame, xf(0.0, 0.0, 0.02), (width, 0.22, 0.04), eul)
+
+    for idx, side in enumerate((-1.0, 1.0)):
+        lx_c = side * (leaf_w * 0.5)
+        ly_off = 0.025 if (style == "shoji" and idx == 0) else (-0.025 if style == "shoji" else 0.0)
+        # Main backing panel (rice paper or warm cedar planks)
+        add_box(bm_panel, xf(lx_c, ly_off, height * 0.5), (leaf_w - 0.02, 0.05, height - 0.08), eul)
+        # Perimeter stiles & rails
+        for sx in (-leaf_w * 0.46, leaf_w * 0.46):
+            add_box(bm_frame, xf(lx_c + sx, ly_off, height * 0.5), (0.075, 0.075, height - 0.04), eul)
+        add_box(bm_frame, xf(lx_c, ly_off, height - 0.06), (leaf_w, 0.075, 0.08), eul)
+        # Lower wood kickboard panel
+        add_box(bm_frame, xf(lx_c, ly_off, 0.30), (leaf_w - 0.02, 0.08, 0.54), eul)
+        if style == "shoji":
+            # Crisp 3D kumiko lattice mullions
+            for mx in (-leaf_w * 0.16, leaf_w * 0.16):
+                add_box(bm_frame, xf(lx_c + mx, ly_off, height * 0.56), (0.035, 0.065, height * 0.72), eul)
+            for mz in (0.95, 1.38, 1.80):
+                if mz < height - 0.16:
+                    add_box(bm_frame, xf(lx_c, ly_off, mz), (leaf_w - 0.08, 0.065, 0.035), eul)
+        else:
+            # Heavy paneled cedar mid-rails & brass studs
+            add_box(bm_frame, xf(lx_c, ly_off, height * 0.52), (leaf_w - 0.06, 0.085, 0.11), eul)
+            for sx in (-leaf_w * 0.25, leaf_w * 0.25):
+                add_box(bm_gold, xf(lx_c + sx, ly_off - 0.05, height * 0.76), (0.07, 0.04, 0.07), eul)
+        # Brass door pull handle near inner meeting stile
+        inner_x = lx_c - side * (leaf_w * 0.34)
+        add_box(bm_gold, xf(inner_x, ly_off, 1.05), (0.08, 0.11, 0.18), eul)
+
+
+def add_arched_gable_fanlight(bm_frame, bm_shoji, gy, z_base, radius=1.25, facing_sign=-1.0):
+    """Build semicircular arched Koshi lattice fanlight window in a Y-facing gable (ref 01)."""
+    y_off = gy + facing_sign * 0.05
+    n_seg = 10
+    # Semicircular glowing shoji backing
+    v_ctr = bm_shoji.verts.new((0.0, y_off, z_base))
+    arc_verts = []
+    for i in range(n_seg + 1):
+        ang = math.pi * (i / n_seg)
+        vx = radius * math.cos(ang)
+        vz = z_base + radius * math.sin(ang) * 0.85
+        arc_verts.append(bm_shoji.verts.new((vx, y_off, vz)))
+    for i in range(n_seg):
+        bm_shoji.faces.new([v_ctr, arc_verts[i], arc_verts[i + 1]] if facing_sign < 0 else [v_ctr, arc_verts[i + 1], arc_verts[i]])
+
+    # Curved dark cedar arch rim & vertical/radial ribs
+    y_rib = gy + facing_sign * 0.08
+    for i in range(n_seg):
+        a0 = math.pi * (i / n_seg)
+        a1 = math.pi * ((i + 1) / n_seg)
+        x0, z0 = radius * math.cos(a0), z_base + radius * math.sin(a0) * 0.85
+        x1, z1 = radius * math.cos(a1), z_base + radius * math.sin(a1) * 0.85
+        ang = math.atan2(z1 - z0, x1 - x0)
+        seg_l = math.hypot(x1 - x0, z1 - z0) + 0.03
+        add_box(bm_frame, (0.5 * (x0 + x1), y_rib, 0.5 * (z0 + z1)), (seg_l, 0.10, 0.09), (0.0, -ang, 0.0))
+    for rx in (-radius * 0.55, 0.0, radius * 0.55):
+        rh = radius * 0.85 * math.sqrt(max(0.05, 1.0 - (rx / radius) ** 2))
+        add_box(bm_frame, (rx, y_rib, z_base + rh * 0.5), (0.06, 0.09, rh))
+    add_box(bm_frame, (0.0, y_rib, z_base + radius * 0.36), (radius * 1.65, 0.09, 0.06))
+
+
 # ---------------------------------------------------------------------------
 # Reusable Exterior Structure Builders
 # ---------------------------------------------------------------------------
@@ -705,12 +827,19 @@ def build_cliff_shrine_complex(col, mats, location=(0, 0, 0), rot_z_deg=0.0):
         add_box(bm_plaster, (side * 3.88, sy, ez + wh * 0.5), (0.20, 5.70, wh - 0.15))
         add_box(bm_shoji, (side * 3.90, sy, ez + 1.65), (0.22, 3.40, 1.55))
         add_box(bm_plaster, (side * 2.62, sy + 2.92, ez + wh * 0.5), (2.28, 0.20, wh - 0.15))
-    # Transom header above open doorway + dark recessed vestibule inside
+    # Transom header above open doorway + dark recessed vestibule inside + physical double doors
     add_box(bm_plaster, (0.0, sy - 2.92, ez + wh - 0.45), (2.70, 0.20, 0.90))
     add_box(bm_red, (0.0, sy - 2.95, ez + wh - 0.26), (8.2, 0.28, 0.50))
     add_box(bm_idark, (0.0, sy - 1.50, ez + 1.45), (2.55, 0.20, 2.75))
     for side in (-1.0, 1.0):
         add_box(bm_idark, (side * 1.25, sy - 2.22, ez + 1.45), (0.16, 1.40, 2.75))
+    bm_pdoor_f = bmesh.new()
+    bm_pdoor_p = bmesh.new()
+    bm_pdoor_g = bmesh.new()
+    add_physical_door_assembly(bm_pdoor_f, bm_pdoor_p, bm_pdoor_g, (0.0, sy - 2.92, ez), 2.55, 2.75, facing="-Y", style="shoji", add_jambs=True)
+    finish_bmesh(bm_pdoor_f, "PortalDoor_Cliff_Shrine_Frame", col, parent=root, mat=mats["wood_dark"])
+    finish_bmesh(bm_pdoor_p, "PortalDoor_Cliff_Shrine_Panel", col, parent=root, mat=mats["shoji"])
+    finish_bmesh(bm_pdoor_g, "PortalDoor_Cliff_Shrine_Gold", col, parent=root, mat=mats["gold"])
 
     # Curved Irimoya Pagoda Roof + Upturned Onigawara + Chigi Horns + Katsuogi + Kara-hafu Porch
     rez = ez + wh + 0.12
@@ -909,17 +1038,30 @@ def build_sect_mansion_compound(col, mats, location=(0, 0, 0), rot_z_deg=0.0):
     finish_bmesh(bm_shide, "Mansion_Shide", col, parent=root, mat=mats["shide_white"])
     finish_bmesh(bm_idark, "Mansion_Door_Recesses", col, parent=root, mat=mats["interior_dark"])
     finish_bmesh(bm_ramp, "Mansion_RampCol", col, parent=root, mat=mats["ramp_col"], hide_render=True)
+
+    # Physical 3D doors for Council Hall, Private Study, and Indoor Dojo (hidden at runtime in Godot by DoorPortal)
+    for dkey, dpos, dw, dh, dfacing, dstyle in [
+        ("Sect_Council_Hall", (mx, my - 5.8, gz), 2.65, 2.85, "-Y", "wood"),
+        ("Sect_Private_Study", (mx + 8.2, my, gz), 2.35, 2.80, "+X", "shoji"),
+        ("Indoor_Dojo", (dx + 3.9, dy, cz + 0.60), 2.35, 2.65, "+X", "shoji"),
+    ]:
+        bm_df, bm_dp, bm_dg = bmesh.new(), bmesh.new(), bmesh.new()
+        add_physical_door_assembly(bm_df, bm_dp, bm_dg, dpos, dw, dh, facing=dfacing, style=dstyle, add_jambs=True)
+        finish_bmesh(bm_df, f"PortalDoor_{dkey}_Frame", col, parent=root, mat=mats["wood_dark"])
+        finish_bmesh(bm_dp, f"PortalDoor_{dkey}_Panel", col, parent=root, mat=mats["wood"] if dstyle == "wood" else mats["shoji"])
+        finish_bmesh(bm_dg, f"PortalDoor_{dkey}_Gold", col, parent=root, mat=mats["gold"])
     return root
 
 
 def build_village_house(
     col, mats, name="Village_House", location=(0, 0, 0), rot_z_deg=0.0,
-    scale=1.0, variant=0, has_door_alcove=False
+    scale=1.0, variant=0, has_door_alcove=False, portal_door_key=None
 ):
     """
     Rich Japanese Harbour Town House matching ref 01 & 14:
-    warm wood siding, shoji lattice panels, arched gable koshi fan, upturned ridge end-caps,
-    side crates/barrels, front stone steps + RampCol, and optional openable recessed doorway.
+    warm wood siding, shoji lattice panels, real 3D physical sliding wooden/shoji doors,
+    semicircular arched gable koshi fan, upturned ridge end-caps, round marumado window,
+    side crates/barrels/planters, front stone steps + RampCol.
     """
     root = make_empty(name, col, location=location, rot_z_deg=rot_z_deg)
     root.scale = (scale, scale, scale)
@@ -930,6 +1072,8 @@ def build_village_house(
     bm_shoji = bmesh.new()
     bm_roof = bmesh.new()
     bm_glow = bmesh.new()
+    bm_gold = bmesh.new()
+    bm_green = bmesh.new()
     bm_idark = bmesh.new()
     bm_ramp = bmesh.new()
 
@@ -938,19 +1082,27 @@ def build_village_house(
     add_stairs(bm_stone, (-1.2, -4.35, 0.0), 2.5, 0.90, 0.50, 3, direction="+Y", bm_ramp=bm_ramp)
 
     gz, gh = 0.50, 2.75
-    if has_door_alcove:
-        # Leave 2.2m doorway open at (-1.2, -3.10) for 3D animated doors in Godot
-        add_box(bm_wood, (0, 0.25, gz + gh * 0.5), (7.4, 5.7, gh))
-        add_box(bm_wood, (-3.0, -3.10, gz + gh * 0.5), (1.4, 0.22, gh))
-        add_box(bm_wood, (1.85, -3.10, gz + gh * 0.5), (3.7, 0.22, gh))
-        add_box(bm_wood, (-1.2, -3.10, gz + 2.45), (2.2, 0.22, 0.60))
-        add_box(bm_idark, (-1.2, -2.20, gz + 1.15), (2.1, 0.20, 2.25))
-    else:
-        add_box(bm_wood, (0, 0, gz + gh * 0.5), (7.4, 6.2, gh))
-        add_box(bm_shoji, (-1.2, -3.12, gz + 1.18), (2.4, 0.12, 2.25))
+    # Always build a real recessed front doorway alcove at (-1.2, -3.10) with dark backing + 3D doors!
+    add_box(bm_wood, (0, 0.25, gz + gh * 0.5), (7.4, 5.7, gh))
+    add_box(bm_wood, (-3.0, -3.10, gz + gh * 0.5), (1.4, 0.22, gh))
+    add_box(bm_wood, (1.85, -3.10, gz + gh * 0.5), (3.7, 0.22, gh))
+    add_box(bm_wood, (-1.2, -3.10, gz + 2.48), (2.2, 0.22, 0.54))
+    add_box(bm_idark, (-1.2, -2.35, gz + 1.15), (2.1, 0.20, 2.25))
 
-    # Plaster upper accent panels + shoji lattice windows
-    add_box(bm_shoji, (1.8, -3.13, gz + 1.35), (2.1, 0.12, 1.50))
+    if portal_door_key:
+        bm_pf, bm_pp, bm_pg = bmesh.new(), bmesh.new(), bmesh.new()
+        add_physical_door_assembly(bm_pf, bm_pp, bm_pg, (-1.2, -3.10, gz), 2.10, 2.25, facing="-Y", style="shoji", add_jambs=True)
+        finish_bmesh(bm_pf, f"PortalDoor_{portal_door_key}_Frame", col, parent=root, mat=mats["wood_dark"])
+        finish_bmesh(bm_pp, f"PortalDoor_{portal_door_key}_Panel", col, parent=root, mat=mats["shoji"])
+        finish_bmesh(bm_pg, f"PortalDoor_{portal_door_key}_Gold", col, parent=root, mat=mats["gold"])
+    else:
+        add_physical_door_assembly(bm_dark, bm_shoji, bm_gold, (-1.2, -3.10, gz), 2.10, 2.25, facing="-Y", style="shoji", add_jambs=True)
+
+    # Shoji lattice front & side windows with dark cedar mullions
+    add_box(bm_shoji, (1.8, -3.12, gz + 1.38), (2.0, 0.10, 1.42))
+    for wx in (1.15, 1.80, 2.45):
+        add_box(bm_dark, (wx, -3.17, gz + 1.38), (0.045, 0.05, 1.42))
+    add_box(bm_dark, (1.8, -3.17, gz + 1.38), (2.02, 0.05, 0.045))
     for px in (-3.65, -2.30, -0.10, 1.25, 3.65):
         for py in (-3.12, 3.12):
             add_box(bm_dark, (px, py, gz + gh * 0.5), (0.18, 0.18, gh))
@@ -963,15 +1115,29 @@ def build_village_house(
         for wy in (-1.8, 0.0, 1.8):
             add_box(bm_shoji, (px + (0.06 if px > 0 else -0.06), wy, gz + 1.8), (0.10, 1.25, 1.20))
 
-    # Decorative wooden round wheel window + lower hisashi eaves + curved entry canopy + lantern
-    add_cylinder(bm_dark, (2.4, -3.10, gz + 1.55), (2.4, -3.22, gz + 1.55), 0.50, 0.50, 12)
-    add_box(bm_roof, (0.0, -3.75, gz + 2.55), (8.4, 1.50, 0.15), (0.34, 0, 0))
-    add_curved_roof_shell(bm_roof, (-1.2, -4.08), gz + 2.40, 2.7, 1.45, 0.68, 0.2, 0.10, 8, 5, 0.22, 0.12)
-    add_cylinder(bm_glow, (0.45, -3.95, gz + 1.88), (0.45, -3.95, gz + 2.30), 0.17, 0.17, 8)
+    # Decorative round marumado window with shoji backing & cross mullions (ref 01)
+    add_cylinder(bm_dark, (2.4, -3.12, gz + 1.55), (2.4, -3.22, gz + 1.55), 0.50, 0.50, 14)
+    add_cylinder(bm_shoji, (2.4, -3.14, gz + 1.55), (2.4, -3.23, gz + 1.55), 0.41, 0.41, 14)
+    add_box(bm_dark, (2.4, -3.23, gz + 1.55), (0.80, 0.04, 0.05))
+    add_box(bm_dark, (2.4, -3.23, gz + 1.55), (0.05, 0.04, 0.80))
 
-    # Barrels & crate beside front entrance (ref 01!)
+    # Lower hisashi eaves + curved entry canopy hood + hanging lantern + timber signboard
+    add_box(bm_roof, (0.0, -3.75, gz + 2.55), (8.4, 1.50, 0.15), (0.34, 0, 0))
+    if variant != 2:
+        add_curved_roof_shell(bm_roof, (-1.2, -4.08), gz + 2.40, 2.8, 1.50, 0.70, 0.2, 0.10, 8, 5, 0.24, 0.12)
+        # Support brackets under porch canopy
+        for bx in (-2.35, -0.05):
+            add_box(bm_dark, (bx, -3.95, gz + 1.32), (0.13, 0.13, 2.22))
+    add_cylinder(bm_glow, (0.45, -3.95, gz + 1.88), (0.45, -3.95, gz + 2.30), 0.17, 0.17, 8)
+    add_box(bm_wood, (0.72, -3.22, gz + 1.68), (0.34, 0.06, 0.72))
+
+    # Barrels, crates, & wooden flower planter box beside front entrance (ref 01!)
     add_cylinder(bm_wood, (3.1, -3.65, gz), (3.1, -3.65, gz + 0.78), 0.26, 0.24, 10)
-    add_box(bm_wood, (-3.3, -3.65, gz + 0.28), (0.62, 0.56, 0.56))
+    add_cylinder(bm_dark, (3.1, -3.65, gz + 0.22), (3.1, -3.65, gz + 0.27), 0.27, 0.27, 10)
+    add_cylinder(bm_dark, (3.1, -3.65, gz + 0.56), (3.1, -3.65, gz + 0.61), 0.26, 0.26, 10)
+    add_box(bm_wood, (-3.25, -3.65, gz + 0.28), (0.62, 0.56, 0.56))
+    add_box(bm_wood, (2.25, -3.75, gz + 0.18), (0.85, 0.42, 0.34))
+    add_box(bm_green, (2.25, -3.75, gz + 0.40), (0.74, 0.32, 0.18))
 
     # Upper story (variant 0/1: 2-story timber + shoji + balcony; variant 2: low workshop cottage)
     uz = gz + gh
@@ -984,10 +1150,13 @@ def build_village_house(
                 add_box(bm_dark, (px, py, uz + uh * 0.5), (0.16, 0.16, uh))
         if variant == 0:
             add_box(bm_wood, (0.0, -3.35, uz + 0.08), (6.4, 1.10, 0.14))
-            for bx in (-3.05, -1.5, 0.0, 1.5, 3.05):
-                add_box(bm_dark, (bx, -3.84, uz + 0.52), (0.10, 0.10, 0.88))
+            for bx in (-3.05, -2.28, -1.52, -0.76, 0.0, 0.76, 1.52, 2.28, 3.05):
+                add_box(bm_dark, (bx, -3.84, uz + 0.52), (0.08, 0.08, 0.88))
             add_box(bm_dark, (0.0, -3.84, uz + 0.92), (6.3, 0.10, 0.09))
+            add_box(bm_dark, (0.0, -3.84, uz + 0.50), (6.3, 0.07, 0.06))
         add_box(bm_shoji, (0.0, -2.84, uz + 1.08), (2.6, 0.10, 1.90))
+        for ux in (-0.86, 0.0, 0.86):
+            add_box(bm_dark, (ux, -2.89, uz + 1.08), (0.05, 0.05, 1.90))
         roof_z = uz + uh - 0.10
         rw, rd, rh = 8.8, 8.0, 2.75
     else:
@@ -1016,15 +1185,16 @@ def build_village_house(
     for end_y in (-rd * 0.5 - 0.12, rd * 0.5 + 0.12):
         add_box(bm_roof, (0.0, end_y, roof_z + rh + 0.34), (0.40, 0.44, 0.42), (0.28 if end_y > 0 else -0.28, 0, 0))
 
-    # Gable triangle with dark wood truss + shoji arched koshi fan window (ref 01!)
+    # Gable triangle with dark wood truss + arched Koshi fan lattice window (ref 01!)
     for gy in (-2.85, 2.95) if variant != 2 else (-3.05, 3.05):
         gw = 3.05 if variant != 2 else 3.65
         v1 = bm_plaster.verts.new((-gw, gy, roof_z))
         v2 = bm_plaster.verts.new((gw, gy, roof_z))
         v3 = bm_plaster.verts.new((0.0, gy, roof_z + rh - 0.15))
         bm_plaster.faces.new([v1, v2, v3] if gy < 0 else [v2, v1, v3])
-        add_box(bm_shoji, (0.0, gy + (-0.06 if gy < 0 else 0.06), roof_z + rh * 0.36), (1.8, 0.08, 0.95))
-        add_box(bm_dark, (0.0, gy + (-0.09 if gy < 0 else 0.09), roof_z + 0.15), (gw * 1.9, 0.12, 0.14))
+        fsign = -1.0 if gy < 0 else 1.0
+        add_arched_gable_fanlight(bm_dark, bm_shoji, gy, roof_z + 0.22, radius=1.22, facing_sign=fsign)
+        add_box(bm_dark, (0.0, gy + fsign * 0.09, roof_z + 0.15), (gw * 1.9, 0.12, 0.14))
 
     finish_bmesh(bm_stone, f"{name}_Plinth", col, parent=root, mat=mats["stone"])
     finish_bmesh(bm_wood, f"{name}_Wood", col, parent=root, mat=mats["wood"])
@@ -1033,6 +1203,8 @@ def build_village_house(
     finish_bmesh(bm_shoji, f"{name}_Shoji", col, parent=root, mat=mats["shoji"])
     finish_bmesh(bm_roof, f"{name}_Roof", col, parent=root, mat=mats["roof"], smooth=True, edge_split_deg=35)
     finish_bmesh(bm_glow, f"{name}_Lantern", col, parent=root, mat=mats["lantern_glow"])
+    finish_bmesh(bm_gold, f"{name}_Brass", col, parent=root, mat=mats["gold"])
+    finish_bmesh(bm_green, f"{name}_Planter", col, parent=root, mat=mats["pine"])
     finish_bmesh(bm_idark, f"{name}_DoorRecess", col, parent=root, mat=mats["interior_dark"])
     finish_bmesh(bm_ramp, f"{name}_RampCol", col, parent=root, mat=mats["ramp_col"], hide_render=True)
     return root
@@ -1107,6 +1279,12 @@ def build_tea_house_tavern(col, mats, location=(0, 0, 0), rot_z_deg=0.0):
     finish_bmesh(bm_red, "Tavern_Noren_Red", col, parent=root, mat=mats["noren_red"])
     finish_bmesh(bm_idark, "Tavern_DoorRecess", col, parent=root, mat=mats["interior_dark"])
     finish_bmesh(bm_ramp, "Tavern_RampCol", col, parent=root, mat=mats["ramp_col"], hide_render=True)
+
+    bm_tf, bm_tp, bm_tg = bmesh.new(), bmesh.new(), bmesh.new()
+    add_physical_door_assembly(bm_tf, bm_tp, bm_tg, (0.0, -4.6, gz), 2.65, 2.65, facing="-Y", style="shoji", add_jambs=True)
+    finish_bmesh(bm_tf, "PortalDoor_Tavern_Interior_Frame", col, parent=root, mat=mats["wood_dark"])
+    finish_bmesh(bm_tp, "PortalDoor_Tavern_Interior_Panel", col, parent=root, mat=mats["shoji"])
+    finish_bmesh(bm_tg, "PortalDoor_Tavern_Interior_Gold", col, parent=root, mat=mats["gold"])
     return root
 
 
@@ -1154,8 +1332,8 @@ def build_blacksmith_and_stalls(col, mats, location=(0, 0, 0), rot_z_deg=0.0):
                 add_box(bm_dark, (sx + dx, sy + dy, gz + 1.25), (0.09, 0.09, 2.50))
         bm_awn = bm_red if idx == 0 else bm_blue
         add_box(bm_awn, (sx, sy - 0.1, gz + 2.45), (2.9, 1.9, 0.10), (0.28, 0, 0))
-    for cx, cy in [(3.2, -3.1), (4.0, -3.2), (-3.8, -3.2)]:
-        add_box(bm_wood, (cx, cy, gz + 0.35), (0.70, 0.70, 0.70))
+    for cx, cy in [(3.1, -2.65), (3.8, -2.65), (-3.7, -2.65)]:
+        add_box(bm_wood, (cx, cy, gz + 0.35), (0.68, 0.68, 0.70))
 
     finish_bmesh(bm_stone, "Smithy_Stone", col, parent=root, mat=mats["stone"])
     finish_bmesh(bm_wood, "Smithy_Wood", col, parent=root, mat=mats["wood"])
@@ -1196,9 +1374,25 @@ def build_wooden_boat(col, mats, name="Harbour_Boat", location=(0, 0, 0), rot_z_
     add_cylinder(bm_dark, (-0.2, 0.0, 0.35), (-0.2, 0.0, 5.4), 0.10, 0.07, 8)
     add_cylinder(bm_dark, (-0.2, -1.7, 4.6), (-0.2, 1.7, 4.6), 0.06, 0.06, 6)
     add_cylinder(bm_dark, (-0.2, -1.5, 1.6), (-0.2, 1.5, 1.6), 0.05, 0.05, 6)
-    # Billowing vertical sail panel + furled top roll
-    add_cylinder(bm_sail, (-0.12, -1.5, 4.45), (-0.12, 1.5, 4.45), 0.20, 0.20, 8)
-    add_box(bm_sail, (0.05, 0.0, 3.05), (0.12, 2.85, 2.70), (0, 0.08, 0))
+    # Curved bamboo-battened anime sampan sail + furled top roll (ref 13!)
+    add_cylinder(bm_sail, (-0.12, -1.5, 4.45), (-0.12, 1.5, 4.45), 0.22, 0.22, 8)
+    nx_s, nz_s = 6, 8
+    sg = []
+    for iz in range(nz_s + 1):
+        tz = iz / nz_s
+        z = 1.65 + tz * 2.75
+        row = []
+        for iy in range(nx_s + 1):
+            ty = -1.0 + 2.0 * (iy / nx_s)
+            y = ty * 1.42
+            billow = 0.36 * math.sin(tz * math.pi) * (1.0 - 0.4 * ty * ty)
+            row.append(bm_sail.verts.new((0.02 + billow, y, z)))
+        sg.append(row)
+    for iz in range(nz_s):
+        for iy in range(nx_s):
+            bm_sail.faces.new([sg[iz][iy], sg[iz][iy + 1], sg[iz + 1][iy + 1], sg[iz + 1][iy]])
+    for batten_z in (2.25, 2.95, 3.65):
+        add_cylinder(bm_dark, (0.28, -1.42, batten_z), (0.28, 1.42, batten_z), 0.035, 0.035, 6)
     # Steering oar
     add_cylinder(bm_dark, (-3.5, 0.3, 0.7), (-5.2, 0.5, -0.4), 0.04, 0.03, 6)
 

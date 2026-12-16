@@ -155,6 +155,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventMouseMotion and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT):
 		_yaw -= event.relative.x * cam_sensitivity
 		_pitch = clamp(_pitch - event.relative.y * cam_sensitivity, -1.05, 0.35)
+	elif event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode == KEY_E or event.keycode == KEY_F:
+			interact_nearby()
 
 
 func trigger_jump() -> void:
