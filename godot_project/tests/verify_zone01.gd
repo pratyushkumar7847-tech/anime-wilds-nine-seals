@@ -237,10 +237,16 @@ func _initialize() -> void:
 		hero_stage.rotation.y += 0.25
 	var saved_yaw: float = hero_stage.rotation.y
 
+	var game_state := root.get_node_or_null("GameState")
+	if game_state == null:
+		push_error("GameState autoload missing at /root/GameState")
+		quit(1)
+		return
+
 	# Switch to Slot 02 (Kael) preserving 360 drag rotation & LobbyPose
 	slot_02.pressed.emit()
 	await process_frame
-	if int(GameState.get("selected_hero_id")) != 1 or not bool(slot_02.get("active_slot")) or bool(slot_01.get("active_slot")):
+	if int(game_state.get("selected_hero_id")) != 1 or not bool(slot_02.get("active_slot")) or bool(slot_01.get("active_slot")):
 		push_error("Slot 02 click failed to update GameState & active gold ring")
 		quit(1)
 		return
@@ -257,7 +263,7 @@ func _initialize() -> void:
 	# Switch to Slot 03 (Ren) preserving 360 drag rotation & LobbyPose
 	slot_03.pressed.emit()
 	await process_frame
-	if int(GameState.get("selected_hero_id")) != 2 or not bool(slot_03.get("active_slot")) or bool(slot_02.get("active_slot")):
+	if int(game_state.get("selected_hero_id")) != 2 or not bool(slot_03.get("active_slot")) or bool(slot_02.get("active_slot")):
 		push_error("Slot 03 click failed to update GameState & active gold ring")
 		quit(1)
 		return
@@ -407,10 +413,10 @@ func _initialize() -> void:
 
 	# Verify all 3 hero GLBs (01 Raiden, 02 Kael, 03 Ren) spawn cleanly on PlayerController
 	for test_hid in [2, 0, 1]:
-		GameState.call("set_selected_hero_id", test_hid)
+		game_state.call("set_selected_hero_id", test_hid)
 		player.call("_setup_character_visual")
 		await process_frame
-		var hdata: Dictionary = GameState.call("get_selected_hero_data")
+		var hdata: Dictionary = game_state.call("get_selected_hero_data")
 		var expected_node := str(hdata["node_name"])
 		if visual_root.get_node_or_null(expected_node) == null:
 			push_error("PlayerController failed to spawn hero id=%d node=%s" % [test_hid, expected_node])
