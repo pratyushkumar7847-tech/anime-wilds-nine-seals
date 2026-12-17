@@ -42,8 +42,16 @@ var _interior_half_depths := {
 var _active_interior: Node3D = null
 var _ocean_shader: Shader = preload("res://shaders/anime_ocean.gdshader")
 var _wf_shader: Shader = preload("res://shaders/waterfall.gdshader")
+var _cliff_shader: Shader = preload("res://shaders/anime_cliff_triplanar.gdshader")
+var _distant_mtn_shader: Shader = preload("res://shaders/anime_distant_mountain.gdshader")
+var _foliage_shader: Shader = preload("res://shaders/anime_foliage.gdshader")
 var _water_ripple_nor: Texture2D = preload("res://assets/textures/polyhaven/water_ripple_nor_1k.jpg")
 var _water_caustic_disp: Texture2D = preload("res://assets/textures/polyhaven/water_caustic_disp_1k.jpg")
+var _cliff_rock_tex: Texture2D = preload("res://assets/textures/zone01/tex_cliff_rock.png")
+var _cliff_normal_tex: Texture2D = preload("res://assets/textures/zone01/tex_cliff_rock_normal.png")
+var _grass_meadow_tex: Texture2D = preload("res://assets/textures/zone01/tex_grass_meadow.png")
+var _green_foliage_tex: Texture2D = preload("res://assets/textures/zone01/tex_green_foliage.png")
+var _sakura_petal_tex: Texture2D = preload("res://assets/textures/zone01/tex_sakura_petal.png")
 
 
 func _ready() -> void:
@@ -92,7 +100,7 @@ func _build_lightweight_interior_vista() -> void:
 
 	var mat_cliff := StandardMaterial3D.new()
 	mat_cliff.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat_cliff.albedo_color = Color(0.58, 0.50, 0.40)
+	mat_cliff.albedo_color = Color(0.369, 0.420, 0.455)
 
 	var mat_sakura := StandardMaterial3D.new()
 	mat_sakura.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -151,6 +159,42 @@ func _prepare_exterior_collisions_and_shaders() -> void:
 	var ext_model := exterior_root.get_node_or_null("Zone01Map")
 	if ext_model == null:
 		return
+
+	# Shared Mobile-safe ShaderMaterials (reused across meshes to minimize Android GPU pipeline switches)
+	var cliff_mat := ShaderMaterial.new()
+	cliff_mat.shader = _cliff_shader
+	cliff_mat.set_shader_parameter("rock_albedo_tex", _cliff_rock_tex)
+	cliff_mat.set_shader_parameter("rock_normal_tex", _cliff_normal_tex)
+	cliff_mat.set_shader_parameter("grass_albedo_tex", _grass_meadow_tex)
+
+	var distant_coastal_mat := ShaderMaterial.new()
+	distant_coastal_mat.shader = _distant_mtn_shader
+	distant_coastal_mat.set_shader_parameter("base_blue", Color(0.49, 0.65, 0.78))
+	distant_coastal_mat.set_shader_parameter("shadow_blue", Color(0.37, 0.52, 0.66))
+	distant_coastal_mat.set_shader_parameter("height_ref", 75.0)
+	distant_coastal_mat.set_shader_parameter("mist_strength", 0.78)
+
+	var distant_far_mat := ShaderMaterial.new()
+	distant_far_mat.shader = _distant_mtn_shader
+	distant_far_mat.set_shader_parameter("base_blue", Color(0.541, 0.698, 0.808)) # #8AB2CE
+	distant_far_mat.set_shader_parameter("shadow_blue", Color(0.45, 0.61, 0.74))
+	distant_far_mat.set_shader_parameter("height_ref", 115.0)
+	distant_far_mat.set_shader_parameter("mist_strength", 0.88)
+
+	var green_foliage_mat := ShaderMaterial.new()
+	green_foliage_mat.shader = _foliage_shader
+	green_foliage_mat.set_shader_parameter("leaf_tex", _green_foliage_tex)
+	green_foliage_mat.set_shader_parameter("highlight_col", Color(0.498, 0.722, 0.259)) # #7FB842
+	green_foliage_mat.set_shader_parameter("shadow_col", Color(0.176, 0.369, 0.220))    # #2D5E38
+	green_foliage_mat.set_shader_parameter("rim_strength", 0.14)
+
+	var sakura_foliage_mat := ShaderMaterial.new()
+	sakura_foliage_mat.shader = _foliage_shader
+	sakura_foliage_mat.set_shader_parameter("leaf_tex", _sakura_petal_tex)
+	sakura_foliage_mat.set_shader_parameter("highlight_col", Color(0.973, 0.769, 0.855)) # #F8C4DA
+	sakura_foliage_mat.set_shader_parameter("shadow_col", Color(0.776, 0.471, 0.635))    # #C678A2
+	sakura_foliage_mat.set_shader_parameter("rim_strength", 0.18)
+
 	_ext_colliders.clear()
 	for node in ext_model.find_children("*", "MeshInstance3D", true, false):
 		var mi := node as MeshInstance3D
@@ -182,14 +226,32 @@ func _prepare_exterior_collisions_and_shaders() -> void:
 			mi.material_override = mist_mat
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			continue
-		# Skip distant horizon mountains/islands and decorative foliage/canopies/lanterns for collision & shadow casting to keep Android smooth
+		# Distant horizon mountains/islands: lightweight unshaded cool blue-mist gradient, no collision or shadows
 		if "distant" in nm:
+			mi.material_override = distant_far_mat if "horizon" in nm else distant_coastal_mat
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			continue
-		if "canopy" in nm or "needles" in nm or "lantern" in nm or "shide" in nm or "shimenawa" in nm or "brass" in nm or "planter" in nm:
-			if "lantern" in nm or "shide" in nm or "shimenawa" in nm or "brass" in nm or "planter" in nm:
-				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		# Foliage canopies: two-tone anime foliage shader, skip heavy trimesh collision
+		if "canopy" in nm or "needles" in nm:
+			if "sakura" in nm:
+				mi.material_override = sakura_foliage_mat
+			elif "pine" in nm or "needles" in nm:
+				mi.material_override = green_foliage_mat
 			continue
+		if "lantern" in nm or "shide" in nm or "shimenawa" in nm or "brass" in nm or "planter" in nm:
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			continue
+		# Near cliffs, sea cave arch, small boulders & terrain rock surfaces -> Triplanar Slope-Grass Cliff Shader
+		if "cliff_massif" in nm or "seacave_cliffarch" in nm:
+			mi.material_override = cliff_mat
+		elif "small_boulder" in nm:
+			mi.material_override = cliff_mat
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		elif "terrain_280m" in nm and mi.mesh != null:
+			for s_idx in range(mi.mesh.get_surface_count()):
+				var smat := mi.mesh.surface_get_material(s_idx)
+				if smat != null and "cliff" in smat.resource_name.to_lower():
+					mi.set_surface_override_material(s_idx, cliff_mat)
 		if "rampcol" in nm:
 			mi.create_trimesh_collision()
 			mi.visible = false

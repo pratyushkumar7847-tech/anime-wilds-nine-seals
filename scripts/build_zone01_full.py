@@ -35,7 +35,8 @@ from zone01_arch_lib import (
     make_empty, load_painterly_materials, finish_bmesh,
     add_box, add_cylinder, add_sphere, add_stairs, add_ramp_wedge, add_stone_lantern,
     add_faceted_rock, add_mossy_boulder_cluster, add_layered_cliff_formation, add_waterfall_cascade,
-    _build_sandstone_block, add_distant_cliffed_island, add_layered_mountain_range,
+    rock_mod_waterfall_spire, rock_mod_overhang_arch_slab, rock_mod_stepped_moss_ledge, rock_mod_vertical_buttress,
+    add_distant_cliffed_island, add_layered_mountain_range,
     add_wooden_market_stall, add_ceramic_jar,
     build_torii_gate, build_arch_bridge_and_piers, build_cliff_shrine_complex,
     build_sect_mansion_compound, build_village_house, build_tea_house_tavern,
@@ -234,7 +235,7 @@ def build_280m_terrain_and_water(col, mats):
                 f.material_index = 3
             elif cz < 0.75:
                 f.material_index = 2
-            elif nz < 0.76 or (cz > 14.0 and nz < 0.88):
+            elif nz < 0.76 or (cz > 3.5 and nz < 0.83) or (cz > 14.0 and nz < 0.88):
                 f.material_index = 1
                 steep_grid[i][j] = True
             else:
@@ -283,28 +284,33 @@ def build_280m_terrain_and_water(col, mats):
     obj_terrain.data.materials.append(mats["sand"])
     obj_terrain.data.materials.append(mats["stone"])
 
-    # Sea Cave Arch Rock Hood at SE Cove (X=59, Y=-55) built from stepped sandstone cliff piers & arch brow (ref 13)
+    # Sea Cave Arch Rock Hood at SE Cove (X=59, Y=-55) built from chiseled granite piers & cantilevered arch brow
     bm_cave = bmesh.new()
-    bm_cave_grass = bmesh.new()
-    for cx, cy, cz, csz, csd, crot, gcap in [
-        (51.4, -49.8, 4.6, (4.4, 6.4, 10.8), 11, 10.0, False),
-        (52.0, -59.0, 5.2, (4.6, 6.6, 11.6), 12, -12.0, False),
-        (66.6, -50.2, 4.8, (4.6, 6.4, 11.0), 13, -14.0, False),
-        (66.0, -59.4, 5.4, (4.6, 6.6, 11.8), 14, 16.0, False),
-        (59.0, -66.5, 5.8, (8.6, 3.8, 12.8), 16, 4.0, False),
-        (59.0, -52.2, 11.4, (10.8, 5.8, 4.8), 15, -3.0, False),
-        (59.0, -59.8, 12.2, (11.2, 6.4, 5.6), 17, 7.0, False),
-        # Upper cliff shoulder crowning the sea cave (ref 13 upper right: grass ONLY at top plateau)
-        (64.5, -56.0, 15.8, (8.4, 7.2, 6.2), 18, -18.0, True),
-        (54.2, -57.5, 14.4, (6.2, 5.8, 4.6), 19, 14.0, True),
+    for cx, cy, cz, csz, csd, crot, oh_xy in [
+        (51.4, -49.8, -0.8, (6.2, 8.8, 11.2), 11, 10.0, (0.08, 0.0)),
+        (52.0, -59.0, -0.6, (6.4, 9.0, 12.0), 12, -12.0, (0.08, 0.0)),
+        (66.6, -50.2, -0.7, (6.4, 8.8, 11.4), 13, -14.0, (-0.08, 0.0)),
+        (66.0, -59.4, -0.5, (6.4, 9.0, 12.2), 14, 16.0, (-0.08, 0.0)),
+        (59.0, -66.5, -0.6, (12.0, 5.4, 13.2), 16, 4.0, (0.0, 0.08)),
+        (59.0, -52.2, 8.8, (15.2, 8.2, 5.2), 15, -3.0, (0.0, 0.06)),
+        (59.0, -59.8, 9.2, (15.8, 8.8, 6.0), 17, 7.0, (0.0, -0.05)),
     ]:
-        _build_sandstone_block(
-            bm_cave, bm_cave_grass, (cx, cy, cz), csz,
-            seed=csd, rot_z_deg=crot, sides=7, strata_steps=2,
-            aspect_xy=(1.22, 0.86), add_grass_cap=gcap,
+        rock_mod_overhang_arch_slab(
+            bm_cave, (cx, cy, cz), csz,
+            seed=csd, rot_z_deg=crot, overhang_xy=oh_xy,
         )
-    finish_bmesh(bm_cave, "Zone01_SeaCave_CliffArch", col, mat=mats["cliff"], smooth=True, edge_split_deg=26, uv_scale=0.065)
-    finish_bmesh(bm_cave_grass, "Zone01_SeaCave_GrassCap", col, mat=mats["grass"], smooth=True, edge_split_deg=34, uv_scale=0.14)
+    # Upper organic plateau shoulders crowning the sea cave (sunk deeply into arch piers; triplanar grass on top)
+    for cx, cy, cz, csz, csd, crot in [
+        (64.5, -56.0, 9.4, (12.4, 10.6, 8.6), 18, -18.0),
+        (54.2, -57.5, 9.0, (9.8, 8.8, 7.2), 19, 14.0),
+    ]:
+        rock_mod_stepped_moss_ledge(bm_cave, (cx, cy, cz), csz, seed=csd, rot_z_deg=crot)
+    for cx, cy, cz, csz, csd, crot in [
+        (70.5, -55.5, 1.0, (7.5, 8.0, 14.5), 21, -24.0),
+        (49.5, -56.0, 0.5, (6.5, 7.2, 12.0), 22, 18.0),
+    ]:
+        rock_mod_vertical_buttress(bm_cave, (cx, cy, cz), csz, seed=csd, rot_z_deg=crot)
+    finish_bmesh(bm_cave, "Zone01_SeaCave_CliffArch", col, mat=mats["cliff"], smooth=True, edge_split_deg=35, uv_scale=0.065)
 
     # Glowing Sea Cave Crystals inside cave mouth (ref 13)
     bm_crys = bmesh.new()
@@ -370,11 +376,12 @@ def build_280m_terrain_and_water(col, mats):
         add_faceted_rock(bm_mist, (mx, my, mz), (r0, r1 * 0.65, h), seed=int(abs(mx * 10 + my)))
     finish_bmesh(bm_mist, "Zone01_Waterfall_Mist", col, mat=mats["waterfall_foam"], smooth=True, uv_scale=0.18)
 
-    # Dramatic Layered Sandstone Anime Cliff Formations with Crisp Ledges, Crevices & Emerald Grass Caps
+    # Modular Chiseled Granite Cliff Formations + Narrow Waterfall-Framing Spires
+    # (No thin green pancake strips; Godot triplanar slope shader blends grass cleanly onto flat tops/ledges)
     bm_rocks = bmesh.new()
-    bm_cliff_grass = bmesh.new()
+    bm_boulders = bmesh.new()
     layered_specs = [
-        # NW towering stepped cliff amphitheater framing left of waterfall (refs 04 & 07: +38m..+46m)
+        # NW towering chiseled cliff amphitheater framing left of waterfall (+31m..+40m)
         ((-52.0, 57.5, 2.0), (16.0, 14.0, 31.0), 5, 101, 14.0),
         ((-56.0, 82.0, 4.0), (19.0, 16.5, 40.0), 6, 102, -12.0),
         ((-74.0, 74.0, 6.0), (17.5, 16.0, 36.0), 5, 121, 22.0),
@@ -383,12 +390,14 @@ def build_280m_terrain_and_water(col, mats):
         ((-16.0, 82.0, 10.5), (8.6, 9.4, 24.5), 5, 104, -8.0),
         ((-40.5, 52.0, 0.0), (8.2, 8.8, 14.5), 3, 105, 10.0),
         ((-15.8, 52.0, 0.0), (8.0, 8.8, 14.5), 3, 106, -12.0),
-        # Iconic NE stepped spire rock massif behind waterfall (refs 04, 05, 07: asymmetrical broad-shouldered peak)
+        ((-5.8, 67.5, 2.5), (10.5, 9.5, 16.5), 4, 143, 16.0),
+        ((-2.0, 79.5, 5.0), (11.0, 10.0, 21.0), 4, 144, -22.0),
+        # Iconic NE chiseled spire rock massif behind waterfall
         ((0.0, 100.0, 10.0), (19.5, 15.0, 41.0), 6, 107, 16.0),
         ((-11.0, 92.5, 10.0), (12.5, 11.0, 26.5), 4, 108, -18.0),
         ((12.0, 91.5, 9.0), (12.0, 10.5, 24.5), 4, 109, 28.0),
         ((4.0, 117.0, 14.0), (19.0, 16.5, 36.0), 5, 123, -8.0),
-        # NE Overlook cliff walls & coastal headland shelves (strictly clear of X[19..25], Y[37.5..55] stairs & Y>=54 plaza!)
+        # NE Overlook cliff walls & coastal headland shelves (clear of X[19..25], Y[37.5..55] stairs & Y>=54 plaza)
         ((7.5, 45.0, 0.0), (10.5, 8.6, 12.2), 3, 110, 8.0),
         ((3.0, 54.0, 0.5), (7.5, 7.2, 11.2), 3, 134, -12.0),
         ((6.8, 57.5, 1.5), (6.2, 5.6, 10.8), 3, 138, 18.0),
@@ -398,14 +407,14 @@ def build_280m_terrain_and_water(col, mats):
         ((74.5, 48.0, -1.5), (14.5, 11.8, 11.8), 3, 131, -18.0),
         ((58.0, 86.0, 3.0), (14.5, 14.0, 24.0), 4, 125, -22.0),
         ((80.0, 72.0, 1.0), (13.5, 12.5, 16.5), 3, 132, 26.0),
-        # East Cliff Shrine Island sheer stepped coastal sea cliffs (refs 03 & 05, clear of Shrine & stairs)
+        # East Cliff Shrine Island sheer chiseled sea cliffs (clear of Shrine & stairs)
         ((23.5, -16.8, -1.5), (7.8, 5.2, 8.2), 3, 112, 18.0),
         ((38.5, -17.0, -1.5), (9.0, 6.0, 9.2), 3, 113, -15.0),
         ((48.5, -15.2, -1.5), (7.8, 6.2, 9.6), 3, 142, 12.0),
         ((55.0, -12.2, -1.5), (8.0, 6.4, 9.8), 3, 116, -28.0),
         ((56.2, 7.5, -1.5), (8.8, 10.0, 12.0), 4, 114, 8.0),
         ((51.5, 31.5, -1.5), (8.0, 7.0, 10.2), 3, 115, 32.0),
-        # West Mansion continuous stepped cliff amphitheater & SW Foreground Overlook Rim (refs 05, 07, 15)
+        # West Mansion cliff amphitheater & SW Foreground Overlook Rim
         ((-126.5, -11.0, 6.0), (15.0, 15.5, 29.0), 5, 117, 15.0),
         ((-127.5, 10.0, 6.0), (15.0, 15.0, 33.0), 5, 136, -6.0),
         ((-129.5, 31.0, 6.0), (15.0, 15.0, 31.0), 5, 118, -20.0),
@@ -415,7 +424,7 @@ def build_280m_terrain_and_water(col, mats):
         ((-88.0, -88.0, 1.0), (14.5, 13.5, 16.5), 3, 133, 20.0),
         ((-75.0, -104.0, 0.5), (14.0, 12.0, 12.5), 3, 139, -14.0),
         ((-53.0, -108.0, 0.0), (13.0, 11.0, 10.0), 3, 140, 12.0),
-        # South-East Sea Cave headland backing & coastal cliffs (ref 13)
+        # South-East Sea Cave headland backing & coastal cliffs
         ((78.0, -64.0, 0.0), (14.5, 14.5, 23.0), 4, 128, 22.0),
         ((82.0, -90.0, 2.0), (16.5, 15.5, 26.5), 4, 129, -12.0),
         ((55.0, -92.0, 0.0), (13.5, 13.5, 18.5), 4, 130, 30.0),
@@ -423,37 +432,39 @@ def build_280m_terrain_and_water(col, mats):
     cliff_groups = []
     for c_idx, (bpos, bsize, btiers, bseed, brot) in enumerate(layered_specs):
         bm_c_rock = bmesh.new()
-        bm_c_grass = bmesh.new()
-        add_layered_cliff_formation(bm_c_rock, bm_c_grass, bpos, bsize, tiers=btiers, seed=bseed, rot_z_deg=brot)
-        add_layered_cliff_formation(bm_rocks, bm_cliff_grass, bpos, bsize, tiers=btiers, seed=bseed, rot_z_deg=brot)
-        # Store exact world-space AABB of each individual cliff formation for collision verification
-        c_pts = [v.co for v in bm_c_rock.verts] + [v.co for v in bm_c_grass.verts]
+        add_layered_cliff_formation(bm_c_rock, None, bpos, bsize, tiers=btiers, seed=bseed, rot_z_deg=brot)
+        add_layered_cliff_formation(bm_rocks, None, bpos, bsize, tiers=btiers, seed=bseed, rot_z_deg=brot)
+        c_pts = [v.co for v in bm_c_rock.verts]
         if c_pts:
             cmin = Vector((min(p.x for p in c_pts), min(p.y for p in c_pts), min(p.z for p in c_pts)))
             cmax = Vector((max(p.x for p in c_pts), max(p.y for p in c_pts), max(p.z for p in c_pts)))
             cliff_groups.append((f"CliffFormation_{c_idx+1:02d}_seed{bseed}", cmin, cmax))
         bm_c_rock.free()
-        bm_c_grass.free()
 
-    # Split boulders in waterfall + rich coastal surf, riverbank, sea-cave & mossy meadow boulder clusters (refs 02, 03, 04, 05, 13, 15)
-    rock_specs = [
-        (-28.0, 84.5, 22.8, (2.8, 3.0, 3.8), 20),  # Upper waterfall crest split rock
-        (-28.0, 53.5, 7.2, (3.6, 3.2, 5.0), 25),   # Mid-waterfall flat-topped rock split (ref 04!)
+    # Waterfall-framing chiseled rock pillars/spires & split rocks
+    spire_specs = [
+        ((-28.0, 84.5, 20.8), (3.8, 4.0, 6.2), 20, 12.0, (2.0, -2.0)),    # Upper waterfall crest split spire
+        ((-28.0, 53.5, 4.8), (4.8, 4.4, 7.6), 25, -14.0, (-2.0, 2.0)),    # Mid-waterfall split rock pillar
+        ((-37.2, 83.5, 11.0), (5.2, 5.4, 18.5), 31, 18.0, (3.0, -2.0)),   # Upper waterfall left framing spire
+        ((-18.8, 83.5, 11.0), (5.2, 5.4, 18.5), 32, -16.0, (-3.0, 2.0)),  # Upper waterfall right framing spire
+        ((-36.8, 51.5, -0.5), (5.4, 5.6, 13.8), 33, 22.0, (2.5, 2.0)),    # Lower waterfall left framing pillar
+        ((-19.2, 51.5, -0.5), (5.4, 5.6, 13.8), 34, -20.0, (-2.5, 2.0)),  # Lower waterfall right framing pillar
+        ((3.5, 41.5, -1.0), (5.8, 5.2, 11.5), 35, 34.0, (2.0, -3.0)),     # Bay NE headland framing spire
     ]
-    for r_idx, (bx, by, bz, bsc, bsd) in enumerate(rock_specs):
+    for r_idx, (spos, ssc, ssd, srot, stilt) in enumerate(spire_specs):
         bm_r = bmesh.new()
-        add_faceted_rock(bm_r, (bx, by, bz), bsc, seed=bsd)
-        add_faceted_rock(bm_rocks, (bx, by, bz), bsc, seed=bsd)
+        rock_mod_waterfall_spire(bm_r, spos, ssc, seed=ssd, rot_z_deg=srot, rot_tilt_deg=stilt)
+        rock_mod_waterfall_spire(bm_rocks, spos, ssc, seed=ssd, rot_z_deg=srot, rot_tilt_deg=stilt)
         r_pts = [v.co for v in bm_r.verts]
         if r_pts:
             rmin = Vector((min(p.x for p in r_pts), min(p.y for p in r_pts), min(p.z for p in r_pts)))
             rmax = Vector((max(p.x for p in r_pts), max(p.y for p in r_pts), max(p.z for p in r_pts)))
-            cliff_groups.append((f"Boulder_{r_idx+1:02d}_seed{bsd}", rmin, rmax))
+            cliff_groups.append((f"WaterfallSpire_{r_idx+1:02d}_seed{ssd}", rmin, rmax))
         bm_r.free()
 
-    # Clustered small/medium coastal, surf, sea-cave & mossy overlook boulders (center, base_scale, count, seed, has_moss, rot_z)
+    # Clustered jagged coastal, waterfall plunge-pool, cliff-base & shoreline boulders (shadow-off on Android!)
     boulder_cluster_specs = [
-        # Shrine Island surf boulders emerging from turquoise water (refs 03 & 05!)
+        # Shrine Island surf boulders emerging from turquoise water
         ((11.5, -10.5, 0.25), (2.5, 2.0, 2.1), 3, 201, False, 24.0),
         ((17.0, -16.0, 0.35), (2.9, 2.3, 2.4), 4, 202, False, -18.0),
         ((26.5, -20.5, 0.25), (3.3, 2.6, 2.5), 4, 203, True, 35.0),
@@ -463,29 +474,33 @@ def build_280m_terrain_and_water(col, mats):
         ((60.0, -4.5, 0.15), (2.8, 2.2, 2.0), 3, 206, False, 52.0),
         ((60.5, 15.0, 0.15), (2.7, 2.1, 1.9), 3, 207, False, -25.0),
         ((54.5, 24.5, 0.20), (2.5, 2.0, 1.8), 3, 208, True, 18.0),
-        # Shallow bay & bridge pier submerged/semi-submerged boulders (ref 02)
+        # Shallow bay & bridge pier submerged/semi-submerged boulders
         ((5.0, -8.5, -0.45), (1.8, 1.4, 1.0), 3, 209, False, 12.0),
         ((-6.0, -7.5, -0.45), (1.7, 1.3, 0.9), 3, 210, False, -40.0),
         ((10.5, 13.5, -0.25), (2.1, 1.6, 1.1), 3, 211, False, 28.0),
         ((7.5, 23.5, -0.35), (1.9, 1.5, 1.0), 3, 212, False, -15.0),
         ((12.5, 31.0, 0.05), (2.2, 1.7, 1.3), 3, 213, True, 44.0),
-        # Waterfall pool & riverbank shore boulders (ref 04)
+        # Waterfall plunge pools (lower & mid pool) & riverbank shore boulders
         ((-15.0, 39.5, 0.35), (2.6, 2.1, 1.6), 3, 214, True, -22.0),
         ((-37.5, 40.5, 0.45), (2.7, 2.2, 1.6), 3, 215, True, 16.0),
         ((-4.5, 40.2, 0.40), (2.5, 2.0, 1.4), 3, 216, True, -35.0),
         ((-16.0, 37.5, 0.85), (2.4, 2.0, 1.5), 2, 217, True, 8.0),
         ((-16.0, -38.0, 0.85), (2.5, 2.1, 1.6), 3, 218, True, -18.0),
-        # NE Coastal Promontory beach & surf boulders (refs 02, 04, 05)
+        ((-35.5, 65.5, 11.4), (2.4, 2.0, 1.5), 3, 236, True, 28.0),
+        ((-20.5, 66.0, 11.4), (2.3, 1.9, 1.4), 3, 237, True, -26.0),
+        ((-22.5, 41.2, 0.20), (2.1, 1.8, 1.2), 3, 238, False, 14.0),
+        ((-33.8, 41.5, 0.20), (2.1, 1.8, 1.2), 3, 239, False, -18.0),
+        # NE Coastal Promontory beach & surf boulders
         ((35.5, 37.5, 0.15), (2.4, 1.9, 1.4), 3, 219, True, 20.0),
         ((47.5, 36.0, 0.0), (2.6, 2.1, 1.5), 3, 220, False, -28.0),
         ((66.0, 34.5, 0.0), (2.8, 2.2, 1.6), 3, 221, False, 14.0),
         ((82.0, 40.0, -0.1), (2.9, 2.3, 1.7), 3, 222, False, -42.0),
-        # Sea Cave flanking shore & stepping boulders (ref 13!)
+        # Sea Cave flanking shore & stepping boulders
         ((46.0, -45.5, 0.25), (2.6, 2.1, 1.6), 3, 223, True, 32.0),
         ((48.5, -55.0, 0.10), (2.2, 1.8, 1.4), 3, 224, True, -14.0),
         ((69.0, -45.5, 0.20), (2.7, 2.2, 1.7), 3, 225, True, -26.0),
         ((72.0, -56.5, 0.35), (2.5, 2.0, 1.6), 3, 226, True, 45.0),
-        # SW Grassy Overlook & Town Perimeter mossy boulders (refs 01, 05, 15; strictly clear of roads/houses!)
+        # SW Grassy Overlook & Town Perimeter cliff-base mossy boulders (clear of roads/houses!)
         ((-74.0, -90.0, 2.2), (2.6, 2.1, 1.5), 3, 227, True, 18.0),
         ((-62.5, -94.5, 2.0), (2.4, 1.9, 1.4), 3, 228, True, -24.0),
         ((-46.0, -96.0, 1.8), (2.5, 2.0, 1.4), 3, 229, True, 36.0),
@@ -497,28 +512,25 @@ def build_280m_terrain_and_water(col, mats):
     ]
     for cl_idx, (cpos, csc, ccnt, csd, cmoss, crot) in enumerate(boulder_cluster_specs):
         bm_cl_r = bmesh.new()
-        bm_cl_g = bmesh.new()
-        add_mossy_boulder_cluster(bm_cl_r, bm_cl_g, cpos, base_scale=csc, count=ccnt, seed=csd, has_moss=cmoss, rot_z_deg=crot)
-        add_mossy_boulder_cluster(bm_rocks, bm_cliff_grass, cpos, base_scale=csc, count=ccnt, seed=csd, has_moss=cmoss, rot_z_deg=crot)
-        cl_pts = [v.co for v in bm_cl_r.verts] + [v.co for v in bm_cl_g.verts]
+        add_mossy_boulder_cluster(bm_cl_r, None, cpos, base_scale=csc, count=ccnt, seed=csd, has_moss=cmoss, rot_z_deg=crot)
+        add_mossy_boulder_cluster(bm_boulders, None, cpos, base_scale=csc, count=ccnt, seed=csd, has_moss=cmoss, rot_z_deg=crot)
+        cl_pts = [v.co for v in bm_cl_r.verts]
         if cl_pts:
             rmin = Vector((min(p.x for p in cl_pts), min(p.y for p in cl_pts), min(p.z for p in cl_pts)))
             rmax = Vector((max(p.x for p in cl_pts), max(p.y for p in cl_pts), max(p.z for p in cl_pts)))
             cliff_groups.append((f"BoulderCluster_{cl_idx+1:02d}_seed{csd}", rmin, rmax))
         bm_cl_r.free()
-        bm_cl_g.free()
 
-    finish_bmesh(bm_rocks, "Zone01_Cliff_Boulders", col, mat=mats["cliff"], smooth=True, edge_split_deg=26, uv_scale=0.065)
-    finish_bmesh(bm_cliff_grass, "Zone01_Cliff_MossLedges", col, mat=mats["grass"], smooth=True, edge_split_deg=34, uv_scale=0.14)
+    finish_bmesh(bm_rocks, "Zone01_Cliff_Massifs", col, mat=mats["cliff"], smooth=True, edge_split_deg=35, uv_scale=0.065)
+    finish_bmesh(bm_boulders, "Zone01_Small_Boulders", col, mat=mats["cliff"], smooth=True, edge_split_deg=35, uv_scale=0.085)
     build_distant_horizon(col, mats)
     return cliff_groups
 
 
 def build_distant_horizon(col, mats):
     """
-    Build all 360-degree distant mountain ranges, layered coastal ridges, and flat-topped
-    cliffed sea islands matching refs 03, 04, 05, 07, 13, 15.
-    Named 'Zone01_Distant_*' so Android skips collision/shadows for smooth 30+ FPS.
+    Build sweeping, sharp-ridged 360-degree distant anime mountain ranges & coastal islands
+    inspired by Wuthering Waves. Named 'Zone01_Distant_*' so Android skips collision & shadows.
     """
     bm_d_rock = bmesh.new()
     bm_d_grass = bmesh.new()
@@ -526,49 +538,46 @@ def build_distant_horizon(col, mats):
     bm_d_ridge = bmesh.new()
     bm_d_haze = bmesh.new()
 
-    # 1. Mid-Distance Jagged-Ridge Coastal Sea Islands & Headland Extensions (165m..280m)
+    # 1. Mid-Distance Sharp-Ridged Coastal Sea Islands (165m..280m)
     island_specs = [
-        # Iconic Twin-Peak Coastal Island across the NE Bay (refs 01, 03, 05, 07, 15)
-        ((186.0, 128.0, -3.0), (126.0, 74.0), 12.0, 56.0, 401, 24.0),
-        # East Sea Jagged-Ridge Coastal Islands (refs 03 & 05)
-        ((252.0, 44.0, -3.0), (96.0, 58.0), 10.0, 38.0, 402, -16.0),
-        ((228.0, -36.0, -3.0), (98.0, 60.0), 10.5, 44.0, 403, 28.0),
-        # South-East & South Sea Islands
-        ((188.0, -142.0, -3.0), (92.0, 56.0), 11.0, 40.0, 404, 15.0),
-        ((38.0, -225.0, -3.0), (84.0, 52.0), 10.0, 36.0, 405, -24.0),
-        ((-125.0, -210.0, -3.0), (88.0, 54.0), 10.5, 38.0, 406, 35.0),
-        # Northern & Western Shoreline Headland Extensions (sloped coastal headlands)
-        ((96.0, 162.0, -3.0), (96.0, 60.0), 11.0, 31.0, 407, -12.0),
-        ((-102.0, 164.0, -3.0), (94.0, 60.0), 13.0, 42.0, 408, 18.0),
+        ((186.0, 128.0, -3.0), (126.0, 74.0), 12.0, 62.0, 401, 24.0),
+        ((252.0, 44.0, -3.0), (96.0, 58.0), 10.0, 44.0, 402, -16.0),
+        ((228.0, -36.0, -3.0), (98.0, 60.0), 10.5, 50.0, 403, 28.0),
+        ((188.0, -142.0, -3.0), (92.0, 56.0), 11.0, 46.0, 404, 15.0),
+        ((38.0, -225.0, -3.0), (84.0, 52.0), 10.0, 42.0, 405, -24.0),
+        ((-125.0, -210.0, -3.0), (88.0, 54.0), 10.5, 44.0, 406, 35.0),
+        ((96.0, 162.0, -3.0), (96.0, 60.0), 11.0, 38.0, 407, -12.0),
+        ((-102.0, 164.0, -3.0), (94.0, 60.0), 13.0, 48.0, 408, 18.0),
     ]
     for pos, fxy, ch, ph, sd, rot in island_specs:
         add_distant_cliffed_island(bm_d_rock, bm_d_grass, bm_d_sand, pos, fxy, ch, ph, seed=sd, rot_z_deg=rot)
 
-    # 2. Layer-2 Misty Coastal Mountain Ring (295m..425m radius, SEAMLESS CLOSED 360-deg loop — zero gap notches!)
+    # 2. Layer-2 Sharp-Ridged Coastal Mountain Ring (295m..385m radius, varied asymmetrical massifs & wide valleys)
     coastal_ring = [
-        (-210, 270, 44), (-130, 305, 58), (-45, 298, 42), (40, 310, 62), (130, 295, 44),
-        (225, 255, 52), (295, 195, 36), (345, 110, 54), (365, 20, 32), (355, -80, 50),
-        (305, -175, 38), (240, -250, 34), (145, -310, 48), (45, -330, 30), (-65, -320, 44),
-        (-170, -275, 38), (-245, -205, 44), (-305, -105, 58), (-325, 0, 46), (-310, 115, 62),
-        (-255, 210, 48),
+        (-215, 265, 26), (-155, 295, 52), (-95, 308, 66), (-35, 302, 24), (28, 312, 68),
+        (85, 305, 44), (145, 290, 20), (218, 260, 58), (275, 215, 40), (320, 155, 18),
+        (352, 85, 62), (366, 15, 36), (355, -75, 54), (315, -165, 22), (245, -245, 48),
+        (165, -300, 32), (80, -328, 18), (-10, -326, 56), (-95, -310, 38), (-175, -270, 22),
+        (-245, -200, 52), (-295, -125, 68), (-322, -35, 32), (-320, 60, 64), (-285, 155, 48),
     ]
-    add_layered_mountain_range(bm_d_ridge, coastal_ring, 68.0, base_z=-4.5, peak_max_ref=68.0, seed=501, closed=True)
+    add_layered_mountain_range(bm_d_ridge, coastal_ring, 76.0, base_z=-4.5, peak_max_ref=78.0, seed=501, closed=True)
 
-    # 3. Layer-3 Far Atmospheric Horizon Mountain Ring (460m..580m radius, SEAMLESS CLOSED 360-deg sky blend!)
+    # 3. Layer-3 Dramatic Far Horizon Peaks (450m..540m radius, sweeping asymmetrical Wuthering Waves ranges)
     far_ring = [
-        (-340, 390, 62), (-205, 465, 82), (-70, 485, 56), (70, 485, 88), (210, 450, 60),
-        (345, 380, 74), (425, 290, 54), (490, 165, 76), (520, 30, 50), (505, -110, 78),
-        (435, -250, 56), (355, -350, 52), (225, -450, 72), (80, -485, 46), (-80, -480, 70),
-        (-230, -420, 56), (-345, -340, 60), (-445, -210, 78), (-490, -75, 58), (-485, 80, 82),
-        (-420, 240, 64),
+        (-345, 385, 42), (-250, 445, 98), (-165, 475, 72), (-85, 485, 34), (15, 492, 108),
+        (105, 478, 82), (185, 455, 38), (285, 410, 94), (365, 355, 62), (430, 275, 36),
+        (485, 175, 92), (515, 65, 58), (515, -45, 34), (485, -165, 88), (425, -265, 46),
+        (335, -365, 76), (225, -445, 38), (110, -482, 84), (-10, -488, 52), (-125, -472, 34),
+        (-235, -420, 82), (-340, -340, 48), (-435, -225, 94), (-485, -100, 64), (-492, 25, 38),
+        (-470, 145, 96), (-415, 265, 68),
     ]
-    add_layered_mountain_range(bm_d_haze, far_ring, 90.0, base_z=-5.5, peak_max_ref=94.0, seed=601, closed=True)
+    add_layered_mountain_range(bm_d_haze, far_ring, 104.0, base_z=-5.5, peak_max_ref=118.0, seed=601, closed=True)
 
-    finish_bmesh(bm_d_rock, "Zone01_Distant_Island_Cliffs", col, mat=mats["cliff"], smooth=True, edge_split_deg=26, uv_scale=0.055)
-    finish_bmesh(bm_d_grass, "Zone01_Distant_Island_Grass", col, mat=mats["grass"], smooth=True, edge_split_deg=34, uv_scale=0.08)
-    finish_bmesh(bm_d_sand, "Zone01_Distant_Island_Sand", col, mat=mats["sand"], smooth=True, edge_split_deg=42, uv_scale=0.08)
-    finish_bmesh(bm_d_ridge, "Zone01_Distant_Coastal_Ridges", col, mat=mats["distant_ridge"], smooth=True, edge_split_deg=None, skip_uv=True)
-    finish_bmesh(bm_d_haze, "Zone01_Distant_Horizon_Peaks", col, mat=mats["distant_mountain"], smooth=True, edge_split_deg=None, skip_uv=True)
+    finish_bmesh(bm_d_rock, "Zone01_Distant_Island_Cliffs", col, mat=mats["distant_ridge"], smooth=True, edge_split_deg=38, uv_scale=0.055)
+    finish_bmesh(bm_d_grass, "Zone01_Distant_Island_Grass", col, mat=mats["distant_ridge"], smooth=True, edge_split_deg=40, uv_scale=0.08)
+    finish_bmesh(bm_d_sand, "Zone01_Distant_Island_Sand", col, mat=mats["distant_ridge"], smooth=True, edge_split_deg=42, uv_scale=0.08)
+    finish_bmesh(bm_d_ridge, "Zone01_Distant_Coastal_Ridges", col, mat=mats["distant_ridge"], smooth=True, edge_split_deg=40, skip_uv=True)
+    finish_bmesh(bm_d_haze, "Zone01_Distant_Horizon_Peaks", col, mat=mats["distant_mountain"], smooth=True, edge_split_deg=40, skip_uv=True)
 
 
 def build_grand_terrain_stairs(col, mats):
@@ -1059,7 +1068,7 @@ def main():
         (-75.0, -17.0, 1.05), (-98.0, -17.0, 1.15), (-98.0, 33.0, 1.15), (-112.0, 8.0, 1.15),
         (-73.0, -34.0, 1.05), (-73.0, -54.0, 1.05), (-27.0, -56.0, 1.00), (-50.0, -87.0, 1.05),
         (29.5, 31.0, 0.95), (49.5, 27.5, 1.05), (50.5, -7.0, 1.05), (20.5, -13.5, 0.92),
-        (-11.5, 45.5, 1.05), (-45.0, 44.0, 1.05), (8.5, 62.5, 1.02), (44.0, 64.0, 1.02),
+        (-81.5, -24.5, 1.05), (-45.0, 44.0, 1.05), (8.5, 62.5, 1.02), (44.0, 64.0, 1.02),
         (24.5, 85.5, 1.05), (2.0, 96.0, 1.10), (-48.0, 84.0, 1.15), (-85.0, 65.0, 1.25),
         (62.0, -74.0, 1.10), (82.0, -62.0, 1.15), (-74.0, -79.0, 1.10),
     ]
@@ -1075,7 +1084,7 @@ def main():
     ]
     for idx, (px, py, psc) in enumerate(pine_spots):
         pz = terrain_height(px, py)
-        build_coastal_pine(col_world, mats, f"Coastal_Pine_{idx+1:02d}", (px, py, pz), rng.uniform(0, 360), psc)
+        build_coastal_pine(col_world, mats, f"Coastal_Pine_{idx+1:02d}", (px, py, pz), rng.uniform(0, 360), psc, seed=300 + idx)
 
     # Verify ZERO building/cliff/road/stair/tree collisions before exporting!
     verify_all_clearances(col_world, cliff_groups)
@@ -1088,11 +1097,11 @@ def main():
         os.makedirs(out_dir, exist_ok=True)
         cam_wide = create_camera(
             "Cam_CliffWideSeaHorizon", col_cam,
-            loc=(-82.0, -78.0, 48.0), target=(30.0, 26.0, 8.0), lens=20.0,
+            loc=(-78.0, -74.0, 42.0), target=(26.0, 32.0, 12.0), lens=20.0,
         )
         cam_close = create_camera(
             "Cam_CliffWaterfallShrineClose", col_cam,
-            loc=(-12.0, -24.0, 11.0), target=(-4.0, 46.0, 13.0), lens=20.0,
+            loc=(16.0, -14.0, 10.5), target=(-22.0, 52.0, 13.5), lens=20.0,
         )
         scene = bpy.context.scene
         scene.render.engine = "CYCLES"

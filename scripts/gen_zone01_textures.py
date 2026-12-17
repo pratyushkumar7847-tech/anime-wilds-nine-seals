@@ -149,60 +149,62 @@ def generate_all_textures(out_dir):
     cob_rgb = cob_c * mortar[..., None] + np.array([0.38, 0.44, 0.34]) * (1.0 - mortar[..., None])
     save("tex_cobblestone", cob_rgb)
 
-    # 8. Clean Matte Hand-Painted Dusty Stone / Warm Grey-Taupe Cliff Texture + Normal Map (refs 03, 04, 05)
-    plane_macro = _fbm(S, (2, 4, 8), (0.62, 0.26, 0.12), seed=71)
-    plane_mid = _fbm(S, (4, 8, 16), (0.58, 0.28, 0.14), seed=171)
-    # Broad flat painterly tonal planes (soft stepped stone facets, zero busy blotches)
-    plane_val = 0.5 + 0.5 * np.tanh((plane_macro - 0.5) * 2.6)
+    # 8. Wuthering Waves Clean Matte Cool Slate-Stone Cliff Texture + Directional Fracture Normal Map
+    # Broad flat painterly facets (zero busy noise, zero marble crackle, zero yellow/orange tan)
+    plane_macro = _fbm(S, (2, 4), (0.68, 0.32), seed=71)
+    plane_mid = _fbm(S, (3, 6), (0.65, 0.35), seed=171)
+    # Broad quantized planar stone facets with crisp yet soft painterly transitions
+    plane_val = 0.5 + 0.5 * np.tanh((plane_macro - 0.5) * 3.1)
+    sub_plane = 0.5 + 0.5 * np.tanh((plane_mid - 0.5) * 2.4)
 
-    # Subtle, soft horizontal sedimentary strata shading (gentle wide bands, NO dark zebra stripes)
-    v_w = vv + (plane_macro - 0.5) * 0.075 + np.sin(uu * np.pi * 2.0 + plane_mid * 1.4) * 0.016
-    strata_a = (v_w * 3.0) % 1.0
-    layer_id = np.floor(v_w * 3.0)
-    layer_tone = ((np.sin(layer_id * 19.7 + 2.3) * 4375.5) % 1.0) * 0.09 - 0.045
+    # Subtle directional chisel brush strokes (vertical/slightly angled broad brush work)
+    chisel_u = _tile_noise(S, 12, seed=73)
+    chisel_v = _tile_noise(S, 4, seed=79)
+    chisel_strokes = (chisel_u * 0.65 + chisel_v * 0.35 - 0.5) * 0.14
 
-    bed_break = np.clip((_tile_noise(S, 6, seed=77) - 0.18) * 1.4, 0.25, 1.0)
-    ledge_shadow = np.exp(-((strata_a - 0.04) ** 2) / 0.0045) * 0.20 * bed_break
-    lip_hi = np.exp(-((strata_a - 0.13) ** 2) / 0.0080) * 0.12 * bed_break
-    strata_grad = (1.0 - strata_a) * 0.08
+    # Clean vertical & diagonal geological fracture grooves (with subtle sunlit bevel lip beside groove)
+    warp_x = (plane_mid - 0.5) * 0.045
+    f1_pos = (uu * 2.0 + vv * 0.16 + warp_x) % 1.0
+    f2_pos = (uu * 3.0 - vv * 0.22 + 0.41 - warp_x * 0.8) % 1.0
+    f1_mask = np.clip((_tile_noise(S, 4, seed=275) - 0.32) * 2.2, 0.0, 1.0)
+    f2_mask = np.clip((_tile_noise(S, 6, seed=285) - 0.42) * 2.2, 0.0, 1.0)
+    frac_1 = np.exp(-((f1_pos - 0.50) ** 2) / 0.00022) * f1_mask
+    frac_2 = np.exp(-((f2_pos - 0.50) ** 2) / 0.00018) * f2_mask
+    bevel_1 = np.exp(-((f1_pos - 0.535) ** 2) / 0.00055) * f1_mask * 0.14
+    bevel_2 = np.exp(-((f2_pos - 0.465) ** 2) / 0.00045) * f2_mask * 0.10
+    crisp_crevice = np.clip(frac_1 * 0.34 + frac_2 * 0.26, 0.0, 0.45)
 
-    # Crisp minimal vertical/angled stone joint crevices (NO squiggly marble veins or long blurry streaks!)
-    u_j1 = (uu * 3.0 + (plane_mid - 0.5) * 0.08 + vv * 0.08) % 1.0
-    u_j2 = (uu * 4.0 + 0.37 - (plane_macro - 0.5) * 0.06 - vv * 0.06) % 1.0
-    mask_j1 = np.clip((_tile_noise(S, 6, seed=275) - 0.56) * 2.6, 0.0, 1.0)
-    mask_j2 = np.clip((_tile_noise(S, 8, seed=285) - 0.60) * 2.6, 0.0, 1.0)
-    joint_1 = np.exp(-((u_j1 - 0.5) ** 2) / 0.00014) * mask_j1 * 0.22
-    joint_2 = np.exp(-((u_j2 - 0.5) ** 2) / 0.00012) * mask_j2 * 0.16
-    crisp_crevice = np.clip(joint_1 + joint_2, 0.0, 0.28)
-
-    rock_soft = _fbm(S, (4, 8, 16), (0.60, 0.28, 0.12), seed=73)
-    rock_grain = _tile_noise(S, 32, seed=79)
+    # Combine into clean matte tonal value in [0, 1]
     rock_t = np.clip(
-        0.34 * plane_val + 0.28 * rock_soft + 0.06 * rock_grain + strata_grad + layer_tone + lip_hi + 0.16,
+        0.46 * plane_val + 0.28 * sub_plane + chisel_strokes + bevel_1 + bevel_2 + 0.14,
         0.0, 1.0,
     )
-    crevice_dark = np.clip(ledge_shadow + crisp_crevice, 0.0, 0.42)
-    rock_t = np.clip(rock_t * (1.0 - crevice_dark * 0.58), 0.0, 1.0)[..., None]
+    rock_t = np.clip(rock_t * (1.0 - crisp_crevice * 0.72), 0.0, 1.0)[..., None]
 
-    # Clean, soft, matte warm grey-taupe / dusty stone palette matching reference cliffs
-    col_shadow = np.array([0.34, 0.31, 0.28], dtype=np.float32)
-    col_mid = np.array([0.55, 0.51, 0.46], dtype=np.float32)
-    col_hi = np.array([0.70, 0.66, 0.60], dtype=np.float32)
+    # Wuthering Waves Cool Slate-Stone Palette:
+    # Deep crevices #34424D -> Mid weathered blue-slate #5E6B74 -> Sunlit cool light-grey #8C969C / #9AA3A8
+    col_shadow = np.array([0.204, 0.259, 0.302], dtype=np.float32)  # #34424D
+    col_mid = np.array([0.369, 0.420, 0.455], dtype=np.float32)     # #5E6B74
+    col_hi = np.array([0.604, 0.639, 0.659], dtype=np.float32)      # #9AA3A8
     low_t = np.clip(rock_t * 2.0, 0.0, 1.0)
     hi_t = np.clip((rock_t - 0.5) * 2.0, 0.0, 1.0)
-    rock_rgb = np.where(rock_t < 0.5, col_shadow * (1.0 - low_t) + col_mid * low_t, col_mid * (1.0 - hi_t) + col_hi * hi_t)
+    rock_rgb = np.where(
+        rock_t < 0.5,
+        col_shadow * (1.0 - low_t) + col_mid * low_t,
+        col_mid * (1.0 - hi_t) + col_hi * hi_t,
+    )
     save("tex_cliff_rock", rock_rgb)
 
-    # Gentle tileable tangent-space normal map for broad stone facets & soft strata
+    # Clean directional fracture & planar bevel normal map (zero grainy noise)
     height_map = (
-        0.38 * plane_val
-        + 0.22 * (1.0 - strata_a)
-        + 0.22 * rock_soft
-        - 0.26 * ledge_shadow
-        - 0.32 * crisp_crevice
+        0.48 * plane_val
+        + 0.26 * sub_plane
+        + 0.14 * chisel_strokes
+        + bevel_1 + bevel_2
+        - 0.42 * crisp_crevice
     ).astype(np.float32)
-    dh_du = (np.roll(height_map, -1, axis=1) - np.roll(height_map, 1, axis=1)) * 1.65
-    dh_dv = (np.roll(height_map, -1, axis=0) - np.roll(height_map, 1, axis=0)) * 1.65
+    dh_du = (np.roll(height_map, -1, axis=1) - np.roll(height_map, 1, axis=1)) * 2.1
+    dh_dv = (np.roll(height_map, -1, axis=0) - np.roll(height_map, 1, axis=0)) * 2.1
     nz = np.ones_like(height_map)
     inv_len = 1.0 / np.sqrt(dh_du * dh_du + dh_dv * dh_dv + nz * nz)
     nrm_rgb = np.stack([
@@ -212,36 +214,35 @@ def generate_all_textures(out_dir):
     ], axis=2)
     save("tex_cliff_rock_normal", nrm_rgb)
 
-    # 8b. Distant Coastal Ridge & Horizon Mountain Atmospheric Gradient Textures (v=0 sea mist -> v=1 crisp hazy crest)
-    ridge_n = _fbm(S, (6, 16, 32), (0.5, 0.3, 0.2), seed=131)
-    ridge_striation = _fbm(S, (12, 24, 48), (0.55, 0.30, 0.15), seed=231)
-    # Note: in PNG axis 0 is top (v=1), bottom is (v=0), so h_v = 1.0 - vv gives 0 at base, 1 at crest
+    # 8b. Distant Coastal Ridge & Horizon Mountain Cool Atmospheric Blue-Mist Gradients (#8AB2CE -> #C4DDF0)
+    ridge_n = _fbm(S, (4, 10, 20), (0.55, 0.30, 0.15), seed=131)
+    # In PNG axis 0 is top (v=1), bottom is (v=0), so h_v = 1.0 - vv gives 0 at base, 1 at crest
     h_v = 1.0 - vv
-    mist_base = np.exp(-((h_v / 0.36) ** 2))[..., None]
-    mist_band = (np.exp(-(((h_v - 0.38 + (ridge_n - 0.5) * 0.12) / 0.11) ** 2)) * 0.22)[..., None]
-    ridge_col_low = np.array([0.24, 0.44, 0.49], dtype=np.float32)
-    ridge_col_hi = np.array([0.34, 0.52, 0.65], dtype=np.float32)
-    ridge_mist = np.array([0.64, 0.80, 0.90], dtype=np.float32)
-    rt = np.clip(h_v * 0.76 + (ridge_n - 0.5) * 0.16 + (ridge_striation - 0.5) * 0.08, 0.0, 1.0)[..., None]
-    ridge_rgb = ridge_col_low * (1.0 - rt) + ridge_col_hi * rt
-    ridge_rgb = ridge_rgb * (1.0 - mist_base * 0.78) + ridge_mist * (mist_base * 0.78)
-    ridge_rgb = ridge_rgb * (1.0 - mist_band) + np.array([0.70, 0.84, 0.93], dtype=np.float32) * mist_band
+    # Mist rises smoothly from sea-level base into cool sky-mist (#C4DDF0), while ridges show cool #8AB2CE
+    mist_base = np.exp(-((h_v / 0.32) ** 2))[..., None]
+    ridge_col_base = np.array([0.44, 0.61, 0.75], dtype=np.float32)    # Slightly richer mid-distance slate-blue
+    ridge_col_peak = np.array([0.541, 0.698, 0.808], dtype=np.float32) # #8AB2CE
+    sky_mist = np.array([0.769, 0.867, 0.941], dtype=np.float32)       # #C4DDF0
+    rt = np.clip(h_v * 0.85 + (ridge_n - 0.5) * 0.14, 0.0, 1.0)[..., None]
+    ridge_rgb = ridge_col_base * (1.0 - rt) + ridge_col_peak * rt
+    ridge_rgb = ridge_rgb * (1.0 - mist_base * 0.76) + sky_mist * (mist_base * 0.76)
     save("tex_distant_ridge", ridge_rgb)
 
-    far_n = _fbm(S, (6, 14, 28), (0.55, 0.30, 0.15), seed=137)
-    far_col_low = np.array([0.48, 0.66, 0.81], dtype=np.float32)
-    far_col_hi = np.array([0.56, 0.72, 0.87], dtype=np.float32)
-    far_mist = np.array([0.72, 0.85, 0.95], dtype=np.float32)
-    ft = np.clip(h_v * 0.78 + (far_n - 0.5) * 0.12, 0.0, 1.0)[..., None]
+    far_n = _fbm(S, (4, 8, 16), (0.60, 0.28, 0.12), seed=137)
+    far_col_low = np.array([0.541, 0.698, 0.808], dtype=np.float32)   # #8AB2CE
+    far_col_hi = np.array([0.665, 0.790, 0.885], dtype=np.float32)
+    ft = np.clip(h_v * 0.85 + (far_n - 0.5) * 0.10, 0.0, 1.0)[..., None]
     far_rgb = far_col_low * (1.0 - ft) + far_col_hi * ft
-    far_rgb = far_rgb * (1.0 - mist_base * 0.84) + far_mist * (mist_base * 0.84)
+    far_rgb = far_rgb * (1.0 - mist_base * 0.88) + sky_mist * (mist_base * 0.88)
     save("tex_distant_mountain", far_rgb)
 
-    # 9. Lush Painterly Emerald-Sage Meadow Grass (balanced sunlit anime green, not neon)
-    grass_n = _fbm(S, (6, 16, 40), (0.5, 0.3, 0.2), seed=83)[..., None]
-    blade_n = _tile_noise(S, 64, seed=89)[..., None]
-    grass_rgb = np.array([0.19, 0.41, 0.18]) * (1 - grass_n) + np.array([0.37, 0.59, 0.25]) * grass_n
-    grass_rgb *= (0.93 + 0.10 * blade_n)
+    # 9. Lush Olive-Emerald Meadow Grass (#5A8F3D shaded to #7BB347 sunlit)
+    grass_n = _fbm(S, (4, 12, 28), (0.52, 0.30, 0.18), seed=83)[..., None]
+    blade_n = _tile_noise(S, 48, seed=89)[..., None]
+    grass_shaded = np.array([0.353, 0.561, 0.239], dtype=np.float32)  # #5A8F3D
+    grass_sunlit = np.array([0.482, 0.702, 0.278], dtype=np.float32)  # #7BB347
+    gt = np.clip(grass_n * 0.78 + blade_n * 0.22, 0.0, 1.0)
+    grass_rgb = grass_shaded * (1.0 - gt) + grass_sunlit * gt
     save("tex_grass_meadow", grass_rgb)
 
     # 10. Golden Coastal Sand (ref 02 & 05)
@@ -249,12 +250,23 @@ def generate_all_textures(out_dir):
     sand_rgb = np.array([0.78, 0.70, 0.50]) * (1 - sand_n) + np.array([0.93, 0.85, 0.66]) * sand_n
     save("tex_sand_shore", sand_rgb)
 
-    # 11. Crisp Luminous Pink Sakura Blossom Canopy (rich layered petal depth)
-    sak_n = _fbm(S, (8, 24, 48), (0.5, 0.3, 0.2), seed=107)[..., None]
-    petal_dapple = _tile_noise(S, 48, seed=109)[..., None]
-    sak_t = np.clip(sak_n * 0.55 + petal_dapple * 0.45, 0.0, 1.0)
-    sak_rgb = np.array([0.84, 0.36, 0.58]) * (1 - sak_t) + np.array([1.00, 0.79, 0.89]) * sak_t
+    # 11. Soft Pastel Sakura Blossom Texture (#C678A2 shaded rose-lavender -> #F8C4DA pastel pink)
+    sak_n = _fbm(S, (6, 16, 36), (0.52, 0.30, 0.18), seed=107)[..., None]
+    petal_dapple = _tile_noise(S, 36, seed=109)[..., None]
+    sak_t = np.clip(sak_n * 0.60 + petal_dapple * 0.40, 0.0, 1.0)
+    sak_shade = np.array([0.776, 0.471, 0.635], dtype=np.float32)  # #C678A2
+    sak_sun = np.array([0.973, 0.769, 0.855], dtype=np.float32)    # #F8C4DA
+    sak_rgb = sak_shade * (1.0 - sak_t) + sak_sun * sak_t
     save("tex_sakura_petal", sak_rgb)
+
+    # 11b. Stylized Two-Tone Green Leaf Cluster Texture (#2D5E38 forest-teal -> #7FB842 yellow-green)
+    lf_n = _fbm(S, (6, 16, 32), (0.52, 0.30, 0.18), seed=119)[..., None]
+    lf_dapple = _tile_noise(S, 32, seed=121)[..., None]
+    lf_t = np.clip(lf_n * 0.58 + lf_dapple * 0.42, 0.0, 1.0)
+    lf_shade = np.array([0.176, 0.369, 0.220], dtype=np.float32)   # #2D5E38
+    lf_sun = np.array([0.498, 0.722, 0.259], dtype=np.float32)     # #7FB842
+    leaf_rgb = lf_shade * (1.0 - lf_t) + lf_sun * lf_t
+    save("tex_green_foliage", leaf_rgb)
 
     # 12. Brushed Antique Gold Trim
     g_n = _fbm(S, (8, 24, 48), (0.5, 0.3, 0.2), seed=113)[..., None]

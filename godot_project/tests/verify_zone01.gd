@@ -2,7 +2,13 @@ extends SceneTree
 
 func _initialize() -> void:
 	# 1. Force compile all .gdshader files
-	for spath in ["res://shaders/anime_ocean.gdshader", "res://shaders/waterfall.gdshader"]:
+	for spath in [
+		"res://shaders/anime_ocean.gdshader",
+		"res://shaders/waterfall.gdshader",
+		"res://shaders/anime_cliff_triplanar.gdshader",
+		"res://shaders/anime_distant_mountain.gdshader",
+		"res://shaders/anime_foliage.gdshader",
+	]:
 		var sh := load(spath) as Shader
 		if sh == null:
 			push_error("Failed to load shader: " + spath)
