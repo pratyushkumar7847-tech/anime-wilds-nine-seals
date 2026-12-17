@@ -411,11 +411,13 @@ func _initialize() -> void:
 		quit(1)
 		return
 	player.set_touch_move(Vector2.ZERO)
+	await physics_frame
+	var idle_pos := player.global_position
 	for _f in 5:
 		await physics_frame
 	await process_frame
-	if player.velocity.length() > 0.05 or anim_player.current_animation != "ClimbIdle":
-		push_error("Stair ClimbIdle / zero-slip failed: vel=%.3f anim=%s" % [player.velocity.length(), anim_player.current_animation])
+	if player.velocity.length() > 0.05 or player.global_position.distance_to(idle_pos) > 0.02 or anim_player.current_animation != "ClimbIdle":
+		push_error("Stair ClimbIdle / zero-slip failed: vel=%.3f slip=%.3f anim=%s" % [player.velocity.length(), player.global_position.distance_to(idle_pos), anim_player.current_animation])
 		quit(1)
 		return
 	player.set_touch_move(Vector2(0.0, 0.95))

@@ -434,7 +434,7 @@ func _process_stair_climb_mode(delta: float, input_vec: Vector2) -> void:
 		if not is_on_floor():
 			velocity.y -= gravity * 0.35 * delta
 		else:
-			velocity.y = 0.0
+			velocity.y = -0.25
 		visual_root.rotation.y = lerp_angle(visual_root.rotation.y, up_yaw - rotation.y, minf(1.0, align_rate * delta))
 		_try_step_up(_stair_up_dir, climb_spd, delta)
 		move_and_slide()
@@ -451,7 +451,7 @@ func _process_stair_climb_mode(delta: float, input_vec: Vector2) -> void:
 		if not is_on_floor():
 			velocity.y -= gravity * 0.50 * delta
 		else:
-			velocity.y = 0.0
+			velocity.y = -0.40
 		visual_root.rotation.y = lerp_angle(visual_root.rotation.y, down_yaw - rotation.y, minf(1.0, align_rate * delta))
 		move_and_slide()
 		_play_anim("ClimbDown", -1.0, false, clampf(desc_spd / 1.95, 0.80, 1.25))
@@ -462,8 +462,9 @@ func _process_stair_climb_mode(delta: float, input_vec: Vector2) -> void:
 		velocity = Vector3.ZERO
 		visual_root.rotation.y = lerp_angle(visual_root.rotation.y, up_yaw - rotation.y, minf(1.0, align_rate * delta))
 		if not is_on_floor():
-			velocity.y = -0.8
+			velocity.y = -1.2
 			move_and_slide()
+			velocity = Vector3.ZERO
 		_play_anim("ClimbIdle", -1.0, false, 1.0)
 		_stair_cam_pitch_offset = lerpf(_stair_cam_pitch_offset, deg_to_rad(2.0), minf(1.0, 4.5 * delta))
 		_stair_pivot_y_offset = lerpf(_stair_pivot_y_offset, -0.06, minf(1.0, 4.5 * delta))
