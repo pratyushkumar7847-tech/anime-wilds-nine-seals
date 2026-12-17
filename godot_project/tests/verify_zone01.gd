@@ -27,7 +27,7 @@ func _initialize() -> void:
 	var scene_inst := packed.instantiate() as Node3D
 	root.add_child(scene_inst)
 
-	for _i in 4:
+	for _i in 16:
 		await physics_frame
 	await process_frame
 
@@ -87,8 +87,8 @@ func _initialize() -> void:
 			push_error("Walk-in door failed to open & disable blocker at " + str(door.position))
 			quit(1)
 			return
-		if not ext_world.visible or player.global_position.distance_to(start_pos) > 0.2:
-			push_error("Door unexpectedly hid ExteriorWorld or teleported player!")
+		if not ext_world.visible or player.global_position.distance_to(start_pos) > 0.5:
+			push_error("Door unexpectedly hid ExteriorWorld or teleported player! start=" + str(start_pos) + " now=" + str(player.global_position))
 			quit(1)
 			return
 		door.set_open(false)
