@@ -181,11 +181,11 @@ def generate_all_textures(out_dir):
     )
     rock_t = np.clip(rock_t * (1.0 - crisp_crevice * 0.72), 0.0, 1.0)[..., None]
 
-    # Wuthering Waves Cool Slate-Stone Palette:
-    # Deep crevices #34424D -> Mid weathered blue-slate #5E6B74 -> Sunlit cool light-grey #8C969C / #9AA3A8
-    col_shadow = np.array([0.204, 0.259, 0.302], dtype=np.float32)  # #34424D
-    col_mid = np.array([0.369, 0.420, 0.455], dtype=np.float32)     # #5E6B74
-    col_hi = np.array([0.604, 0.639, 0.659], dtype=np.float32)      # #9AA3A8
+    # Warm Anime Cliff Stone Palette (matching refs/zone01/03, 04, 05, 13):
+    # Deep crevices #3E3C39 -> Mid weathered warm stone #766E60 -> Sunlit warm sandstone-grey #ADA08A
+    col_shadow = np.array([0.243, 0.235, 0.224], dtype=np.float32)  # #3E3C39
+    col_mid = np.array([0.463, 0.431, 0.376], dtype=np.float32)     # #766E60
+    col_hi = np.array([0.678, 0.627, 0.541], dtype=np.float32)      # #ADA08A
     low_t = np.clip(rock_t * 2.0, 0.0, 1.0)
     hi_t = np.clip((rock_t - 0.5) * 2.0, 0.0, 1.0)
     rock_rgb = np.where(
@@ -295,5 +295,31 @@ def generate_all_textures(out_dir):
     gold_glow = np.clip(ring2 + diamond, 0, 1)[..., None] * np.array([1.0, 0.85, 0.30])
     rune_rgb = np.array([0.12, 0.15, 0.18]) + cyan_glow + gold_glow
     save("tex_seal_rune", rune_rgb)
+
+    # 15. Soft Radial Waterfall Mist Puff Sprite (RGBA)
+    mist_n = _fbm(S, (4, 8, 16), (0.55, 0.30, 0.15), seed=191)
+    radial = np.clip(1.0 - r * 2.15, 0.0, 1.0)
+    mist_alpha = np.clip((radial ** 1.65) * (0.65 + 0.55 * mist_n), 0.0, 1.0)
+    mist_rgba = np.zeros((S, S, 4), dtype=np.uint8)
+    mist_rgba[..., 0] = 240
+    mist_rgba[..., 1] = 250
+    mist_rgba[..., 2] = 255
+    mist_rgba[..., 3] = np.clip(mist_alpha * 255.0, 0, 255).astype(np.uint8)
+    mist_path = os.path.join(out_dir, "tex_mist_puff.png")
+    _write_png(mist_path, mist_rgba)
+    paths["tex_mist_puff"] = mist_path
+
+    # 16. Seamless Vertical Anime Waterfall Streaks & Foam Ribbons (512x512)
+    str_low = _tile_noise(S, 16, seed=211)
+    str_fine = _tile_noise(S, 48, seed=223)
+    # Stretch vertically by sampling low-freq along V and high-freq along U
+    u_idx = np.arange(S)
+    v_idx = (np.arange(S) // 4) % S
+    v_rib_1 = _fbm(S, (12, 28, 56), (0.45, 0.35, 0.20), seed=233)[v_idx, :][:, u_idx]
+    v_rib_2 = _fbm(S, (18, 40, 64), (0.40, 0.35, 0.25), seed=241)[(np.arange(S) // 6) % S, :][:, u_idx]
+    ribbon = np.clip(v_rib_1 * 0.62 + v_rib_2 * 0.38 + (str_fine - 0.5) * 0.14, 0.0, 1.0)
+    streak_val = np.clip((ribbon - 0.36) * 2.4, 0.0, 1.0)
+    wf_rgb = np.stack([streak_val, np.clip(streak_val * 0.92 + str_low * 0.12, 0.0, 1.0), v_rib_1], axis=2)
+    save("tex_waterfall_streaks", wf_rgb)
 
     return paths

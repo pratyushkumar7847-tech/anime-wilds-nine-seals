@@ -42,11 +42,14 @@ var _interior_half_depths := {
 var _active_interior: Node3D = null
 var _ocean_shader: Shader = preload("res://shaders/anime_ocean.gdshader")
 var _wf_shader: Shader = preload("res://shaders/waterfall.gdshader")
+var _wf_foam_shader: Shader = preload("res://shaders/waterfall_foam.gdshader")
 var _cliff_shader: Shader = preload("res://shaders/anime_cliff_triplanar.gdshader")
 var _distant_mtn_shader: Shader = preload("res://shaders/anime_distant_mountain.gdshader")
 var _foliage_shader: Shader = preload("res://shaders/anime_foliage.gdshader")
 var _water_ripple_nor: Texture2D = preload("res://assets/textures/polyhaven/water_ripple_nor_1k.jpg")
 var _water_caustic_disp: Texture2D = preload("res://assets/textures/polyhaven/water_caustic_disp_1k.jpg")
+var _wf_foam_opacity: Texture2D = preload("res://assets/textures/polyhaven/waterfall_foam_opacity_1k.jpg")
+var _wf_foam_streak: Texture2D = preload("res://assets/textures/zone01/tex_waterfall_streaks.png")
 var _cliff_rock_tex: Texture2D = preload("res://assets/textures/zone01/tex_cliff_rock.png")
 var _cliff_normal_tex: Texture2D = preload("res://assets/textures/zone01/tex_cliff_rock_normal.png")
 var _grass_meadow_tex: Texture2D = preload("res://assets/textures/zone01/tex_grass_meadow.png")
@@ -215,15 +218,16 @@ func _prepare_exterior_collisions_and_shaders() -> void:
 		elif "waterfall_ref" in nm:
 			var wf := ShaderMaterial.new()
 			wf.shader = _wf_shader
+			wf.set_shader_parameter("foam_streak_tex", _wf_foam_streak)
+			wf.set_shader_parameter("foam_opacity_tex", _wf_foam_opacity)
 			mi.material_override = wf
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			continue
-		elif "waterfall_mist" in nm:
-			var mist_mat := StandardMaterial3D.new()
-			mist_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-			mist_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-			mist_mat.albedo_color = Color(0.92, 0.98, 1.0, 0.55)
-			mi.material_override = mist_mat
+		elif "waterfall_foam" in nm or "waterfall_mist" in nm:
+			var fm := ShaderMaterial.new()
+			fm.shader = _wf_foam_shader
+			fm.set_shader_parameter("foam_opacity_tex", _wf_foam_opacity)
+			mi.material_override = fm
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			continue
 		# Distant horizon mountains/islands: lightweight unshaded cool blue-mist gradient, no collision or shadows

@@ -33,10 +33,9 @@ if SCRIPT_DIR not in sys.path:
 import gen_zone01_textures as texgen
 from zone01_arch_lib import (
     make_empty, load_painterly_materials, finish_bmesh,
+    load_downloaded_rock_library, place_downloaded_rock,
+    add_anime_waterfall_cascade, add_plunge_foam_ring,
     add_box, add_cylinder, add_sphere, add_stairs, add_ramp_wedge, add_stone_lantern,
-    add_faceted_rock, add_mossy_boulder_cluster, add_layered_cliff_formation, add_waterfall_cascade,
-    rock_mod_waterfall_spire, rock_mod_overhang_arch_slab, rock_mod_stepped_moss_ledge, rock_mod_vertical_buttress,
-    add_distant_cliffed_island, add_layered_mountain_range,
     add_wooden_market_stall, add_ceramic_jar,
     build_torii_gate, build_arch_bridge_and_piers, build_cliff_shrine_complex,
     build_sect_mansion_compound, build_village_house, build_tea_house_tavern,
@@ -55,6 +54,7 @@ GLB_DIR = os.path.join(PROJECT_ROOT, "godot_project", "assets", "zone01")
 INT_DIR = os.path.join(GLB_DIR, "interiors")
 RENDER_DIR = os.path.join(PROJECT_ROOT, "renders")
 PREVIEW_DIR = os.path.join(PROJECT_ROOT, "previews")
+ROCKS_DIR = os.path.join(PROJECT_ROOT, "godot_project", "assets", "downloaded_rocks")
 FINAL_RENDER = os.path.join(RENDER_DIR, "zone01_full_map_check.png")
 SEAM_RENDER = os.path.join(RENDER_DIR, "zone01_seam_closeup_check.png")
 
@@ -284,33 +284,35 @@ def build_280m_terrain_and_water(col, mats):
     obj_terrain.data.materials.append(mats["sand"])
     obj_terrain.data.materials.append(mats["stone"])
 
-    # Sea Cave Arch Rock Hood at SE Cove (X=59, Y=-55) built from chiseled granite piers & cantilevered arch brow
-    bm_cave = bmesh.new()
-    for cx, cy, cz, csz, csd, crot, oh_xy in [
-        (51.4, -49.8, -0.8, (6.2, 8.8, 11.2), 11, 10.0, (0.08, 0.0)),
-        (52.0, -59.0, -0.6, (6.4, 9.0, 12.0), 12, -12.0, (0.08, 0.0)),
-        (66.6, -50.2, -0.7, (6.4, 8.8, 11.4), 13, -14.0, (-0.08, 0.0)),
-        (66.0, -59.4, -0.5, (6.4, 9.0, 12.2), 14, 16.0, (-0.08, 0.0)),
-        (59.0, -66.5, -0.6, (12.0, 5.4, 13.2), 16, 4.0, (0.0, 0.08)),
-        (59.0, -52.2, 8.8, (15.2, 8.2, 5.2), 15, -3.0, (0.0, 0.06)),
-        (59.0, -59.8, 9.2, (15.8, 8.8, 6.0), 17, 7.0, (0.0, -0.05)),
-    ]:
-        rock_mod_overhang_arch_slab(
-            bm_cave, (cx, cy, cz), csz,
-            seed=csd, rot_z_deg=crot, overhang_xy=oh_xy,
+    # Load REAL CC0 downloaded rock/cliff library (Poly Haven photogrammetry meshes)
+    rock_lib = load_downloaded_rock_library(
+        ROCKS_DIR,
+        cliff_mat=mats["cliff"],
+        distant_mat=mats["distant_mountain"],
+    )
+
+    # 1. Sea Cave Headland & Open Arch (X=59, Y=-55, ref 13) kitbashed from real rocks
+    # Clear tunnel opening at Z=0..8.5m facing NW toward harbor pier, topped by grassy cliff shoulder
+    seacave_specs = [
+        # (asset_key, location, target_size, rot_euler_deg)
+        ("mountainside", (50.5, -52.5, -1.2), (10.5, 11.0, 12.2), (0.0, 0.0, 82.0)),
+        ("rock_face", (52.0, -61.0, -1.0), (8.5, 8.5, 12.8), (0.0, 0.0, 52.0)),
+        ("mountainside", (67.2, -52.5, -1.2), (10.5, 11.0, 12.4), (0.0, 0.0, -82.0)),
+        ("rock_face", (66.2, -61.2, -1.0), (8.5, 8.5, 13.0), (0.0, 0.0, -50.0)),
+        ("namaqualand", (59.0, -68.5, -1.0), (20.0, 10.0, 14.5), (0.0, 0.0, 0.0)),
+        # Arch lintel / overhang roof spanning across piers at Z=8.4..17m
+        ("namaqualand", (59.0, -53.5, 8.2), (21.0, 10.5, 8.2), (-8.0, 0.0, 6.0)),
+        ("namaqualand", (59.5, -60.5, 8.6), (22.0, 11.0, 9.0), (6.0, 0.0, -174.0)),
+        ("rock_face", (65.0, -56.0, 9.2), (12.0, 10.5, 7.2), (0.0, 0.0, -24.0)),
+        ("rock_face", (53.5, -56.5, 9.0), (10.0, 9.5, 6.8), (0.0, 0.0, 22.0)),
+    ]
+    cliff_groups = []
+    for sc_idx, (akey, aloc, asz, arot) in enumerate(seacave_specs):
+        _, wmin, wmax = place_downloaded_rock(
+            col, rock_lib, akey, f"Zone01_SeaCave_CliffArch_{sc_idx+1:02d}",
+            aloc, target_size=asz, rot_euler_deg=arot, mat=mats["cliff"],
         )
-    # Upper organic plateau shoulders crowning the sea cave (sunk deeply into arch piers; triplanar grass on top)
-    for cx, cy, cz, csz, csd, crot in [
-        (64.5, -56.0, 9.4, (12.4, 10.6, 8.6), 18, -18.0),
-        (54.2, -57.5, 9.0, (9.8, 8.8, 7.2), 19, 14.0),
-    ]:
-        rock_mod_stepped_moss_ledge(bm_cave, (cx, cy, cz), csz, seed=csd, rot_z_deg=crot)
-    for cx, cy, cz, csz, csd, crot in [
-        (70.5, -55.5, 1.0, (7.5, 8.0, 14.5), 21, -24.0),
-        (49.5, -56.0, 0.5, (6.5, 7.2, 12.0), 22, 18.0),
-    ]:
-        rock_mod_vertical_buttress(bm_cave, (cx, cy, cz), csz, seed=csd, rot_z_deg=crot)
-    finish_bmesh(bm_cave, "Zone01_SeaCave_CliffArch", col, mat=mats["cliff"], smooth=True, edge_split_deg=35, uv_scale=0.065)
+        cliff_groups.append((f"SeaCave_{sc_idx+1:02d}_{akey}", wmin, wmax))
 
     # Glowing Sea Cave Crystals inside cave mouth (ref 13)
     bm_crys = bmesh.new()
@@ -318,7 +320,7 @@ def build_280m_terrain_and_water(col, mats):
         add_cylinder(bm_crys, (cx, cy, cz), (cx, cy, cz + h), 0.55, 0.08, segments=5)
     finish_bmesh(bm_crys, "Zone01_SeaCave_Runes", col, mat=mats["seal_rune"])
 
-    # Expanded Ocean Surface (subdivided 16x16 inner harbour + 1060m horizon skirt) + Upper Plunge Pools
+    # Expanded Ocean Surface (16x16 inner harbour + 1060m horizon skirt) + Upper Plunge Pools
     bm_water = bmesh.new()
     wn = 16
     whalf = 140.0
@@ -335,7 +337,6 @@ def build_280m_terrain_and_water(col, mats):
         for wj in range(wn):
             bm_water.faces.new([wgrid[wi][wj], wgrid[wi + 1][wj], wgrid[wi + 1][wj + 1], wgrid[wi][wj + 1]])
 
-    # Outer horizon water strips extending out to X[-680, +680], Y[-680, +680] seamlessly around [-140, +140]
     for ox0, ox1, oy0, oy1 in [
         (140.0, 680.0, -680.0, 680.0),
         (-680.0, -140.0, -680.0, 680.0),
@@ -348,237 +349,222 @@ def build_280m_terrain_and_water(col, mats):
         ov3 = bm_water.verts.new((ox0, oy1, 0.0))
         bm_water.faces.new([ov0, ov1, ov2, ov3])
 
-    # Mid waterfall pool at Z=11.4m & upper river at Z=24.8m
-    add_box(bm_water, (-28.0, 64.0, 11.35), (22.0, 22.0, 0.5))
-    add_box(bm_water, (-28.0, 104.0, 24.75), (18.0, 36.0, 0.5))
+    # Mid waterfall basin at Z=11.35m & upper river gorge at Z=24.75m (tucked cleanly inside gorge cliffs)
+    add_box(bm_water, (-28.0, 64.5, 11.35), (20.0, 21.0, 0.5))
+    add_box(bm_water, (-28.0, 99.0, 24.75), (15.0, 26.0, 0.5))
     finish_bmesh(bm_water, "Zone01_Water_Ref", col, mat=mats["water_ref"], uv_scale=0.06)
 
-    # Two-Tiered Curved Split Waterfall Curtains at X=-28 with normalized [0..1] UVs (ref 04!)
+    # 2. True Two-Tier Cascading Anime Waterfall (ref 04) + Churning Plunge Foam Rings
     bm_wf = bmesh.new()
-    # Upper cascade split around central crest rock into twin dramatic streams (Z=25.0 -> 11.4)
-    add_waterfall_cascade(bm_wf, (-31.6, 86.5, 25.0), (-31.8, 74.0, 11.3), 6.2, 7.2, lip_out=2.1, segs_u=10, segs_v=14)
-    add_waterfall_cascade(bm_wf, (-24.4, 86.5, 25.0), (-24.2, 74.0, 11.3), 6.2, 7.2, lip_out=2.1, segs_u=10, segs_v=14)
-    # Lower cascade split around mid-pool rock island into twin streams (Z=11.4 -> 0.0)
-    add_waterfall_cascade(bm_wf, (-32.4, 54.0, 11.5), (-32.6, 43.2, -0.1), 7.2, 8.4, lip_out=1.8, segs_u=10, segs_v=12)
-    add_waterfall_cascade(bm_wf, (-23.6, 54.0, 11.5), (-23.4, 43.2, -0.1), 7.2, 8.4, lip_out=1.8, segs_u=10, segs_v=12)
+    # Upper twin main cascades (Z=25.0 -> 11.35)
+    add_anime_waterfall_cascade(bm_wf, (-31.6, 86.2, 25.05), (-31.8, 74.5, 11.25), 6.2, 7.6, lip_out=1.6, segs_u=16, segs_v=18, stream_ripples=4.0)
+    add_anime_waterfall_cascade(bm_wf, (-24.4, 86.2, 25.05), (-24.2, 74.5, 11.25), 6.2, 7.6, lip_out=1.6, segs_u=16, segs_v=18, stream_ripples=4.0)
+    # Lower twin main cascades plunging cleanly down the cliff face into harbour bay (Z=11.45 -> 0.0)
+    add_anime_waterfall_cascade(bm_wf, (-32.4, 54.0, 11.50), (-32.6, 46.2, -0.15), 7.2, 8.6, lip_out=1.25, segs_u=16, segs_v=16, stream_ripples=5.0)
+    add_anime_waterfall_cascade(bm_wf, (-23.6, 54.0, 11.50), (-23.4, 46.2, -0.15), 7.2, 8.6, lip_out=1.25, segs_u=16, segs_v=16, stream_ripples=5.0)
     finish_bmesh(bm_wf, "Zone01_Waterfall_Ref", col, mat=mats["waterfall_ref"], smooth=True, skip_uv=True)
 
-    # White Foaming Plunge Splash & Mist Clouds at mid & lower waterfall bases (ref 04!)
-    bm_mist = bmesh.new()
-    for mx, my, mz, r0, r1, h in [
-        (-28.0, 73.5, 11.55, 8.5, 6.5, 1.3),
-        (-31.8, 73.8, 12.10, 4.2, 2.8, 1.5),
-        (-24.2, 73.8, 12.10, 4.2, 2.8, 1.5),
-        (-28.0, 42.8, 0.12, 9.8, 7.6, 1.2),
-        (-32.6, 43.0, 0.65, 4.8, 3.2, 1.5),
-        (-23.4, 43.0, 0.65, 4.8, 3.2, 1.5),
-    ]:
-        add_faceted_rock(bm_mist, (mx, my, mz), (r0, r1 * 0.65, h), seed=int(abs(mx * 10 + my)))
-    finish_bmesh(bm_mist, "Zone01_Waterfall_Mist", col, mat=mats["waterfall_foam"], smooth=True, uv_scale=0.18)
+    # Flat radial churning foam aprons on mid-pool (Z=11.48) and harbor plunge pool (Z=0.10)
+    bm_foam = bmesh.new()
+    add_plunge_foam_ring(bm_foam, (-31.8, 74.2, 11.48), 5.6, 4.0)
+    add_plunge_foam_ring(bm_foam, (-24.2, 74.2, 11.48), 5.6, 4.0)
+    add_plunge_foam_ring(bm_foam, (-28.0, 73.6, 11.44), 9.6, 5.2)
+    add_plunge_foam_ring(bm_foam, (-32.6, 45.8, 0.14), 6.4, 4.4)
+    add_plunge_foam_ring(bm_foam, (-23.4, 45.8, 0.14), 6.4, 4.4)
+    add_plunge_foam_ring(bm_foam, (-28.0, 45.2, 0.10), 11.0, 5.8)
+    finish_bmesh(bm_foam, "Zone01_Waterfall_Foam", col, mat=mats["waterfall_foam"], smooth=True, skip_uv=True)
 
-    # Modular Chiseled Granite Cliff Formations + Narrow Waterfall-Framing Spires
-    # (No thin green pancake strips; Godot triplanar slope shader blends grass cleanly onto flat tops/ledges)
-    bm_rocks = bmesh.new()
-    bm_boulders = bmesh.new()
-    layered_specs = [
-        # NW towering chiseled cliff amphitheater framing left of waterfall (+31m..+40m)
-        ((-52.0, 57.5, 2.0), (16.0, 14.0, 31.0), 5, 101, 14.0),
-        ((-56.0, 82.0, 4.0), (19.0, 16.5, 40.0), 6, 102, -12.0),
-        ((-74.0, 74.0, 6.0), (17.5, 16.0, 36.0), 5, 121, 22.0),
-        ((-90.0, 52.0, 6.0), (16.5, 15.0, 32.0), 5, 122, -18.0),
-        ((-41.0, 82.0, 10.5), (8.6, 9.4, 24.5), 5, 103, 6.0),
-        ((-16.0, 82.0, 10.5), (8.6, 9.4, 24.5), 5, 104, -8.0),
-        ((-40.5, 52.0, 0.0), (8.2, 8.8, 14.5), 3, 105, 10.0),
-        ((-15.8, 52.0, 0.0), (8.0, 8.8, 14.5), 3, 106, -12.0),
-        ((-5.8, 67.5, 2.5), (10.5, 9.5, 16.5), 4, 143, 16.0),
-        ((-2.0, 79.5, 5.0), (11.0, 10.0, 21.0), 4, 144, -22.0),
-        # Iconic NE chiseled spire rock massif behind waterfall
-        ((0.0, 100.0, 10.0), (19.5, 15.0, 41.0), 6, 107, 16.0),
-        ((-11.0, 92.5, 10.0), (12.5, 11.0, 26.5), 4, 108, -18.0),
-        ((12.0, 91.5, 9.0), (12.0, 10.5, 24.5), 4, 109, 28.0),
-        ((4.0, 117.0, 14.0), (19.0, 16.5, 36.0), 5, 123, -8.0),
-        # NE Overlook cliff walls & coastal headland shelves (clear of X[19..25], Y[37.5..55] stairs & Y>=54 plaza)
-        ((7.5, 45.0, 0.0), (10.5, 8.6, 12.2), 3, 110, 8.0),
-        ((3.0, 54.0, 0.5), (7.5, 7.2, 11.2), 3, 134, -12.0),
-        ((6.8, 57.5, 1.5), (6.2, 5.6, 10.8), 3, 138, 18.0),
-        ((33.5, 46.0, 0.0), (8.6, 6.2, 10.8), 3, 135, 16.0),
-        ((46.0, 43.0, -1.0), (10.5, 8.2, 13.2), 3, 111, -10.0),
-        ((56.5, 56.0, -1.0), (15.0, 13.5, 14.8), 3, 124, 14.0),
-        ((74.5, 48.0, -1.5), (14.5, 11.8, 11.8), 3, 131, -18.0),
-        ((58.0, 86.0, 3.0), (14.5, 14.0, 24.0), 4, 125, -22.0),
-        ((80.0, 72.0, 1.0), (13.5, 12.5, 16.5), 3, 132, 26.0),
-        # East Cliff Shrine Island sheer chiseled sea cliffs (clear of Shrine & stairs)
-        ((23.5, -16.8, -1.5), (7.8, 5.2, 8.2), 3, 112, 18.0),
-        ((38.5, -17.0, -1.5), (9.0, 6.0, 9.2), 3, 113, -15.0),
-        ((48.5, -15.2, -1.5), (7.8, 6.2, 9.6), 3, 142, 12.0),
-        ((55.0, -12.2, -1.5), (8.0, 6.4, 9.8), 3, 116, -28.0),
-        ((56.2, 7.5, -1.5), (8.8, 10.0, 12.0), 4, 114, 8.0),
-        ((51.5, 31.5, -1.5), (8.0, 7.0, 10.2), 3, 115, 32.0),
-        # West Mansion cliff amphitheater & SW Foreground Overlook Rim
-        ((-126.5, -11.0, 6.0), (15.0, 15.5, 29.0), 5, 117, 15.0),
-        ((-127.5, 10.0, 6.0), (15.0, 15.0, 33.0), 5, 136, -6.0),
-        ((-129.5, 31.0, 6.0), (15.0, 15.0, 31.0), 5, 118, -20.0),
-        ((-113.0, -33.0, 4.0), (15.5, 14.5, 25.0), 4, 137, 22.0),
-        ((-108.0, 52.0, 6.0), (16.5, 15.0, 29.0), 4, 126, 10.0),
-        ((-95.0, -52.5, 2.0), (15.0, 15.0, 23.0), 4, 127, -15.0),
-        ((-88.0, -88.0, 1.0), (14.5, 13.5, 16.5), 3, 133, 20.0),
-        ((-75.0, -104.0, 0.5), (14.0, 12.0, 12.5), 3, 139, -14.0),
-        ((-53.0, -108.0, 0.0), (13.0, 11.0, 10.0), 3, 140, 12.0),
-        # South-East Sea Cave headland backing & coastal cliffs
-        ((78.0, -64.0, 0.0), (14.5, 14.5, 23.0), 4, 128, 22.0),
-        ((82.0, -90.0, 2.0), (16.5, 15.5, 26.5), 4, 129, -12.0),
-        ((55.0, -92.0, 0.0), (13.5, 13.5, 18.5), 4, 130, 30.0),
+    # 3. Near Cliffs, Waterfall Gorge & Shrine Island Headlands (100% REAL downloaded CC0 rocks!)
+    # Sculpted fronts of namaqualand/mountainside/coastal_cliff face -Y at rot_z=0.
+    near_cliff_specs = [
+        # --- NW Towering Cliff Amphitheater (Left of Waterfall, ref 04) ---
+        ("namaqualand", (-52.0, 56.5, 1.5), (26.0, 12.5, 29.0), (0.0, 0.0, 14.0)),
+        ("mountainside", (-57.0, 79.0, 3.5), (24.0, 18.0, 38.0), (0.0, 0.0, -10.0)),
+        ("namaqualand", (-74.0, 72.0, 5.0), (26.0, 14.0, 33.0), (0.0, 0.0, 22.0)),
+        ("mountainside", (-86.0, 53.0, 4.0), (28.0, 18.0, 29.0), (0.0, 0.0, 34.0)),
+        ("mountainside", (-41.5, 81.5, 10.5), (11.5, 10.5, 24.5), (0.0, 0.0, 18.0)),
+        ("mountainside", (-14.5, 81.5, 10.5), (11.5, 10.5, 24.5), (0.0, 0.0, -18.0)),
+        ("namaqualand", (-41.0, 52.5, -0.5), (12.0, 9.5, 14.0), (0.0, 0.0, 12.0)),
+        ("namaqualand", (-14.8, 52.5, -0.5), (12.0, 9.5, 14.0), (0.0, 0.0, -14.0)),
+        ("rock_face", (-6.2, 67.5, 1.5), (12.0, 10.0, 16.5), (0.0, 0.0, 24.0)),
+        ("mountainside", (-2.0, 79.0, 4.0), (14.0, 11.5, 20.5), (0.0, 0.0, -20.0)),
+        # --- Waterfall Gorge Crest, Mid-Tier Divider & Framing Spires (ref 04) ---
+        ("rock_face", (-28.0, 84.5, 20.2), (4.8, 5.2, 6.4), (0.0, 0.0, 8.0)),
+        ("rock_face", (-28.0, 53.0, 3.8), (5.2, 4.8, 7.2), (0.0, 0.0, -10.0)),
+        ("mountainside", (-37.5, 83.5, 10.5), (6.4, 6.0, 18.5), (0.0, 0.0, 24.0)),
+        ("mountainside", (-18.5, 83.5, 10.5), (6.4, 6.0, 18.5), (0.0, 0.0, -22.0)),
+        ("rock_face", (-37.2, 51.5, -0.6), (6.2, 6.0, 13.8), (0.0, 0.0, 28.0)),
+        ("rock_face", (-18.8, 51.5, -0.6), (6.2, 6.0, 13.8), (0.0, 0.0, -26.0)),
+        # --- Iconic NE Towering Mountain Spire Behind Waterfall (ref 04 & 05) ---
+        ("mountainside", (0.0, 101.0, 9.5), (28.0, 22.0, 42.0), (0.0, 0.0, 14.0)),
+        ("namaqualand", (-11.5, 93.0, 9.5), (20.0, 12.0, 27.0), (0.0, 0.0, -18.0)),
+        ("namaqualand", (12.5, 92.0, 8.5), (20.0, 12.0, 25.0), (0.0, 0.0, 26.0)),
+        ("mountainside", (4.0, 117.0, 13.0), (30.0, 24.0, 38.0), (0.0, 0.0, -10.0)),
+        # --- NE Overlook Cliffs & Bay-Facing Stratified Cliff Wall (X=-12..+18, Y=44..58) ---
+        ("namaqualand", (-4.5, 48.0, -0.8), (18.0, 9.0, 12.4), (0.0, 0.0, 4.0)),
+        ("namaqualand", (8.5, 45.5, -0.8), (16.5, 8.5, 11.8), (0.0, 0.0, 10.0)),
+        ("namaqualand", (-6.0, 62.0, 7.5), (16.0, 9.0, 12.0), (0.0, 0.0, 16.0)),
+        ("mountainside", (-6.0, 56.0, 1.5), (14.5, 10.5, 13.5), (0.0, 0.0, -12.0)),
+        ("rock_face", (4.5, 56.0, 0.4), (11.5, 9.0, 12.2), (0.0, 0.0, 18.0)),
+        ("namaqualand", (36.5, 44.5, -0.8), (14.5, 8.0, 11.2), (0.0, 0.0, -14.0)),
+        ("namaqualand", (57.0, 44.5, -1.2), (24.0, 10.5, 12.5), (0.0, 0.0, -16.0)),
+        ("namaqualand", (57.0, 59.0, -0.8), (22.0, 12.0, 13.8), (0.0, 0.0, -28.0)),
+        ("mountainside", (58.0, 85.0, 2.5), (22.0, 16.0, 23.0), (0.0, 0.0, -22.0)),
+        ("namaqualand", (76.0, 68.0, 0.0), (22.0, 12.0, 15.0), (0.0, 0.0, -56.0)),
+        # --- East Cliff Shrine Island Sheer Sea Cliffs (clear of Shrine X[19..38], Y[-2..18]) ---
+        ("namaqualand", (24.5, -16.5, -1.6), (13.0, 6.2, 7.8), (0.0, 0.0, 8.0)),
+        ("namaqualand", (40.0, -17.2, -1.6), (15.0, 6.8, 8.8), (0.0, 0.0, -14.0)),
+        ("rock_face", (52.5, -13.5, -1.6), (10.5, 7.8, 9.6), (0.0, 0.0, 38.0)),
+        ("namaqualand", (56.5, 6.5, -1.6), (19.0, 8.2, 11.4), (0.0, 0.0, 92.0)),
+        ("namaqualand", (51.5, 29.0, -1.6), (15.5, 7.5, 9.8), (0.0, 0.0, 68.0)),
+        # --- West Mansion Cliff Amphitheater & SW Rim (rot_z ~ +90 faces East +X toward village!) ---
+        ("mountainside", (-124.0, 8.0, 5.5), (26.0, 18.0, 32.0), (0.0, 0.0, 90.0)),
+        ("mountainside", (-124.0, -14.0, 5.5), (24.0, 18.0, 28.0), (0.0, 0.0, 76.0)),
+        ("mountainside", (-124.0, 32.0, 5.5), (24.0, 18.0, 30.0), (0.0, 0.0, 104.0)),
+        ("namaqualand", (-108.0, -34.0, 3.5), (24.0, 13.0, 24.0), (0.0, 0.0, 56.0)),
+        ("namaqualand", (-106.0, 52.0, 5.5), (24.0, 13.0, 28.0), (0.0, 0.0, 124.0)),
+        ("mountainside", (-94.0, -53.0, 1.5), (22.0, 16.0, 22.0), (0.0, 0.0, 48.0)),
+        ("namaqualand", (-88.0, -90.0, 0.5), (22.0, 12.0, 16.0), (0.0, 0.0, 152.0)),
+        ("namaqualand", (-68.0, -104.0, 0.0), (24.0, 12.0, 12.0), (0.0, 0.0, 166.0)),
+        ("namaqualand", (-48.0, -106.0, -0.4), (20.0, 10.5, 9.5), (0.0, 0.0, -170.0)),
+        # --- SE Sea Cave Headland NW/West Faces & Backing Cliffs (clothe smooth terrain slope in rock!) ---
+        ("namaqualand", (76.0, -49.5, -1.2), (22.0, 11.0, 15.5), (0.0, 0.0, -35.0)),
+        ("namaqualand", (46.0, -64.0, -1.2), (16.0, 9.0, 13.5), (0.0, 0.0, -92.0)),
+        ("namaqualand", (46.0, -82.0, -1.2), (20.0, 10.0, 16.0), (0.0, 0.0, -96.0)),
+        ("mountainside", (79.0, -64.0, -0.5), (22.0, 18.0, 23.0), (0.0, 0.0, -68.0)),
+        ("mountainside", (82.0, -90.0, 1.5), (24.0, 20.0, 26.0), (0.0, 0.0, -44.0)),
+        ("namaqualand", (56.0, -92.0, -0.5), (24.0, 13.0, 18.5), (0.0, 0.0, 168.0)),
     ]
-    cliff_groups = []
-    for c_idx, (bpos, bsize, btiers, bseed, brot) in enumerate(layered_specs):
-        bm_c_rock = bmesh.new()
-        add_layered_cliff_formation(bm_c_rock, None, bpos, bsize, tiers=btiers, seed=bseed, rot_z_deg=brot)
-        add_layered_cliff_formation(bm_rocks, None, bpos, bsize, tiers=btiers, seed=bseed, rot_z_deg=brot)
-        c_pts = [v.co for v in bm_c_rock.verts]
-        if c_pts:
-            cmin = Vector((min(p.x for p in c_pts), min(p.y for p in c_pts), min(p.z for p in c_pts)))
-            cmax = Vector((max(p.x for p in c_pts), max(p.y for p in c_pts), max(p.z for p in c_pts)))
-            cliff_groups.append((f"CliffFormation_{c_idx+1:02d}_seed{bseed}", cmin, cmax))
-        bm_c_rock.free()
+    for c_idx, (akey, aloc, asz, arot) in enumerate(near_cliff_specs):
+        _, wmin, wmax = place_downloaded_rock(
+            col, rock_lib, akey, f"Zone01_Cliff_Massif_{c_idx+1:02d}",
+            aloc, target_size=asz, rot_euler_deg=arot, mat=mats["cliff"],
+        )
+        cliff_groups.append((f"CliffMassif_{c_idx+1:02d}_{akey}", wmin, wmax))
 
-    # Waterfall-framing chiseled rock pillars/spires & split rocks
-    spire_specs = [
-        ((-28.0, 84.5, 20.8), (3.8, 4.0, 6.2), 20, 12.0, (2.0, -2.0)),    # Upper waterfall crest split spire
-        ((-28.0, 53.5, 4.8), (4.8, 4.4, 7.6), 25, -14.0, (-2.0, 2.0)),    # Mid-waterfall split rock pillar
-        ((-37.2, 83.5, 11.0), (5.2, 5.4, 18.5), 31, 18.0, (3.0, -2.0)),   # Upper waterfall left framing spire
-        ((-18.8, 83.5, 11.0), (5.2, 5.4, 18.5), 32, -16.0, (-3.0, 2.0)),  # Upper waterfall right framing spire
-        ((-36.8, 51.5, -0.5), (5.4, 5.6, 13.8), 33, 22.0, (2.5, 2.0)),    # Lower waterfall left framing pillar
-        ((-19.2, 51.5, -0.5), (5.4, 5.6, 13.8), 34, -20.0, (-2.5, 2.0)),  # Lower waterfall right framing pillar
-        ((3.5, 41.5, -1.0), (5.8, 5.2, 11.5), 35, 34.0, (2.0, -3.0)),     # Bay NE headland framing spire
+    # 4. Coastal Surf, Plunge-Pool & Shoreline Boulders (REAL watertight boulders, shadows OFF on Android)
+    boulder_specs = [
+        # Shrine Island surf boulders emerging from turquoise water (ref 03)
+        ("moss_rock_1", (11.5, -10.5, -0.35), (3.6, 4.6, 2.4), (4.0, -3.0, 24.0)),
+        ("moss_rock_4", (17.0, -16.0, -0.30), (3.8, 3.6, 2.6), (-5.0, 4.0, -18.0)),
+        ("moss_rock_2", (26.5, -20.5, -0.35), (4.2, 4.8, 2.6), (3.0, 2.0, 35.0)),
+        ("moss_rock_6", (33.5, -21.5, -0.35), (3.4, 4.0, 2.2), (-4.0, 5.0, 10.0)),
+        ("moss_rock_3", (41.0, -22.0, -0.35), (3.8, 3.8, 2.3), (2.0, -6.0, -32.0)),
+        ("moss_rock_5", (50.5, -19.0, -0.35), (3.6, 4.8, 2.4), (-3.0, 3.0, 14.0)),
+        ("moss_rock_1", (60.0, -4.5, -0.35), (3.4, 4.2, 2.1), (5.0, -4.0, 52.0)),
+        ("moss_rock_2", (60.5, 15.0, -0.35), (3.2, 4.0, 2.0), (-4.0, 2.0, -25.0)),
+        ("moss_rock_3", (54.5, 24.5, -0.30), (3.0, 3.0, 1.9), (3.0, -3.0, 18.0)),
+        # Shallow bay & bridge pier semi-submerged rocks
+        ("boulder_lod", (5.0, -8.5, -0.65), (2.4, 3.0, 1.3), (6.0, -4.0, 12.0)),
+        ("boulder_lod", (-6.0, -7.5, -0.65), (2.2, 2.8, 1.2), (-5.0, 4.0, -40.0)),
+        ("moss_rock_5", (10.5, 13.5, -0.45), (2.6, 3.4, 1.4), (4.0, 3.0, 28.0)),
+        ("boulder_lod", (7.5, 23.5, -0.55), (2.4, 3.0, 1.2), (-4.0, -3.0, -15.0)),
+        ("moss_rock_6", (10.5, 31.0, -0.25), (2.8, 3.4, 1.6), (2.0, 4.0, 44.0)),
+        # Waterfall plunge pools (mid basin Z=11.4 & harbor bay Z=0.1)
+        ("moss_rock_1", (-15.0, 39.5, -0.20), (3.6, 4.4, 2.1), (-3.0, 4.0, -22.0)),
+        ("moss_rock_4", (-37.5, 40.5, -0.15), (3.6, 3.5, 2.2), (4.0, -3.0, 16.0)),
+        ("moss_rock_2", (-4.5, 40.2, -0.20), (3.4, 4.0, 1.8), (-4.0, 2.0, -35.0)),
+        ("moss_rock_3", (-16.0, 37.5, 0.35), (3.0, 3.0, 1.7), (2.0, -2.0, 8.0)),
+        ("moss_rock_6", (-16.0, -38.0, 0.35), (3.2, 3.6, 1.9), (-3.0, 3.0, -18.0)),
+        ("moss_rock_4", (-35.5, 65.5, 11.0), (3.2, 3.0, 1.9), (4.0, -4.0, 28.0)),
+        ("moss_rock_2", (-20.5, 66.0, 11.0), (3.2, 3.6, 1.8), (-4.0, 3.0, -26.0)),
+        ("boulder_lod", (-22.5, 41.2, -0.25), (2.6, 3.2, 1.4), (5.0, -3.0, 14.0)),
+        ("boulder_lod", (-33.8, 41.5, -0.25), (2.6, 3.2, 1.4), (-5.0, 3.0, -18.0)),
+        # NE Promontory beach & surf boulders
+        ("moss_rock_5", (35.5, 37.5, -0.25), (3.0, 3.8, 1.7), (3.0, -4.0, 20.0)),
+        ("moss_rock_1", (47.5, 36.0, -0.35), (3.4, 4.2, 1.9), (-4.0, 3.0, -28.0)),
+        ("moss_rock_2", (66.0, 34.5, -0.35), (3.6, 4.4, 2.0), (4.0, 2.0, 14.0)),
+        ("moss_rock_4", (82.0, 40.0, -0.45), (3.8, 3.6, 2.2), (-5.0, -3.0, -42.0)),
+        # Sea Cave flanking shore boulders (ref 13)
+        ("moss_rock_3", (46.0, -45.5, -0.20), (3.2, 3.2, 1.9), (3.0, -3.0, 32.0)),
+        ("moss_rock_6", (48.5, -55.0, -0.30), (2.8, 3.4, 1.7), (-4.0, 2.0, -14.0)),
+        ("moss_rock_1", (69.0, -45.5, -0.25), (3.4, 4.2, 2.0), (4.0, 3.0, -26.0)),
+        ("moss_rock_5", (72.0, -56.5, -0.15), (3.2, 4.0, 1.9), (-3.0, -4.0, 45.0)),
+        # SW Meadow & Town Perimeter boulders (clear of roads/houses)
+        ("moss_rock_2", (-74.0, -90.0, 1.7), (3.4, 4.0, 1.8), (2.0, -3.0, 18.0)),
+        ("moss_rock_3", (-62.5, -94.5, 1.5), (3.0, 3.0, 1.6), (-3.0, 2.0, -24.0)),
+        ("moss_rock_6", (-46.0, -96.0, 1.3), (3.2, 3.6, 1.6), (3.0, 3.0, 36.0)),
+        ("boulder_lod", (-26.0, -73.0, 1.4), (2.8, 3.4, 1.5), (-2.0, -4.0, -12.0)),
+        ("moss_rock_4", (-75.5, -42.0, 3.2), (3.2, 3.0, 1.8), (4.0, -2.0, 22.0)),
+        ("moss_rock_1", (-75.5, 38.0, 3.6), (3.4, 4.2, 1.9), (-3.0, 4.0, -30.0)),
+        ("moss_rock_5", (10.5, 65.5, 8.1), (2.8, 3.6, 1.6), (2.0, -3.0, 15.0)),
+        ("moss_rock_3", (43.5, 61.5, 8.0), (3.0, 3.0, 1.7), (-3.0, 2.0, -20.0)),
     ]
-    for r_idx, (spos, ssc, ssd, srot, stilt) in enumerate(spire_specs):
-        bm_r = bmesh.new()
-        rock_mod_waterfall_spire(bm_r, spos, ssc, seed=ssd, rot_z_deg=srot, rot_tilt_deg=stilt)
-        rock_mod_waterfall_spire(bm_rocks, spos, ssc, seed=ssd, rot_z_deg=srot, rot_tilt_deg=stilt)
-        r_pts = [v.co for v in bm_r.verts]
-        if r_pts:
-            rmin = Vector((min(p.x for p in r_pts), min(p.y for p in r_pts), min(p.z for p in r_pts)))
-            rmax = Vector((max(p.x for p in r_pts), max(p.y for p in r_pts), max(p.z for p in r_pts)))
-            cliff_groups.append((f"WaterfallSpire_{r_idx+1:02d}_seed{ssd}", rmin, rmax))
-        bm_r.free()
+    for b_idx, (akey, aloc, asz, arot) in enumerate(boulder_specs):
+        _, wmin, wmax = place_downloaded_rock(
+            col, rock_lib, akey, f"Zone01_Small_Boulder_{b_idx+1:02d}",
+            aloc, target_size=asz, rot_euler_deg=arot, mat=mats["cliff"],
+        )
+        cliff_groups.append((f"Boulder_{b_idx+1:02d}_{akey}", wmin, wmax))
 
-    # Clustered jagged coastal, waterfall plunge-pool, cliff-base & shoreline boulders (shadow-off on Android!)
-    boulder_cluster_specs = [
-        # Shrine Island surf boulders emerging from turquoise water
-        ((11.5, -10.5, 0.25), (2.5, 2.0, 2.1), 3, 201, False, 24.0),
-        ((17.0, -16.0, 0.35), (2.9, 2.3, 2.4), 4, 202, False, -18.0),
-        ((26.5, -20.5, 0.25), (3.3, 2.6, 2.5), 4, 203, True, 35.0),
-        ((33.5, -21.5, 0.15), (2.8, 2.2, 2.2), 3, 235, False, 10.0),
-        ((41.0, -22.0, 0.15), (3.0, 2.3, 2.2), 3, 204, False, -32.0),
-        ((50.5, -19.0, 0.15), (3.2, 2.6, 2.3), 3, 205, True, 14.0),
-        ((60.0, -4.5, 0.15), (2.8, 2.2, 2.0), 3, 206, False, 52.0),
-        ((60.5, 15.0, 0.15), (2.7, 2.1, 1.9), 3, 207, False, -25.0),
-        ((54.5, 24.5, 0.20), (2.5, 2.0, 1.8), 3, 208, True, 18.0),
-        # Shallow bay & bridge pier submerged/semi-submerged boulders
-        ((5.0, -8.5, -0.45), (1.8, 1.4, 1.0), 3, 209, False, 12.0),
-        ((-6.0, -7.5, -0.45), (1.7, 1.3, 0.9), 3, 210, False, -40.0),
-        ((10.5, 13.5, -0.25), (2.1, 1.6, 1.1), 3, 211, False, 28.0),
-        ((7.5, 23.5, -0.35), (1.9, 1.5, 1.0), 3, 212, False, -15.0),
-        ((12.5, 31.0, 0.05), (2.2, 1.7, 1.3), 3, 213, True, 44.0),
-        # Waterfall plunge pools (lower & mid pool) & riverbank shore boulders
-        ((-15.0, 39.5, 0.35), (2.6, 2.1, 1.6), 3, 214, True, -22.0),
-        ((-37.5, 40.5, 0.45), (2.7, 2.2, 1.6), 3, 215, True, 16.0),
-        ((-4.5, 40.2, 0.40), (2.5, 2.0, 1.4), 3, 216, True, -35.0),
-        ((-16.0, 37.5, 0.85), (2.4, 2.0, 1.5), 2, 217, True, 8.0),
-        ((-16.0, -38.0, 0.85), (2.5, 2.1, 1.6), 3, 218, True, -18.0),
-        ((-35.5, 65.5, 11.4), (2.4, 2.0, 1.5), 3, 236, True, 28.0),
-        ((-20.5, 66.0, 11.4), (2.3, 1.9, 1.4), 3, 237, True, -26.0),
-        ((-22.5, 41.2, 0.20), (2.1, 1.8, 1.2), 3, 238, False, 14.0),
-        ((-33.8, 41.5, 0.20), (2.1, 1.8, 1.2), 3, 239, False, -18.0),
-        # NE Coastal Promontory beach & surf boulders
-        ((35.5, 37.5, 0.15), (2.4, 1.9, 1.4), 3, 219, True, 20.0),
-        ((47.5, 36.0, 0.0), (2.6, 2.1, 1.5), 3, 220, False, -28.0),
-        ((66.0, 34.5, 0.0), (2.8, 2.2, 1.6), 3, 221, False, 14.0),
-        ((82.0, 40.0, -0.1), (2.9, 2.3, 1.7), 3, 222, False, -42.0),
-        # Sea Cave flanking shore & stepping boulders
-        ((46.0, -45.5, 0.25), (2.6, 2.1, 1.6), 3, 223, True, 32.0),
-        ((48.5, -55.0, 0.10), (2.2, 1.8, 1.4), 3, 224, True, -14.0),
-        ((69.0, -45.5, 0.20), (2.7, 2.2, 1.7), 3, 225, True, -26.0),
-        ((72.0, -56.5, 0.35), (2.5, 2.0, 1.6), 3, 226, True, 45.0),
-        # SW Grassy Overlook & Town Perimeter cliff-base mossy boulders (clear of roads/houses!)
-        ((-74.0, -90.0, 2.2), (2.6, 2.1, 1.5), 3, 227, True, 18.0),
-        ((-62.5, -94.5, 2.0), (2.4, 1.9, 1.4), 3, 228, True, -24.0),
-        ((-46.0, -96.0, 1.8), (2.5, 2.0, 1.4), 3, 229, True, 36.0),
-        ((-26.0, -73.0, 1.8), (2.3, 1.8, 1.3), 3, 230, True, -12.0),
-        ((-75.5, -42.0, 3.8), (2.4, 1.9, 1.4), 3, 231, True, 22.0),
-        ((-75.5, 38.0, 4.2), (2.6, 2.1, 1.5), 3, 232, True, -30.0),
-        ((10.5, 65.5, 8.6), (2.2, 1.8, 1.4), 3, 233, True, 15.0),
-        ((43.5, 61.5, 8.5), (2.4, 1.9, 1.5), 3, 234, True, -20.0),
-    ]
-    for cl_idx, (cpos, csc, ccnt, csd, cmoss, crot) in enumerate(boulder_cluster_specs):
-        bm_cl_r = bmesh.new()
-        add_mossy_boulder_cluster(bm_cl_r, None, cpos, base_scale=csc, count=ccnt, seed=csd, has_moss=cmoss, rot_z_deg=crot)
-        add_mossy_boulder_cluster(bm_boulders, None, cpos, base_scale=csc, count=ccnt, seed=csd, has_moss=cmoss, rot_z_deg=crot)
-        cl_pts = [v.co for v in bm_cl_r.verts]
-        if cl_pts:
-            rmin = Vector((min(p.x for p in cl_pts), min(p.y for p in cl_pts), min(p.z for p in cl_pts)))
-            rmax = Vector((max(p.x for p in cl_pts), max(p.y for p in cl_pts), max(p.z for p in cl_pts)))
-            cliff_groups.append((f"BoulderCluster_{cl_idx+1:02d}_seed{csd}", rmin, rmax))
-        bm_cl_r.free()
-
-    finish_bmesh(bm_rocks, "Zone01_Cliff_Massifs", col, mat=mats["cliff"], smooth=True, edge_split_deg=35, uv_scale=0.065)
-    finish_bmesh(bm_boulders, "Zone01_Small_Boulders", col, mat=mats["cliff"], smooth=True, edge_split_deg=35, uv_scale=0.085)
-    build_distant_horizon(col, mats)
+    build_distant_horizon(col, mats, rock_lib)
     return cliff_groups
 
 
-def build_distant_horizon(col, mats):
+def build_distant_horizon(col, mats, rock_lib):
     """
-    Build sweeping, sharp-ridged 360-degree distant anime mountain ranges & coastal islands
-    inspired by Wuthering Waves. Named 'Zone01_Distant_*' so Android skips collision & shadows.
+    Build 360-degree distant mountain silhouettes & cliffed sea islands by kitbashing
+    decimated real downloaded Poly Haven mountain/rock meshes facing inward toward the bay
+    (unshadowed, 0 collision, sweeping low anime horizon proportions matching ref 05).
     """
-    bm_d_rock = bmesh.new()
-    bm_d_grass = bmesh.new()
-    bm_d_sand = bmesh.new()
-    bm_d_ridge = bmesh.new()
-    bm_d_haze = bmesh.new()
-
-    # 1. Mid-Distance Sharp-Ridged Coastal Sea Islands (165m..280m)
+    # 1. Mid-Distance Cliffed Sea Islands (165m..265m, sculpted tapered peaks + rocky shores)
     island_specs = [
-        ((186.0, 128.0, -3.0), (126.0, 74.0), 12.0, 62.0, 401, 24.0),
-        ((252.0, 44.0, -3.0), (96.0, 58.0), 10.0, 44.0, 402, -16.0),
-        ((228.0, -36.0, -3.0), (98.0, 60.0), 10.5, 50.0, 403, 28.0),
-        ((188.0, -142.0, -3.0), (92.0, 56.0), 11.0, 46.0, 404, 15.0),
-        ((38.0, -225.0, -3.0), (84.0, 52.0), 10.0, 42.0, 405, -24.0),
-        ((-125.0, -210.0, -3.0), (88.0, 54.0), 10.5, 44.0, 406, 35.0),
-        ((96.0, 162.0, -3.0), (96.0, 60.0), 11.0, 38.0, 407, -12.0),
-        ((-102.0, 164.0, -3.0), (94.0, 60.0), 13.0, 48.0, 408, 18.0),
+        ("distant_moss_1", (190.0, 130.0, -5.0), (118.0, 82.0, 24.0), (0.0, 0.0, 24.0)),
+        ("distant_peak", (184.0, 136.0, -4.0), (54.0, 44.0, 52.0), (0.0, 0.0, -135.0)),
+        ("distant_moss_2", (252.0, 42.0, -5.0), (96.0, 70.0, 20.0), (0.0, 0.0, -18.0)),
+        ("distant_peak", (248.0, 46.0, -4.0), (46.0, 38.0, 40.0), (0.0, 0.0, -100.0)),
+        ("distant_moss_4", (228.0, -38.0, -5.0), (102.0, 74.0, 22.0), (0.0, 0.0, 32.0)),
+        ("distant_peak", (224.0, -34.0, -4.0), (48.0, 40.0, 44.0), (0.0, 0.0, -78.0)),
+        ("distant_moss_1", (188.0, -142.0, -5.0), (96.0, 68.0, 22.0), (0.0, 0.0, 118.0)),
+        ("distant_peak", (42.0, -222.0, -4.0), (76.0, 56.0, 38.0), (0.0, 0.0, 168.0)),
+        ("distant_moss_2", (-125.0, -208.0, -5.0), (98.0, 68.0, 22.0), (0.0, 0.0, 145.0)),
+        ("distant_peak", (98.0, 162.0, -4.0), (62.0, 48.0, 36.0), (0.0, 0.0, -32.0)),
+        ("distant_peak", (-102.0, 164.0, -4.0), (68.0, 52.0, 42.0), (0.0, 0.0, 32.0)),
     ]
-    for pos, fxy, ch, ph, sd, rot in island_specs:
-        add_distant_cliffed_island(bm_d_rock, bm_d_grass, bm_d_sand, pos, fxy, ch, ph, seed=sd, rot_z_deg=rot)
+    for idx, (akey, aloc, asz, arot) in enumerate(island_specs):
+        place_downloaded_rock(
+            col, rock_lib, akey, f"Zone01_Distant_Island_{idx+1:02d}",
+            aloc, target_size=asz, rot_euler_deg=arot, mat=mats["distant_ridge"],
+        )
 
-    # 2. Layer-2 Sharp-Ridged Coastal Mountain Ring (295m..385m radius, varied asymmetrical massifs & wide valleys)
+    # 2. Layer-2 Coastal Mountain Range (~330m..380m radius, facing inward: yaw = atan2(-mx, my))
     coastal_ring = [
-        (-215, 265, 26), (-155, 295, 52), (-95, 308, 66), (-35, 302, 24), (28, 312, 68),
-        (85, 305, 44), (145, 290, 20), (218, 260, 58), (275, 215, 40), (320, 155, 18),
-        (352, 85, 62), (366, 15, 36), (355, -75, 54), (315, -165, 22), (245, -245, 48),
-        (165, -300, 32), (80, -328, 18), (-10, -326, 56), (-95, -310, 38), (-175, -270, 22),
-        (-245, -200, 52), (-295, -125, 68), (-322, -35, 32), (-320, 60, 64), (-285, 155, 48),
+        (355.0, 35.0, 42.0, 135.0), (330.0, 165.0, 48.0, 145.0), (255.0, 275.0, 44.0, 140.0),
+        (130.0, 340.0, 50.0, 145.0), (-20.0, 350.0, 54.0, 150.0), (-165.0, 315.0, 46.0, 140.0),
+        (-285.0, 220.0, 44.0, 135.0), (-345.0, 80.0, 50.0, 145.0), (-340.0, -80.0, 46.0, 140.0),
+        (-270.0, -225.0, 42.0, 135.0), (-145.0, -325.0, 40.0, 130.0), (15.0, -350.0, 44.0, 135.0),
+        (175.0, -310.0, 40.0, 130.0), (305.0, -195.0, 44.0, 135.0), (360.0, -70.0, 42.0, 135.0),
     ]
-    add_layered_mountain_range(bm_d_ridge, coastal_ring, 76.0, base_z=-4.5, peak_max_ref=78.0, seed=501, closed=True)
+    for idx, (mx, my, mh, mw) in enumerate(coastal_ring):
+        yaw = math.degrees(math.atan2(-mx, my))
+        tilt_x = 12.0 if idx % 2 == 0 else -10.0
+        tilt_y = 18.0 if idx % 3 == 0 else -16.0
+        akey = "distant_moss_1" if idx % 2 == 0 else "distant_peak"
+        place_downloaded_rock(
+            col, rock_lib, akey, f"Zone01_Distant_Coastal_{idx+1:02d}",
+            (mx, my, -10.0), target_size=(mw, mw * 0.78, mh), rot_euler_deg=(tilt_x, tilt_y, yaw),
+            mat=mats["distant_ridge"],
+        )
 
-    # 3. Layer-3 Dramatic Far Horizon Peaks (450m..540m radius, sweeping asymmetrical Wuthering Waves ranges)
+    # 3. Layer-3 Dramatic Far Horizon Peaks (~490m..540m radius, tilted sweeping mountain silhouettes)
     far_ring = [
-        (-345, 385, 42), (-250, 445, 98), (-165, 475, 72), (-85, 485, 34), (15, 492, 108),
-        (105, 478, 82), (185, 455, 38), (285, 410, 94), (365, 355, 62), (430, 275, 36),
-        (485, 175, 92), (515, 65, 58), (515, -45, 34), (485, -165, 88), (425, -265, 46),
-        (335, -365, 76), (225, -445, 38), (110, -482, 84), (-10, -488, 52), (-125, -472, 34),
-        (-235, -420, 82), (-340, -340, 48), (-435, -225, 94), (-485, -100, 64), (-492, 25, 38),
-        (-470, 145, 96), (-415, 265, 68),
+        (510.0, 60.0, 54.0, 170.0), (460.0, 235.0, 60.0, 180.0), (350.0, 380.0, 56.0, 175.0),
+        (195.0, 475.0, 64.0, 185.0), (15.0, 515.0, 68.0, 190.0), (-165.0, 490.0, 58.0, 180.0),
+        (-330.0, 400.0, 54.0, 175.0), (-455.0, 255.0, 62.0, 185.0), (-515.0, 85.0, 60.0, 180.0),
+        (-510.0, -100.0, 52.0, 175.0), (-435.0, -275.0, 56.0, 180.0), (-290.0, -420.0, 50.0, 170.0),
+        (-110.0, -500.0, 52.0, 175.0), (80.0, -505.0, 56.0, 180.0), (255.0, -440.0, 50.0, 170.0),
+        (415.0, -320.0, 54.0, 175.0), (505.0, -150.0, 52.0, 170.0),
     ]
-    add_layered_mountain_range(bm_d_haze, far_ring, 104.0, base_z=-5.5, peak_max_ref=118.0, seed=601, closed=True)
-
-    finish_bmesh(bm_d_rock, "Zone01_Distant_Island_Cliffs", col, mat=mats["distant_ridge"], smooth=True, edge_split_deg=38, uv_scale=0.055)
-    finish_bmesh(bm_d_grass, "Zone01_Distant_Island_Grass", col, mat=mats["distant_ridge"], smooth=True, edge_split_deg=40, uv_scale=0.08)
-    finish_bmesh(bm_d_sand, "Zone01_Distant_Island_Sand", col, mat=mats["distant_ridge"], smooth=True, edge_split_deg=42, uv_scale=0.08)
-    finish_bmesh(bm_d_ridge, "Zone01_Distant_Coastal_Ridges", col, mat=mats["distant_ridge"], smooth=True, edge_split_deg=40, skip_uv=True)
-    finish_bmesh(bm_d_haze, "Zone01_Distant_Horizon_Peaks", col, mat=mats["distant_mountain"], smooth=True, edge_split_deg=40, skip_uv=True)
-
+    for idx, (mx, my, mh, mw) in enumerate(far_ring):
+        yaw = math.degrees(math.atan2(-mx, my))
+        tilt_x = -14.0 if idx % 2 == 0 else 10.0
+        tilt_y = 22.0 if idx % 2 == 1 else -20.0
+        akey = "distant_moss_4" if idx % 2 == 0 else "distant_peak"
+        place_downloaded_rock(
+            col, rock_lib, akey, f"Zone01_Distant_Horizon_{idx+1:02d}",
+            (mx, my, -14.0), target_size=(mw, mw * 0.85, mh), rot_euler_deg=(tilt_x, tilt_y, yaw),
+            mat=mats["distant_mountain"],
+        )
 
 def build_grand_terrain_stairs(col, mats):
     """Connect town streets -> Sect Mansion plateau (Z=9.5m), Overlook & South Pier with smooth RampCols."""

@@ -10,9 +10,9 @@ uniform float grass_scale : hint_range(0.02, 0.5) = 0.14;
 uniform float normal_depth : hint_range(0.0, 1.5) = 0.52;
 uniform float water_wet_height : hint_range(0.0, 4.0) = 1.8;
 
-uniform vec3 rock_sun_col : source_color = vec3(0.604, 0.639, 0.659);    // #9AA3A8
-uniform vec3 rock_mid_col : source_color = vec3(0.369, 0.420, 0.455);    // #5E6B74
-uniform vec3 rock_shadow_col : source_color = vec3(0.204, 0.259, 0.302); // #34424D
+uniform vec3 rock_sun_col : source_color = vec3(0.678, 0.627, 0.541);    // #ADA08A Warm sunlit anime cliff
+uniform vec3 rock_mid_col : source_color = vec3(0.463, 0.431, 0.376);    // #766E60 Weathered cliff stone
+uniform vec3 rock_shadow_col : source_color = vec3(0.243, 0.235, 0.224); // #3E3C39 Crevice shadow
 uniform vec3 grass_shaded_col : source_color = vec3(0.353, 0.561, 0.239); // #5A8F3D
 uniform vec3 grass_sunlit_col : source_color = vec3(0.482, 0.702, 0.278); // #7BB347
 
@@ -60,15 +60,16 @@ void fragment() {
 		texture(rock_normal_tex, uv_y).rgb * blend_w.y +
 		texture(rock_normal_tex, uv_z).rgb * blend_w.z;
 
-	// Stylized sunlit contrast across chiseled cool slate planes
+	// Stylized sunlit contrast across real 3D rock crevices & chiseled planes
 	vec3 sun_dir = normalize(vec3(0.413, 0.766, 0.492));
 	float sun_face = clamp(dot(wn, sun_dir) * 0.5 + 0.5, 0.0, 1.0);
-	vec3 slate_grade = mix(
-		mix(rock_shadow_col, rock_mid_col, smoothstep(0.15, 0.55, sun_face)),
+	vec3 cliff_grade = mix(
+		mix(rock_shadow_col, rock_mid_col, smoothstep(0.18, 0.54, sun_face)),
 		rock_sun_col,
-		smoothstep(0.55, 0.92, sun_face) * 0.45
+		smoothstep(0.54, 0.88, sun_face) * 0.62
 	);
-	vec3 rock_col = mix(rock_tex, slate_grade * (0.72 + 0.56 * rock_tex.b), 0.35);
+	float tex_luma = dot(rock_tex, vec3(0.299, 0.587, 0.114));
+	vec3 rock_col = mix(rock_tex * vec3(1.06, 0.98, 0.88), cliff_grade * (0.68 + 0.58 * tex_luma), 0.52);
 
 	// Automatic upward-facing slope grass blend on flat cliff tops & wide ledges (above shoreline)
 	float grass_noise = (vnoise(v_world_pos.xz * 0.28) - 0.5) * 0.14 + (rock_tex.r - 0.5) * 0.08;

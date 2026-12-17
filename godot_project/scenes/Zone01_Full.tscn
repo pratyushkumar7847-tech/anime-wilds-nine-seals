@@ -1,4 +1,4 @@
-[gd_scene load_steps=21 format=3]
+[gd_scene load_steps=22 format=3]
 
 [ext_resource type="Script" path="res://scripts/zone01_world.gd" id="1_world"]
 [ext_resource type="PackedScene" path="res://assets/zone01/Zone01_Terrain_And_Props.glb" id="2_map"]
@@ -6,6 +6,7 @@
 [ext_resource type="Script" path="res://scripts/mobile_hud.gd" id="4_hud"]
 [ext_resource type="Script" path="res://scripts/joystick_pad.gd" id="5_joy"]
 [ext_resource type="Texture2D" path="res://assets/textures/polyhaven/kloofendal_48d_partly_cloudy_puresky_2k.jpg" id="6_sky_jpg"]
+[ext_resource type="Texture2D" path="res://assets/textures/zone01/tex_mist_puff.png" id="7_mist_png"]
 
 [sub_resource type="PanoramaSkyMaterial" id="PanoramaSkyMaterial_day"]
 panorama = ExtResource("6_sky_jpg")
@@ -118,13 +119,14 @@ scale_max = 2.0
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_wf_mist"]
 transparency = 1
-billboard_mode = 1
 shading_mode = 0
-albedo_color = Color(0.92, 0.98, 1.0, 0.36)
+billboard_mode = 1
+albedo_color = Color(0.94, 0.99, 1.0, 0.44)
+albedo_texture = ExtResource("7_mist_png")
 
 [sub_resource type="QuadMesh" id="QuadMesh_wf_mist"]
 material = SubResource("StandardMaterial3D_wf_mist")
-size = Vector2(2.4, 2.4)
+size = Vector2(3.6, 3.6)
 
 [node name="Zone01_Full" type="Node3D"]
 script = ExtResource("1_world")
@@ -154,8 +156,16 @@ process_material = SubResource("ParticleProcessMaterial_sakura")
 draw_pass_1 = SubResource("PlaneMesh_petal")
 
 [node name="WaterfallMist" type="GPUParticles3D" parent="ExteriorWorld"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -28, 1.4, -44)
-amount = 20
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -28, 1.2, -43.5)
+amount = 22
+lifetime = 3.0
+visibility_aabb = AABB(-14, -4, -10, 28, 18, 20)
+process_material = SubResource("ParticleProcessMaterial_wf_mist")
+draw_pass_1 = SubResource("QuadMesh_wf_mist")
+
+[node name="WaterfallMistMid" type="GPUParticles3D" parent="ExteriorWorld"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -28, 12.2, -73.8)
+amount = 18
 lifetime = 2.8
 visibility_aabb = AABB(-14, -4, -10, 28, 18, 20)
 process_material = SubResource("ParticleProcessMaterial_wf_mist")

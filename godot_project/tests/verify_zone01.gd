@@ -5,6 +5,7 @@ func _initialize() -> void:
 	for spath in [
 		"res://shaders/anime_ocean.gdshader",
 		"res://shaders/waterfall.gdshader",
+		"res://shaders/waterfall_foam.gdshader",
 		"res://shaders/anime_cliff_triplanar.gdshader",
 		"res://shaders/anime_distant_mountain.gdshader",
 		"res://shaders/anime_foliage.gdshader",

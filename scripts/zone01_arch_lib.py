@@ -73,15 +73,94 @@ def load_painterly_materials(tex_dir):
             nt.links.new(tex_node.outputs["Color"], bsdf.inputs["Emission Color"])
             bsdf.inputs["Emission Strength"].default_value = em_str
         elif key == "cliff":
+            # World-aligned rock + automatic upward-facing slope grass for Blender Cycles previews
+            nt.nodes.remove(tex_node)
+            tex_coord = nt.nodes.new("ShaderNodeTexCoord")
+            tex_coord.location = (-860, 180)
+            geom = nt.nodes.new("ShaderNodeNewGeometry")
+            geom.location = (-860, -160)
+
+            rock_img = bpy.data.images.load(tex_path, check_existing=True)
+            rock_tex = nt.nodes.new("ShaderNodeTexImage")
+            rock_tex.image = rock_img
+            rock_tex.projection = "BOX"
+            rock_tex.projection_blend = 0.22
+            rock_tex.location = (-520, 260)
+            map_r = nt.nodes.new("ShaderNodeMapping")
+            map_r.inputs["Scale"].default_value = (0.085, 0.085, 0.085)
+            map_r.location = (-700, 260)
+            nt.links.new(tex_coord.outputs["Object"], map_r.inputs["Vector"])
+            nt.links.new(map_r.outputs["Vector"], rock_tex.inputs["Vector"])
+
+            # Warm anime sandstone-slate tint over rock texture
+            tint_mix = nt.nodes.new("ShaderNodeMix")
+            tint_mix.data_type = "RGBA"
+            tint_mix.blend_type = "MULTIPLY"
+            tint_mix.inputs["Factor"].default_value = 0.65
+            tint_mix.inputs["B"].default_value = (0.94, 0.84, 0.72, 1.0)
+            tint_mix.location = (-300, 260)
+            nt.links.new(rock_tex.outputs["Color"], tint_mix.inputs["A"])
+
+            grass_p = os.path.join(tex_dir, "tex_grass_meadow.png")
+            grass_img = bpy.data.images.load(grass_p, check_existing=True)
+            grass_tex = nt.nodes.new("ShaderNodeTexImage")
+            grass_tex.image = grass_img
+            grass_tex.projection = "BOX"
+            grass_tex.projection_blend = 0.25
+            grass_tex.location = (-520, 20)
+            map_g = nt.nodes.new("ShaderNodeMapping")
+            map_g.inputs["Scale"].default_value = (0.14, 0.14, 0.14)
+            map_g.location = (-700, 20)
+            nt.links.new(tex_coord.outputs["Object"], map_g.inputs["Vector"])
+            nt.links.new(map_g.outputs["Vector"], grass_tex.inputs["Vector"])
+
+            sep_n = nt.nodes.new("ShaderNodeSeparateXYZ")
+            sep_n.location = (-660, -160)
+            nt.links.new(geom.outputs["Normal"], sep_n.inputs["Vector"])
+            sep_p = nt.nodes.new("ShaderNodeSeparateXYZ")
+            sep_p.location = (-660, -280)
+            nt.links.new(geom.outputs["Position"], sep_p.inputs["Vector"])
+
+            slope_ramp = nt.nodes.new("ShaderNodeMapRange")
+            slope_ramp.inputs["From Min"].default_value = 0.62
+            slope_ramp.inputs["From Max"].default_value = 0.80
+            slope_ramp.clamp = True
+            slope_ramp.location = (-460, -160)
+            nt.links.new(sep_n.outputs["Z"], slope_ramp.inputs["Value"])
+
+            height_ramp = nt.nodes.new("ShaderNodeMapRange")
+            height_ramp.inputs["From Min"].default_value = 1.15
+            height_ramp.inputs["From Max"].default_value = 2.25
+            height_ramp.clamp = True
+            height_ramp.location = (-460, -320)
+            nt.links.new(sep_p.outputs["Z"], height_ramp.inputs["Value"])
+
+            mask_mul = nt.nodes.new("ShaderNodeMath")
+            mask_mul.operation = "MULTIPLY"
+            mask_mul.location = (-260, -200)
+            nt.links.new(slope_ramp.outputs["Result"], mask_mul.inputs[0])
+            nt.links.new(height_ramp.outputs["Result"], mask_mul.inputs[1])
+
+            final_mix = nt.nodes.new("ShaderNodeMix")
+            final_mix.data_type = "RGBA"
+            final_mix.location = (-120, 200)
+            nt.links.new(mask_mul.outputs["Value"], final_mix.inputs["Factor"])
+            nt.links.new(tint_mix.outputs["Result"], final_mix.inputs["A"])
+            nt.links.new(grass_tex.outputs["Color"], final_mix.inputs["B"])
+            nt.links.new(final_mix.outputs["Result"], bsdf.inputs["Base Color"])
+
             nrm_path = os.path.join(tex_dir, "tex_cliff_rock_normal.png")
             if os.path.exists(nrm_path):
                 nrm_img = bpy.data.images.load(nrm_path, check_existing=True)
                 nrm_img.colorspace_settings.name = "Non-Color"
                 nrm_tex = nt.nodes.new("ShaderNodeTexImage")
                 nrm_tex.image = nrm_img
+                nrm_tex.projection = "BOX"
+                nrm_tex.projection_blend = 0.2
                 nrm_tex.location = (-360, -60)
+                nt.links.new(map_r.outputs["Vector"], nrm_tex.inputs["Vector"])
                 nrm_node = nt.nodes.new("ShaderNodeNormalMap")
-                nrm_node.inputs["Strength"].default_value = 0.45
+                nrm_node.inputs["Strength"].default_value = 0.35
                 nrm_node.location = (-120, -60)
                 nt.links.new(nrm_tex.outputs["Color"], nrm_node.inputs["Color"])
                 nt.links.new(nrm_node.outputs["Normal"], bsdf.inputs["Normal"])
@@ -201,6 +280,57 @@ def load_painterly_materials(tex_dir):
                     nt.links.new(mix.outputs["Result"], bsdf.inputs["Base Color"])
                 if "Alpha" in bsdf.inputs:
                     bsdf.inputs["Alpha"].default_value = 0.80
+        elif key == "waterfall_ref":
+            streak_p = os.path.join(tex_dir, "tex_waterfall_streaks.png")
+            if os.path.exists(streak_p):
+                nt = mat.node_tree
+                coord = nt.nodes.new("ShaderNodeTexCoord")
+                mapping = nt.nodes.new("ShaderNodeMapping")
+                mapping.inputs["Scale"].default_value = (1.6, 1.2, 1.0)
+                nt.links.new(coord.outputs["UV"], mapping.inputs["Vector"])
+                st_tex = nt.nodes.new("ShaderNodeTexImage")
+                st_tex.image = bpy.data.images.load(streak_p, check_existing=True)
+                nt.links.new(mapping.outputs["Vector"], st_tex.inputs["Vector"])
+                sep = nt.nodes.new("ShaderNodeSeparateColor")
+                nt.links.new(st_tex.outputs["Color"], sep.inputs["Color"])
+                mix = nt.nodes.new("ShaderNodeMix")
+                mix.data_type = "RGBA"
+                mix.inputs["A"].default_value = (0.14, 0.72, 0.90, 1.0)
+                mix.inputs["B"].default_value = (0.95, 0.99, 1.0, 1.0)
+                nt.links.new(sep.outputs["Red"], mix.inputs["Factor"])
+                nt.links.new(mix.outputs["Result"], bsdf.inputs["Base Color"])
+                nt.links.new(mix.outputs["Result"], bsdf.inputs["Emission Color"])
+                bsdf.inputs["Emission Strength"].default_value = 0.36
+                if "Alpha" in bsdf.inputs:
+                    bsdf.inputs["Alpha"].default_value = 0.92
+        elif key == "waterfall_foam":
+            ph_dir = os.path.join(os.path.dirname(tex_dir), "polyhaven")
+            op_p = os.path.join(ph_dir, "waterfall_foam_opacity_1k.jpg")
+            if os.path.exists(op_p):
+                nt = mat.node_tree
+                coord = nt.nodes.new("ShaderNodeTexCoord")
+                sep_uv = nt.nodes.new("ShaderNodeSeparateXYZ")
+                nt.links.new(coord.outputs["UV"], sep_uv.inputs["Vector"])
+                mapping = nt.nodes.new("ShaderNodeMapping")
+                mapping.inputs["Scale"].default_value = (4.0, 1.4, 1.0)
+                nt.links.new(coord.outputs["UV"], mapping.inputs["Vector"])
+                op_tex = nt.nodes.new("ShaderNodeTexImage")
+                op_tex.image = bpy.data.images.load(op_p, check_existing=True)
+                nt.links.new(mapping.outputs["Vector"], op_tex.inputs["Vector"])
+                # Radial fade out from UV.y = 0 -> 1
+                fade = nt.nodes.new("ShaderNodeMapRange")
+                fade.inputs["From Min"].default_value = 0.35
+                fade.inputs["From Max"].default_value = 1.0
+                fade.inputs["To Min"].default_value = 0.85
+                fade.inputs["To Max"].default_value = 0.0
+                fade.clamp = True
+                nt.links.new(sep_uv.outputs["Y"], fade.inputs["Value"])
+                mul_a = nt.nodes.new("ShaderNodeMath")
+                mul_a.operation = "MULTIPLY"
+                nt.links.new(op_tex.outputs["Color"], mul_a.inputs[0])
+                nt.links.new(fade.outputs["Result"], mul_a.inputs[1])
+                if "Alpha" in bsdf.inputs:
+                    nt.links.new(mul_a.outputs["Value"], bsdf.inputs["Alpha"])
         mats[key] = mat
 
     return mats
@@ -307,619 +437,203 @@ def add_sphere(bm, center, radius, subdivisions=2, scale=(1, 1, 1)):
     bmesh.ops.create_icosphere(bm, subdivisions=subdivisions, radius=radius, matrix=mat)
 
 
-def _make_chiseled_contour(sides, seed, aspect_xy=(1.0, 1.0), fracture_count=3, groove_depth=0.36):
+# ---------------------------------------------------------------------------
+# Real Downloaded CC0 Rock / Cliff Kitbash Library & Multi-Tier Anime Waterfall
+# ---------------------------------------------------------------------------
+
+_ROCK_MESH_CACHE = {}
+
+
+def load_downloaded_rock_library(rocks_dir, cliff_mat=None, distant_mat=None):
     """
-    Generate an asymmetric, angular granite cliff contour with bold flat planar faces
-    carved by deep V-shaped geological fracture grooves.
+    Import all real CC0 .glb rock/cliff assets from godot_project/assets/downloaded_rocks/
+    into reusable Blender Mesh datablocks (instanced via shared mesh buffers for Android).
     """
-    rng = random.Random(seed)
-    crevice_indices = set()
-    if fracture_count > 0 and sides >= 5:
-        c0 = rng.randrange(sides)
-        for ci in range(fracture_count):
-            idx = (c0 + (sides * ci) // fracture_count) % sides
-            crevice_indices.add(idx)
+    lib = {}
+    _ROCK_MESH_CACHE.clear()
+    asset_files = {
+        "coastal_cliff": "cliff_coastal_01.glb",
+        "mountainside": "cliff_mountainside.glb",
+        "namaqualand": "cliff_namaqualand_02.glb",
+        "rock_face": "cliff_rock_face_01.glb",
+        "boulder": "boulder_01.glb",
+        "moss_set": "rock_moss_set_01.glb",
+    }
+    for key, fname in asset_files.items():
+        fpath = os.path.join(rocks_dir, fname)
+        if not os.path.exists(fpath):
+            raise FileNotFoundError(f"Missing downloaded rock GLB: {fpath}")
+        before = set(bpy.data.objects)
+        bpy.ops.import_scene.gltf(filepath=fpath)
+        imported = [o for o in bpy.data.objects if o not in before]
+        mesh_objs = sorted([o for o in imported if o.type == "MESH"], key=lambda o: o.name)
+        for idx, o in enumerate(mesh_objs):
+            bpy.ops.object.select_all(action="DESELECT")
+            o.select_set(True)
+            bpy.context.view_layer.objects.active = o
+            bpy.ops.object.parent_clear(type="CLEAR_KEEP_TRANSFORM")
+            bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+            mesh = o.data
+            sub_key = f"moss_rock_{idx+1}" if key == "moss_set" else key
+            mesh.name = f"DownloadedRock_{sub_key}"
+            if cliff_mat is not None:
+                mesh.materials.clear()
+                mesh.materials.append(cliff_mat)
+            pts = [Vector(c) for c in o.bound_box]
+            mn = Vector((min(p.x for p in pts), min(p.y for p in pts), min(p.z for p in pts)))
+            mx = Vector((max(p.x for p in pts), max(p.y for p in pts), max(p.z for p in pts)))
+            lib[sub_key] = {
+                "mesh": mesh,
+                "min": mn,
+                "max": mx,
+                "size": mx - mn,
+            }
+            _ROCK_MESH_CACHE[sub_key] = mesh
+        for o in imported:
+            bpy.data.objects.remove(o, do_unlink=True)
 
-    pts = []
-    for k in range(sides):
-        # Uneven angular spacing: alternates wide planar slab faces with narrow bevels/grooves
-        ang_jit = rng.uniform(-0.22, 0.22)
-        if k in crevice_indices:
-            ang_jit *= 0.35
-        ang = (2.0 * math.pi * k) / sides + ang_jit
-        rib = (
-            0.98
-            + 0.16 * math.cos(ang * 2.0 + seed * 0.61)
-            + 0.10 * math.sin(ang * 3.0 - seed * 1.17)
-            + rng.uniform(-0.05, 0.05)
-        )
-        is_crev = k in crevice_indices
-        if is_crev:
-            rib *= (1.0 - groove_depth)
-        elif ((k - 1) % sides) in crevice_indices or ((k + 1) % sides) in crevice_indices:
-            # Crisp protruding slab shoulder flanking each fracture groove
-            rib *= rng.uniform(1.06, 1.16)
-        pts.append((ang, aspect_xy[0], aspect_xy[1], rib, is_crev))
-    return pts
+    # Lightweight decimated LODs for boulders & 360-deg distant mountains (low tri budget on Android)
+    for base_k, lod_k, target_ratio, mat_override in [
+        ("mountainside", "distant_peak", 0.25, distant_mat),
+        ("namaqualand", "distant_ridge", 0.24, distant_mat),
+        ("coastal_cliff", "distant_coastal", 0.22, distant_mat),
+        ("moss_rock_1", "distant_moss_1", 0.45, distant_mat),
+        ("moss_rock_2", "distant_moss_2", 0.45, distant_mat),
+        ("moss_rock_4", "distant_moss_4", 0.45, distant_mat),
+        ("boulder", "boulder_lod", 0.42, cliff_mat),
+    ]:
+        if base_k in lib:
+            m_copy = lib[base_k]["mesh"].copy()
+            m_copy.name = f"DownloadedRock_{lod_k}"
+            if mat_override is not None:
+                m_copy.materials.clear()
+                m_copy.materials.append(mat_override)
+            tmp_obj = bpy.data.objects.new("_tmp_lod", m_copy)
+            bpy.context.scene.collection.objects.link(tmp_obj)
+            mod = tmp_obj.modifiers.new("Dec", "DECIMATE")
+            mod.ratio = target_ratio
+            bpy.context.view_layer.objects.active = tmp_obj
+            bpy.ops.object.modifier_apply(modifier=mod.name)
+            bpy.data.objects.remove(tmp_obj, do_unlink=True)
+            lib[lod_k] = {
+                "mesh": m_copy,
+                "min": lib[base_k]["min"].copy(),
+                "max": lib[base_k]["max"].copy(),
+                "size": lib[base_k]["size"].copy(),
+            }
+            _ROCK_MESH_CACHE[lod_k] = m_copy
+    return lib
 
 
-def _emit_sculpted_rock_module(
-    bm, base_center, scale_xyz, contour, ring_specs,
-    rot_z_deg=0.0, rot_tilt_deg=(0.0, 0.0), diag_twist=0.14,
-    shear_xy=(0.0, 0.0), top_slope=(0.0, 0.0), top_jag=0.06,
-    seed=1, vertical_centered=False,
+def place_downloaded_rock(
+    col, rock_lib, asset_key, name, location,
+    target_size=None, scale_xyz=None, rot_euler_deg=(0.0, 0.0, 0.0),
+    mat=None, parent=None,
 ):
     """
-    Core builder for chiseled granite cliff & boulder modules.
-    Produces 75-85 deg sheer planar walls, vertical/diagonal fracture grooves,
-    staggered geological slab heights, and crisp beveled rims.
+    Place an instanced real downloaded CC0 rock/cliff asset into the scene.
+    Either pass target_size=(sx, sy, sz) in world meters OR scale_xyz=(kx, ky, kz).
+    Returns (obj, world_aabb_min, world_aabb_max).
     """
-    sx, sy, sz = scale_xyz
-    cvec = Vector(base_center)
-    rot_m = (
-        Matrix.Rotation(math.radians(rot_z_deg), 3, "Z")
-        @ Euler((math.radians(rot_tilt_deg[0]), math.radians(rot_tilt_deg[1]), 0.0), "XYZ").to_matrix()
-    )
-    rng = random.Random(seed)
-    sides = len(contour)
-    n_rings = len(ring_specs)
-    z_offset = -0.5 * sz if vertical_centered else 0.0
+    entry = rock_lib[asset_key]
+    mesh = entry["mesh"]
+    if mat is not None:
+        if len(mesh.materials) == 0 or mesh.materials[0] != mat:
+            mat_tag = f"{mesh.name}__{mat.name}"
+            if mat_tag in _ROCK_MESH_CACHE:
+                mesh = _ROCK_MESH_CACHE[mat_tag]
+            else:
+                mesh = mesh.copy()
+                mesh.name = mat_tag
+                mesh.materials.clear()
+                mesh.materials.append(mat)
+                _ROCK_MESH_CACHE[mat_tag] = mesh
 
-    # Per-rib height variation so geological slabs terminate at staggered heights
-    rib_z_step = [0.0 if is_c else rng.uniform(-top_jag, top_jag) for (_, _, _, _, is_c) in contour]
-    crest_ang = rng.uniform(0.0, math.pi)
-    crest_cx, crest_cy = math.cos(crest_ang), math.sin(crest_ang)
-    sl_x, sl_y = top_slope
-    sh_x, sh_y = shear_xy
-
-    ring_verts = []
-    for r_idx, (z_norm, r_sc, lip_ox, lip_oy) in enumerate(ring_specs):
-        rv = []
-        ang_drift = z_norm * diag_twist
-        top_w = 1.0 if r_idx == n_rings - 1 else (0.72 if r_idx == n_rings - 2 else 0.15 * max(0.0, z_norm))
-        for k, (base_ang, ax, ay, rib_r, is_crev) in enumerate(contour):
-            ang = base_ang + ang_drift
-            ca, sa = math.cos(ang), math.sin(ang)
-            # Subtle planar facet shift per height ring without losing crisp vertical grooves
-            facet_jit = 1.0 + (0.03 * math.sin(k * 2.1 + r_idx * 1.4 + seed) if not is_crev else 0.0)
-            r_tot = r_sc * rib_r * facet_jit
-            lx = ca * sx * 0.5 * ax * r_tot + sh_x * z_norm * sx + lip_ox * sx
-            ly = sa * sy * 0.5 * ay * r_tot + sh_y * z_norm * sy + lip_oy * sy
-
-            nx_u, ny_u = ca * ax, sa * ay
-            ridge_proj = abs(nx_u * crest_cx + ny_u * crest_cy)
-            z_mod = (
-                (sl_x * nx_u + sl_y * ny_u + rib_z_step[k] + top_jag * 0.45 * (0.35 - ridge_proj)) * sz * top_w
-                if r_idx > 0 else 0.0
-            )
-            lz = z_offset + z_norm * sz + z_mod
-            rv.append(bm.verts.new(cvec + (rot_m @ Vector((lx, ly, lz)))))
-        ring_verts.append(rv)
-
-    for r_i in range(n_rings - 1):
-        r0, r1 = ring_verts[r_i], ring_verts[r_i + 1]
-        for k in range(sides):
-            kn = (k + 1) % sides
-            bm.faces.new([r0[k], r0[kn], r1[kn], r1[k]])
-
-    bot_z = z_offset + ring_specs[0][0] * sz
-    top_z = z_offset + ring_specs[-1][0] * sz + top_jag * 0.25 * sz
-    bot_c = bm.verts.new(cvec + (rot_m @ Vector((0.0, 0.0, bot_z))))
-    top_c = bm.verts.new(cvec + (rot_m @ Vector((sh_x * sx, sh_y * sy, top_z))))
-    for k in range(sides):
-        kn = (k + 1) % sides
-        bm.faces.new([bot_c, ring_verts[0][kn], ring_verts[0][k]])
-        bm.faces.new([top_c, ring_verts[-1][k], ring_verts[-1][kn]])
+    obj = bpy.data.objects.new(name, mesh)
+    obj.location = Vector(location)
+    obj.rotation_euler = tuple(math.radians(a) for a in rot_euler_deg)
+    if target_size is not None:
+        nat = entry["size"]
+        obj.scale = Vector((
+            target_size[0] / max(0.01, nat.x),
+            target_size[1] / max(0.01, nat.y),
+            target_size[2] / max(0.01, nat.z),
+        ))
+    elif scale_xyz is not None:
+        obj.scale = Vector(scale_xyz)
+    col.objects.link(obj)
+    if parent is not None:
+        obj.parent = parent
+    bpy.context.view_layer.update()
+    pts = [obj.matrix_world @ Vector(c) for c in obj.bound_box]
+    wmin = Vector((min(p.x for p in pts), min(p.y for p in pts), min(p.z for p in pts)))
+    wmax = Vector((max(p.x for p in pts), max(p.y for p in pts), max(p.z for p in pts)))
+    return obj, wmin, wmax
 
 
-# ---------------------------------------------------------------------------
-# 6-Module Wuthering Waves Chiseled Granite Cliff & Boulder Kit
-# ---------------------------------------------------------------------------
-
-def rock_mod_vertical_buttress(bm, base_center, scale_xyz, seed=1, rot_z_deg=0.0, rot_tilt_deg=(0.0, 0.0)):
-    """Module 1: Tall vertical chiseled cliff buttress (78-85 deg sheer planar faces + deep grooves)."""
-    rng = random.Random(seed)
-    contour = _make_chiseled_contour(8, seed, aspect_xy=(1.12, 0.88), fracture_count=3, groove_depth=0.36)
-    rings = [
-        (-0.08, 1.12, 0.0, 0.0),
-        (0.18, 1.00, 0.0, 0.0),
-        (0.56, 0.91, 0.0, 0.0),
-        (0.88, 0.82, 0.0, 0.0),
-        (0.96, 0.77, 0.0, 0.0),
-        (1.00, 0.67, 0.0, 0.0),
-    ]
-    _emit_sculpted_rock_module(
-        bm, base_center, scale_xyz, contour, rings,
-        rot_z_deg=rot_z_deg, rot_tilt_deg=rot_tilt_deg,
-        diag_twist=rng.choice((-1.0, 1.0)) * rng.uniform(0.08, 0.18),
-        shear_xy=(rng.uniform(-0.05, 0.05), rng.uniform(-0.05, 0.05)),
-        top_slope=(rng.uniform(-0.07, 0.07), rng.uniform(-0.07, 0.07)),
-        top_jag=0.040, seed=seed,
-    )
-
-
-def rock_mod_fractured_slab_wall(bm, base_center, scale_xyz, seed=1, rot_z_deg=0.0, rot_tilt_deg=(0.0, 0.0)):
-    """Module 2: Wide fractured granite slab wall with staggered diagonal fault crevices & bevels."""
-    rng = random.Random(seed)
-    contour = _make_chiseled_contour(10, seed, aspect_xy=(1.38, 0.72), fracture_count=4, groove_depth=0.38)
-    fault_shift = rng.uniform(-0.04, 0.04)
-    rings = [
-        (-0.08, 1.10, 0.0, 0.0),
-        (0.28, 0.99, 0.0, 0.0),
-        (0.50, 0.93, fault_shift, 0.0),
-        (0.62, 0.89, fault_shift * 1.3, 0.02),
-        (0.91, 0.81, 0.0, 0.0),
-        (1.00, 0.71, 0.0, 0.0),
-    ]
-    _emit_sculpted_rock_module(
-        bm, base_center, scale_xyz, contour, rings,
-        rot_z_deg=rot_z_deg, rot_tilt_deg=rot_tilt_deg,
-        diag_twist=rng.choice((-1.0, 1.0)) * rng.uniform(0.16, 0.28),
-        shear_xy=(rng.uniform(-0.04, 0.04), rng.uniform(-0.04, 0.04)),
-        top_slope=(rng.uniform(-0.06, 0.06), rng.uniform(-0.06, 0.06)),
-        top_jag=0.065, seed=seed,
-    )
-
-
-def rock_mod_waterfall_spire(bm, base_center, scale_xyz, seed=1, rot_z_deg=0.0, rot_tilt_deg=(0.0, 0.0)):
-    """Module 3: Narrow chiseled rock pillar / granite spire for waterfall framing & cliff ribs."""
-    rng = random.Random(seed)
-    contour = _make_chiseled_contour(6, seed, aspect_xy=(0.98, 0.80), fracture_count=2, groove_depth=0.32)
-    taper = rng.uniform(0.54, 0.66)
-    rings = [
-        (-0.08, 1.15, 0.0, 0.0),
-        (0.24, 0.96, 0.0, 0.0),
-        (0.62, 0.80, 0.0, 0.0),
-        (0.90, taper * 1.10, 0.0, 0.0),
-        (1.00, taper, 0.0, 0.0),
-    ]
-    _emit_sculpted_rock_module(
-        bm, base_center, scale_xyz, contour, rings,
-        rot_z_deg=rot_z_deg, rot_tilt_deg=rot_tilt_deg,
-        diag_twist=rng.choice((-1.0, 1.0)) * rng.uniform(0.08, 0.18),
-        shear_xy=(rng.uniform(-0.05, 0.05), rng.uniform(-0.05, 0.05)),
-        top_slope=(rng.uniform(-0.10, 0.10), rng.uniform(-0.10, 0.10)),
-        top_jag=0.048, seed=seed,
-    )
-
-
-def rock_mod_stepped_moss_ledge(bm, base_center, scale_xyz, seed=1, rot_z_deg=0.0, rot_tilt_deg=(0.0, 0.0)):
-    """Module 4: Broad organic plateau / stepped mossy ledge with natural overhang rim (shader adds grass)."""
-    rng = random.Random(seed)
-    contour = _make_chiseled_contour(9, seed, aspect_xy=(1.22, 0.94), fracture_count=3, groove_depth=0.28)
-    rings = [
-        (-0.10, 1.12, 0.0, 0.0),
-        (0.32, 0.98, 0.0, 0.0),
-        (0.76, 0.90, 0.0, 0.0),
-        (0.91, 0.95, 0.0, 0.0),  # Irregular natural rock brow overhang below top plateau
-        (1.00, 0.85, 0.0, 0.0),  # Broad beveled plateau rim (upward normal >= 0.75 for slope grass)
-    ]
-    _emit_sculpted_rock_module(
-        bm, base_center, scale_xyz, contour, rings,
-        rot_z_deg=rot_z_deg, rot_tilt_deg=rot_tilt_deg,
-        diag_twist=rng.uniform(-0.10, 0.10),
-        shear_xy=(rng.uniform(-0.03, 0.03), rng.uniform(-0.03, 0.03)),
-        top_slope=(0.0, 0.0),
-        top_jag=0.022, seed=seed,
-    )
-
-
-def rock_mod_jagged_boulder(bm, center, scale_xyz=(2.0, 2.0, 1.5), seed=1, rot_z_deg=0.0,
-                            rot_tilt_deg=(0.0, 0.0), flat_moss_top=False):
-    """Module 5: Sculpted angular multi-plane granite boulder (coastal, plunge-pool & cliff base)."""
-    rng = random.Random(seed)
-    contour = _make_chiseled_contour(6, seed, aspect_xy=(1.24, 0.84), fracture_count=2, groove_depth=0.30)
-    if flat_moss_top:
-        rings = [
-            (0.00, 1.06, 0.0, 0.0),
-            (0.45, 1.00, 0.0, 0.0),
-            (0.84, 0.92, 0.0, 0.0),
-            (1.00, 0.76, 0.0, 0.0),
-        ]
-        t_jag = 0.025
-        t_sl = (0.0, 0.0)
-    else:
-        rings = [
-            (0.00, 1.08, 0.0, 0.0),
-            (0.40, 1.02, 0.0, 0.0),
-            (0.78, 0.80, 0.0, 0.0),
-            (1.00, 0.52, 0.0, 0.0),
-        ]
-        t_jag = 0.08
-        t_sl = (rng.uniform(-0.10, 0.10), rng.uniform(-0.10, 0.10))
-    _emit_sculpted_rock_module(
-        bm, center, (scale_xyz[0] * 1.45, scale_xyz[1] * 1.45, scale_xyz[2] * 1.25), contour, rings,
-        rot_z_deg=rot_z_deg, rot_tilt_deg=rot_tilt_deg,
-        diag_twist=rng.uniform(-0.22, 0.22),
-        shear_xy=(rng.uniform(-0.08, 0.08), rng.uniform(-0.08, 0.08)),
-        top_slope=t_sl, top_jag=t_jag, seed=seed, vertical_centered=True,
-    )
-
-
-def rock_mod_overhang_arch_slab(bm, base_center, scale_xyz, seed=1, rot_z_deg=0.0,
-                                rot_tilt_deg=(0.0, 0.0), overhang_xy=(0.14, 0.0)):
-    """Module 6: Cantilevered overhanging granite brow / arch rib slab for overhangs & sea cave arch."""
-    rng = random.Random(seed)
-    contour = _make_chiseled_contour(7, seed, aspect_xy=(1.28, 0.84), fracture_count=2, groove_depth=0.32)
-    rings = [
-        (-0.06, 0.96, 0.0, 0.0),
-        (0.38, 1.00, 0.0, 0.0),
-        (0.78, 1.06, 0.0, 0.0),
-        (0.93, 0.98, 0.0, 0.0),
-        (1.00, 0.82, 0.0, 0.0),
-    ]
-    _emit_sculpted_rock_module(
-        bm, base_center, scale_xyz, contour, rings,
-        rot_z_deg=rot_z_deg, rot_tilt_deg=rot_tilt_deg,
-        diag_twist=rng.uniform(-0.14, 0.14),
-        shear_xy=overhang_xy,
-        top_slope=(rng.uniform(-0.05, 0.05), rng.uniform(-0.05, 0.05)),
-        top_jag=0.04, seed=seed,
-    )
-
-
-def _build_sandstone_block(bm_rock, bm_grass, center, scale_xyz, seed=1, rot_z_deg=0.0,
-                           sides=7, strata_steps=2, aspect_xy=(1.18, 0.88), add_grass_cap=True,
-                           rot_tilt_deg=(0.0, 0.0)):
-    """Compatibility wrapper mapping legacy calls onto sculpted chiseled granite modules."""
-    if strata_steps >= 2:
-        rock_mod_overhang_arch_slab(
-            bm_rock, (center[0], center[1], center[2] - 0.5 * scale_xyz[2]),
-            (scale_xyz[0] * 1.45, scale_xyz[1] * 1.45, scale_xyz[2]),
-            seed=seed, rot_z_deg=rot_z_deg, rot_tilt_deg=rot_tilt_deg, overhang_xy=(0.04, 0.0),
-        )
-    else:
-        rock_mod_jagged_boulder(
-            bm_rock, center, scale_xyz, seed=seed, rot_z_deg=rot_z_deg,
-            rot_tilt_deg=rot_tilt_deg, flat_moss_top=add_grass_cap,
-        )
-
-
-def _build_beveled_rock_tier(bm, center, scale_xyz, seed=1, rot_z_deg=0.0, sides=7, flat_cap=False):
-    rock_mod_jagged_boulder(bm, center, scale_xyz, seed=seed, rot_z_deg=rot_z_deg, flat_moss_top=flat_cap)
-
-
-def add_faceted_rock(bm, center, scale_xyz=(2.0, 2.0, 1.5), seed=1, rot_z_deg=0.0, rot_tilt_deg=(0.0, 0.0)):
-    """Crisp angular chiseled granite boulder / outcrop."""
-    rock_mod_jagged_boulder(
-        bm, center, scale_xyz, seed=seed, rot_z_deg=rot_z_deg, rot_tilt_deg=rot_tilt_deg, flat_moss_top=False,
-    )
-
-
-def add_mossy_boulder_cluster(bm_rock, bm_grass, center, base_scale=(2.2, 1.8, 1.4),
-                              count=3, seed=1, has_moss=True, rot_z_deg=0.0):
-    """
-    Build an organic cluster of jagged coastal/plunge-pool granite boulders.
-    (Moss on upward-facing facets is blended smoothly by the triplanar slope shader — no floating green caps!)
-    """
-    cx, cy, cz = center
-    sx, sy, sz = base_scale
-    rng = random.Random(seed)
-    rot_m = Matrix.Rotation(math.radians(rot_z_deg), 3, "Z")
-
-    rock_mod_jagged_boulder(
-        bm_rock,
-        Vector((cx, cy, cz + sz * 0.12)),
-        (sx, sy, sz),
-        seed=seed * 19 + 1, rot_z_deg=rot_z_deg,
-        rot_tilt_deg=(rng.uniform(-6.0, 6.0), rng.uniform(-6.0, 6.0)),
-        flat_moss_top=has_moss,
-    )
-
-    for i in range(max(0, count - 1)):
-        ang = math.radians(rot_z_deg + 70.0 + i * (250.0 / max(1, count - 1)) + rng.uniform(-24.0, 24.0))
-        dist_f = rng.uniform(0.74, 1.04)
-        sub_sc = rng.uniform(0.44, 0.70)
-        off = rot_m @ Vector((math.cos(ang) * sx * dist_f, math.sin(ang) * sy * dist_f, -sz * rng.uniform(0.10, 0.26)))
-        rock_mod_jagged_boulder(
-            bm_rock,
-            Vector((cx, cy, cz)) + off,
-            (sx * sub_sc, sy * sub_sc * rng.uniform(0.85, 1.15), sz * sub_sc * rng.uniform(0.78, 1.12)),
-            seed=seed * 31 + i * 7 + 3, rot_z_deg=rot_z_deg + rng.uniform(-65.0, 65.0),
-            rot_tilt_deg=(rng.uniform(-14.0, 14.0), rng.uniform(-14.0, 14.0)),
-            flat_moss_top=has_moss and (i == 0 and sub_sc >= 0.56),
-        )
-
-
-def add_layered_cliff_formation(bm_rock, bm_grass, base_center, size_xyz, tiers=4, seed=1, rot_z_deg=0.0):
-    """
-    Compose a Wuthering Waves-style cliff massif by organically rotating, scaling,
-    slightly tilting, and overlapping our 6 sculpted granite rock modules:
-      - Stepped mossy plateau ledges (broad top surfaces for slope-shader grass)
-      - Fractured slab walls with diagonal/vertical crevices
-      - Tall vertical chiseled cliff buttresses
-      - Narrow waterfall-framing granite spires (on tall massifs)
-      - Cantilevered overhang brows & base talus boulders
-    (No thin green strips on narrow side steps; upward-facing grass is handled by triplanar shader.)
-    """
-    bx, by, bz = base_center
-    sx, sy, sz = size_xyz
-    rng = random.Random(seed)
-    rot_m = Matrix.Rotation(math.radians(rot_z_deg), 3, "Z")
-
-    # 1. Core Broad Plateau Ledge anchoring the cliff body (stays within safe clearance footprint)
-    core_h = sz * (0.94 if tiers <= 3 else (0.86 if tiers == 4 else 0.74))
-    rock_mod_stepped_moss_ledge(
-        bm_rock,
-        Vector((bx, by, bz)),
-        (sx * 0.92, sy * 0.88, core_h),
-        seed=seed * 17 + 1, rot_z_deg=rot_z_deg + rng.uniform(-8.0, 8.0),
-        rot_tilt_deg=(rng.uniform(-2.0, 2.0), rng.uniform(-2.0, 2.0)),
-    )
-
-    # 2. Primary Fractured Slab Wall carving sheer vertical/diagonal geological strata across front/flank
-    slab_off = rot_m @ Vector((rng.uniform(-0.10, 0.10) * sx, -0.10 * sy, 0.0))
-    rock_mod_fractured_slab_wall(
-        bm_rock,
-        Vector((bx, by, bz)) + slab_off,
-        (sx * 0.84, sy * 0.76, sz * rng.uniform(0.92, 1.02)),
-        seed=seed * 23 + 3, rot_z_deg=rot_z_deg + rng.uniform(-16.0, 16.0),
-        rot_tilt_deg=(rng.uniform(-4.5, 4.5), rng.uniform(-3.5, 3.5)),
-    )
-
-    # 3. Secondary Stepped Mossy Shoulder Ledge (creates asymmetric multi-level natural cliff top)
-    sh_side = -1.0 if (seed % 2 == 0) else 1.0
-    sh_off = rot_m @ Vector((sh_side * sx * 0.18, rng.uniform(-0.10, 0.10) * sy, 0.0))
-    rock_mod_stepped_moss_ledge(
-        bm_rock,
-        Vector((bx, by, bz)) + sh_off,
-        (sx * 0.62, sy * 0.60, sz * rng.uniform(0.52, 0.66)),
-        seed=seed * 37 + 9, rot_z_deg=rot_z_deg + sh_side * rng.uniform(16.0, 32.0),
-        rot_tilt_deg=(rng.uniform(-2.5, 2.5), rng.uniform(-2.5, 2.5)),
-    )
-
-    # 4. Overlapping Tall Vertical Chiseled Buttresses (rotated & slightly tilted around core)
-    n_but = 2 if tiers <= 3 else (3 if tiers == 4 else 4)
-    for b_i in range(n_but):
-        ang = math.radians(rot_z_deg + 25.0 + b_i * (360.0 / n_but) + rng.uniform(-22.0, 22.0))
-        rad_f = rng.uniform(0.16, 0.24)
-        b_pos = Vector((bx + math.cos(ang) * sx * rad_f, by + math.sin(ang) * sy * rad_f, bz))
-        b_h = sz * rng.uniform(0.74, 0.98)
-        rock_mod_vertical_buttress(
-            bm_rock, b_pos,
-            (sx * rng.uniform(0.46, 0.58), sy * rng.uniform(0.44, 0.56), b_h),
-            seed=seed * 53 + b_i * 11,
-            rot_z_deg=math.degrees(ang) + rng.uniform(-24.0, 24.0),
-            rot_tilt_deg=(rng.uniform(-5.5, 5.5), rng.uniform(-5.5, 5.5)),
-        )
-
-    # 5. Tall Chiseled Granite Spire & Cantilevered Overhang Brow on major cliffs (tiers >= 4)
-    if tiers >= 4:
-        sp_ang = math.radians(rot_z_deg + rng.uniform(-50.0, 50.0))
-        sp_pos = Vector((bx + math.cos(sp_ang) * sx * 0.14, by + math.sin(sp_ang) * sy * 0.14, bz))
-        rock_mod_waterfall_spire(
-            bm_rock, sp_pos,
-            (sx * 0.44, sy * 0.42, sz * rng.uniform(0.96, 1.08)),
-            seed=seed * 71 + 5,
-            rot_z_deg=rot_z_deg + rng.uniform(-35.0, 35.0),
-            rot_tilt_deg=(rng.uniform(-6.0, 6.0), rng.uniform(-6.0, 6.0)),
-        )
-
-        # Cantilevered upper brow slab for organic natural cliff overhang
-        ov_ang = math.radians(rot_z_deg + rng.uniform(110.0, 250.0))
-        ov_pos = Vector((bx + math.cos(ov_ang) * sx * 0.14, by + math.sin(ov_ang) * sy * 0.14, bz + sz * 0.34))
-        rock_mod_overhang_arch_slab(
-            bm_rock, ov_pos,
-            (sx * 0.52, sy * 0.46, sz * 0.42),
-            seed=seed * 89 + 7,
-            rot_z_deg=math.degrees(ov_ang),
-            rot_tilt_deg=(rng.uniform(-4.0, 4.0), rng.uniform(-4.0, 4.0)),
-            overhang_xy=(0.14, rng.uniform(-0.06, 0.06)),
-        )
-
-
-def add_distant_cliffed_island(bm_rock, bm_grass, bm_sand, center, footprint_xy, cliff_h, peak_h, seed=1, rot_z_deg=0.0):
-    """
-    Build a sweeping, sharp-ridged coastal anime mountain island (inspired by Wuthering Waves)
-    with concave volcanic/alpine slopes rising to crisp asymmetrical peaks — zero stepped pyramids.
-    """
-    cx, cy, cz = center
-    fx, fy = footprint_xy
-    rot_m = Matrix.Rotation(math.radians(rot_z_deg), 3, "Z")
-    hx, hy = fx * 0.56, fy * 0.52
-    eff_peak = min(max(peak_h - cz, cliff_h + 10.0), cliff_h + 0.46 * min(fx, fy))
-
-    n_ang = 28
-    n_rad = 9
-
-    def eval_island_pt(r, theta):
-        r_coast = (
-            1.0
-            + 0.28 * math.cos(theta - 0.22)
-            + 0.18 * math.cos(2.0 * theta + seed * 0.41)
-            + 0.09 * math.sin(3.0 * theta - seed * 0.73)
-        )
-        lx = math.cos(theta) * hx * r * r_coast
-        ly = math.sin(theta) * hy * r * r_coast
-
-        # Sweeping concave mountain slopes with sharp radial spine ridges
-        dx1 = (lx + 0.12 * fx) / max(1.0, fx * 0.42)
-        dy1 = (ly - 0.03 * fy) / max(1.0, fy * 0.36)
-        d1 = math.sqrt(dx1 * dx1 + dy1 * dy1)
-        # Sharp radial ridge ribs: pinched crests via abs(cos)
-        spur1 = 1.0 + 0.26 * (1.0 - abs(math.sin(theta * 2.5 + seed * 0.7))) * min(1.0, d1 * 1.4)
-        pk1 = eff_peak * math.exp(-((d1 * 1.45) ** 1.08)) * spur1
-
-        # Secondary asymmetrical jagged peak shoulder
-        dx2 = (lx - 0.20 * fx) / max(1.0, fx * 0.30)
-        dy2 = (ly + 0.04 * fy) / max(1.0, fy * 0.26)
-        d2 = math.sqrt(dx2 * dx2 + dy2 * dy2)
-        spur2 = 1.0 + 0.20 * (1.0 - abs(math.cos(theta * 3.0 - seed * 0.5))) * min(1.0, d2 * 1.5)
-        pk2 = eff_peak * 0.64 * math.exp(-((d2 * 1.50) ** 1.12)) * spur2
-
-        edge_taper = 1.0 - max(0.0, (r - 0.84) / 0.16) ** 1.5
-        lz = cz + max(0.0, max(pk1, pk2) * edge_taper) - (0.3 if r >= 0.999 else 0.0)
-        return Vector((cx, cy, 0.0)) + (rot_m @ Vector((lx, ly, lz)))
-
-    apex_pt = eval_island_pt(0.0, 0.0)
-    rings_pts = []
-    for r_i in range(1, n_rad + 1):
-        r = r_i / float(n_rad)
-        rings_pts.append([eval_island_pt(r, (2.0 * math.pi * a_i) / n_ang) for a_i in range(n_ang)])
-
-    def emit_face(pts):
-        e1 = pts[1] - pts[0]
-        e2 = pts[2] - pts[0]
-        nrm = e1.cross(e2)
-        nlen = nrm.length
-        nz = (nrm.z / nlen) if nlen > 1e-6 else 1.0
-        z_avg = sum(p.z for p in pts) / len(pts)
-        if z_avg < 0.85 and bm_sand is not None:
-            target_bm = bm_sand
-        elif nz < 0.72:
-            target_bm = bm_rock
-        else:
-            target_bm = bm_grass
-        vs = [target_bm.verts.new(p) for p in pts]
-        target_bm.faces.new(vs)
-
-    first_ring = rings_pts[0]
-    for a_i in range(n_ang):
-        a_n = (a_i + 1) % n_ang
-        emit_face([apex_pt, first_ring[a_i], first_ring[a_n]])
-
-    for r_i in range(len(rings_pts) - 1):
-        r0, r1 = rings_pts[r_i], rings_pts[r_i + 1]
-        for a_i in range(n_ang):
-            a_n = (a_i + 1) % n_ang
-            emit_face([r0[a_i], r1[a_i], r1[a_n], r0[a_n]])
-
-
-def add_layered_mountain_range(bm, ridge_pts, width_base, base_z=-4.0, peak_max_ref=75.0, seed=1, closed=False):
-    """
-    Build sweeping, dramatic, sharp-ridged anime horizon mountain silhouettes
-    with asymmetrical concave slopes rising to crisp jagged peaks (zero zig-zag sawtooths).
-    """
-    if len(ridge_pts) < 2:
+def stamp_downloaded_rock_into_bmesh(bm, asset_key, center, target_size, rot_z_deg=0.0):
+    """Stamp a real downloaded boulder mesh into an existing bmesh (e.g. Mansion koi pond)."""
+    mesh = _ROCK_MESH_CACHE.get(asset_key)
+    if mesh is None:
+        add_box(bm, center, target_size, (0.0, 0.0, math.radians(rot_z_deg)))
         return
-    uv_layer = bm.loops.layers.uv.verify()
-
-    # Subdivide ridge_pts with smooth XY spline + sweeping concave alpine height curve
-    dense = []
-    n_raw = len(ridge_pts)
-    steps = 5
-    span_total = n_raw if closed else n_raw - 1
-    for idx in range(span_total):
-        p0 = ridge_pts[(idx - 1) % n_raw] if closed else ridge_pts[max(0, idx - 1)]
-        p1 = ridge_pts[idx]
-        p2 = ridge_pts[(idx + 1) % n_raw] if closed else ridge_pts[min(n_raw - 1, idx + 1)]
-        p3 = ridge_pts[(idx + 2) % n_raw] if closed else ridge_pts[min(n_raw - 1, idx + 2)]
-        h1, h2 = p1[2], p2[2]
-        is_peak_up = (h2 >= h1)
-        for s in range(steps):
-            t = s / float(steps)
-            # Smooth XY curve via Catmull-Rom so mountain ring wraps smoothly
-            v_xy = 0.5 * (
-                (2.0 * Vector((p1[0], p1[1], 0.0)))
-                + (-Vector((p0[0], p0[1], 0.0)) + Vector((p2[0], p2[1], 0.0))) * t
-                + (2.0 * Vector((p0[0], p0[1], 0.0)) - 5.0 * Vector((p1[0], p1[1], 0.0)) + 4.0 * Vector((p2[0], p2[1], 0.0)) - Vector((p3[0], p3[1], 0.0))) * (t * t)
-                + (-Vector((p0[0], p0[1], 0.0)) + 3.0 * Vector((p1[0], p1[1], 0.0)) - 3.0 * Vector((p2[0], p2[1], 0.0)) + Vector((p3[0], p3[1], 0.0))) * (t * t * t)
-            )
-            if s == 0:
-                pz = h1
-            else:
-                # Sweeping concave alpine slope: gentle foot rising steeply to sharp asymmetrical peak!
-                # When ascending (h2 >= h1), t^1.65 gives a dramatic sweeping concave climb;
-                # when descending (h1 > h2), (1-t)^1.45 gives a slightly steeper drop -> asymmetrical peak!
-                if is_peak_up:
-                    blend = t ** 1.68
-                else:
-                    blend = 1.0 - ((1.0 - t) ** 1.42)
-                # Subtle natural ridge shoulder crag along slope (not a repeating sawtooth)
-                crag = math.sin(t * math.pi) * (2.6 * math.sin(idx * 2.3 + seed) + 1.4)
-                pz = max(base_z + 1.2, h1 + (h2 - h1) * blend - abs(crag) * 0.45)
-            dense.append((v_xy.x, v_xy.y, pz))
-    if not closed:
-        dense.append(ridge_pts[-1])
-
-    sections = []
-    n_pts = len(dense)
-    for i, (px, py, pz) in enumerate(dense):
-        if closed:
-            p_prev_i = dense[(i - 1) % n_pts]
-            p_next_i = dense[(i + 1) % n_pts]
-            tang = Vector((p_next_i[0] - p_prev_i[0], p_next_i[1] - p_prev_i[1], 0.0)).normalized()
-            taper = 1.0
-        else:
-            if i == 0:
-                tang = Vector((dense[1][0] - px, dense[1][1] - py, 0.0)).normalized()
-            elif i == n_pts - 1:
-                tang = Vector((px - dense[-2][0], py - dense[-2][1], 0.0)).normalized()
-            else:
-                tang = Vector((dense[i + 1][0] - dense[i - 1][0], dense[i + 1][1] - dense[i - 1][1], 0.0)).normalized()
-            end_t = min(i / 5.0, (n_pts - 1 - i) / 5.0, 1.0)
-            taper = 0.05 + 0.95 * (end_t * end_t * (3.0 - 2.0 * end_t))
-        perp = Vector((-tang.y, tang.x, 0.0))
-
-        # Asymmetrical spine offset & sweeping concave foothill spurs
-        h_eff = max(base_z + 0.5, pz)
-        dh = h_eff - base_z
-        h_factor = min(1.35, 0.72 + dh / max(15.0, peak_max_ref))
-        w_l = width_base * h_factor * (0.92 + 0.22 * math.sin(i * 1.15 + seed)) * taper
-        w_r = width_base * h_factor * (0.92 + 0.22 * math.cos(i * 0.95 - seed)) * taper
-        spine_off = perp * (math.sin(i * 1.3 + seed * 0.7) * width_base * 0.14 * taper)
-        c_pt = Vector((px, py, 0.0)) + spine_off
-
-        # Sharp V-crest spine + sweeping concave alpine skirt (0 -> 0.10 -> 0.28 -> 0.62 -> 1.00)
-        pts_sec = [
-            Vector((c_pt.x, c_pt.y, base_z)) - perp * w_l,
-            Vector((c_pt.x, c_pt.y, base_z + dh * 0.09)) - perp * (w_l * 0.72),
-            Vector((c_pt.x, c_pt.y, base_z + dh * 0.27)) - perp * (w_l * 0.44),
-            Vector((c_pt.x, c_pt.y, base_z + dh * 0.61)) - perp * (w_l * 0.19),
-            Vector((c_pt.x, c_pt.y, h_eff)),
-            Vector((c_pt.x, c_pt.y, base_z + dh * 0.61)) + perp * (w_r * 0.19),
-            Vector((c_pt.x, c_pt.y, base_z + dh * 0.27)) + perp * (w_r * 0.44),
-            Vector((c_pt.x, c_pt.y, base_z + dh * 0.09)) + perp * (w_r * 0.72),
-            Vector((c_pt.x, c_pt.y, base_z)) + perp * w_r,
-        ]
-        sections.append([bm.verts.new(pt) for pt in pts_sec])
-
-    def set_uv(face):
-        for loop in face.loops:
-            co = loop.vert.co
-            u_val = (co.x + co.y) * 0.0035
-            v_val = max(0.02, min(0.98, (co.z - (-1.0)) / max(10.0, peak_max_ref)))
-            loop[uv_layer].uv = (u_val, v_val)
-
-    span_count = len(sections) if closed else len(sections) - 1
-    for s_i in range(span_count):
-        v0 = sections[s_i]
-        v1 = sections[(s_i + 1) % len(sections)]
-        for k in range(8):
-            f = bm.faces.new([v0[k], v1[k], v1[k + 1], v0[k + 1]])
-            set_uv(f)
+    tmp = bmesh.new()
+    tmp.from_mesh(mesh)
+    xs = [v.co.x for v in tmp.verts]
+    ys = [v.co.y for v in tmp.verts]
+    zs = [v.co.z for v in tmp.verts]
+    sx = target_size[0] / max(0.01, max(xs) - min(xs))
+    sy = target_size[1] / max(0.01, max(ys) - min(ys))
+    sz = target_size[2] / max(0.01, max(zs) - min(zs))
+    xform = (
+        Matrix.Translation(center)
+        @ Euler((0.0, 0.0, math.radians(rot_z_deg)), "XYZ").to_matrix().to_4x4()
+        @ Matrix.Diagonal((sx, sy, sz, 1.0))
+    )
+    bmesh.ops.transform(tmp, matrix=xform, verts=tmp.verts)
+    vert_map = {}
+    for v in tmp.verts:
+        vert_map[v] = bm.verts.new(v.co)
+    for f in tmp.faces:
+        try:
+            bm.faces.new([vert_map[v] for v in f.verts])
+        except ValueError:
+            pass
+    tmp.free()
 
 
-def add_waterfall_cascade(bm, top_center, bot_center, width_top, width_bot, lip_out=2.2, segs_u=12, segs_v=14):
+def add_anime_waterfall_cascade(
+    bm, top_center, bot_center, width_top, width_bot,
+    lip_out=2.4, segs_u=16, segs_v=18, stream_ripples=4.0,
+):
     """
-    Build a curved S-profile waterfall ribbon with dedicated [0..1] UVs
-    (u across width, v=0 at top crest -> v=1 at plunge base) for animated foam shaders.
+    Build a sculpted S-curve anime waterfall cascade curtain with normalized [0..1] UVs
+    (u across width, v=0 at top crest -> v=1 at plunge base) and layered fluted ribbons.
     """
     uv_layer = bm.loops.layers.uv.verify()
     p0 = Vector(top_center)
     p1 = Vector(bot_center)
     horiz = Vector((p1.x - p0.x, p1.y - p0.y, 0.0))
-    if horiz.length < 1e-4:
-        fwd = Vector((0.0, -1.0, 0.0))
-    else:
-        fwd = horiz.normalized()
+    fwd = Vector((0.0, -1.0, 0.0)) if horiz.length < 1e-4 else horiz.normalized()
     right = Vector((fwd.y, -fwd.x, 0.0)).normalized()
 
     grid = []
     for iv in range(segs_v + 1):
         v = iv / segs_v
-        # Smooth parabolic water arc at crest (curving outward before plunging down)
-        arc = math.sin(v * math.pi) * lip_out * (1.0 - 0.35 * v)
-        z = p0.z + (p1.z - p0.z) * (v ** 1.35)
+        arc = math.sin(v * math.pi) * lip_out * (1.0 - 0.30 * v)
+        z = p0.z + (p1.z - p0.z) * (v ** 1.42)
         xy = Vector((p0.x, p0.y, 0.0)).lerp(Vector((p1.x, p1.y, 0.0)), v) + fwd * arc
-        w = width_top + (width_bot - width_top) * v
+        flare = 1.0 + 0.14 * (v ** 2.2)
+        w = (width_top + (width_bot - width_top) * v) * flare
         row = []
         for iu in range(segs_u + 1):
             u = iu / segs_u
             lateral = (u - 0.5) * w
-            # Subtle vertical fluted ripple across the curtain
-            ripple = math.sin(u * math.pi * 4.0) * 0.22 * math.sin(v * math.pi)
-            pt = Vector((xy.x, xy.y, z)) + right * lateral + fwd * ripple
+            flute = (
+                math.sin(u * math.pi * stream_ripples) * 0.28
+                + math.cos(u * math.pi * (stream_ripples * 2.0)) * 0.10
+            ) * math.sin(v * math.pi)
+            pt = Vector((xy.x, xy.y, z)) + right * lateral + fwd * flute
             row.append((bm.verts.new(pt), u, v))
         grid.append(row)
 
@@ -930,10 +644,40 @@ def add_waterfall_cascade(bm, top_center, bot_center, width_top, width_bot, lip_
             v11, u11, w11 = grid[iv + 1][iu + 1]
             v01, u01, w01 = grid[iv + 1][iu]
             f = bm.faces.new([v00, v10, v11, v01])
-            uvs = [(u00, w00), (u10, w10), (u11, w11), (u01, w01)]
-            for loop, uv in zip(f.loops, uvs):
+            for loop, uv in zip(f.loops, [(u00, w00), (u10, w10), (u11, w11), (u01, w01)]):
                 loop[uv_layer].uv = uv
 
+
+def add_plunge_foam_ring(bm, center, radius_x, radius_y, segs_u=28, segs_r=5):
+    """
+    Build a flat radial plunge-pool foam apron with [0..1] UVs (u=angle, v=0 inner -> v=1 outer edge)
+    so the waterfall foam shader creates churning concentric white foam rings on the water surface.
+    """
+    uv_layer = bm.loops.layers.uv.verify()
+    cx, cy, cz = center
+    rings = []
+    for ir in range(segs_r + 1):
+        vr = ir / segs_r
+        r_frac = 0.08 + 0.92 * vr
+        row = []
+        for iu in range(segs_u + 1):
+            u = iu / segs_u
+            ang = u * math.pi * 2.0
+            wobble = 1.0 + 0.08 * math.sin(ang * 5.0) * vr
+            px = cx + math.cos(ang) * radius_x * r_frac * wobble
+            py = cy + math.sin(ang) * radius_y * r_frac * wobble
+            row.append((bm.verts.new((px, py, cz + (1.0 - vr) * 0.14)), u, vr))
+        rings.append(row)
+
+    for ir in range(segs_r):
+        for iu in range(segs_u):
+            v00, u00, w00 = rings[ir][iu]
+            v10, u10, w10 = rings[ir][iu + 1]
+            v11, u11, w11 = rings[ir + 1][iu + 1]
+            v01, u01, w01 = rings[ir + 1][iu]
+            f = bm.faces.new([v00, v10, v11, v01])
+            for loop, uv in zip(f.loops, [(u00, w00), (u10, w10), (u11, w11), (u01, w01)]):
+                loop[uv_layer].uv = uv
 
 def add_extruded_rect_strip(bm, center_pts, width_y, height_z):
     rings = []
@@ -1656,7 +1400,7 @@ def build_sect_mansion_compound(col, mats, location=(0, 0, 0), rot_z_deg=0.0):
     add_box(bm_stone, (-6.8, -3.0, cz + 0.14), (9.6, 0.35, 0.28))
     add_curved_roof_shell(bm_wood, (-6.8, -6.2), cz + 0.40, 1.8, 6.8, 0.75, 0.4, 0.14, 6, 8, 0.0, 0.0)
     for rx, ry, rs in [(-10.8, -8.8, (1.1, 0.9, 0.8)), (-3.2, -3.8, (1.0, 0.8, 0.7)), (-10.5, -3.6, (1.2, 1.0, 0.9))]:
-        add_faceted_rock(bm_stone, (rx, ry, cz + 0.25), rs, seed=int(abs(rx * 10)))
+        stamp_downloaded_rock_into_bmesh(bm_stone, "boulder_lod", (rx, ry, cz - 0.04), rs, rot_z_deg=rx * 18.0)
     for kx, ky in [(-5.4, -5.8), (-8.2, -7.2), (-4.6, -7.6)]:
         add_box(bm_red, (kx, ky, cz + 0.12), (0.38, 0.14, 0.05), (0, 0, kx * 0.4))
     for lx, ly in [(-5.0, -4.5), (-8.6, -5.0), (-7.8, -8.0), (-4.2, -6.4)]:
