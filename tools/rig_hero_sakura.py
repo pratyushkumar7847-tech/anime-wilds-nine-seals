@@ -607,11 +607,42 @@ def author_animations(arm_obj: bpy.types.Object) -> None:
             set_bone_pose(pb, f"forearm.{side}", (38.0 + 1.5 * b, 0.0, sgn * 5.0))
             set_bone_pose(pb, f"hand.{side}", (6.0, 0.0, 0.0))
 
+    # 6. Climb (28 frames = 0.933s purposeful stair-climbing with high knee lifts & forward lean)
+    def pose_climb(pb, u: float):
+        a = 2.0 * math.pi * u
+        s = math.sin(a)
+        c = math.cos(a)
+        bob = -0.018 + 0.026 * abs(c)
+        yaw = 6.5 * s
+        set_bone_pose(pb, "hips", (-5.0, yaw, 2.5 * s), (0.012 * s, bob, 0.0))
+        set_bone_pose(pb, "spine", (-8.5, -0.5 * yaw, -2.0 * s))
+        set_bone_pose(pb, "chest", (-6.0, -0.6 * yaw, -1.5 * s))
+        set_bone_pose(pb, "neck", (5.5, 0.0, 0.0))
+        set_bone_pose(pb, "head", (7.5, 0.3 * yaw, 0.0))
+
+        for side, sgn, phase in (("L", -1.0, a), ("R", 1.0, a + math.pi)):
+            sp = math.sin(phase)
+            cp = math.cos(phase)
+            # High upward knee lift (+62 deg peak) and strong step push-off (-14 deg)
+            thigh_x = 38.0 * sp + 24.0
+            knee_x = -32.0 - 46.0 * max(0.0, sp) - 16.0 * max(0.0, -cp)
+            foot_x = -8.0 + 18.0 * max(0.0, sp) - 8.0 * max(0.0, -sp)
+            set_bone_pose(pb, f"thigh.{side}", (thigh_x, 0.0, sgn * 2.0))
+            set_bone_pose(pb, f"shin.{side}", (knee_x, 0.0, 0.0))
+            set_bone_pose(pb, f"foot.{side}", (foot_x, 0.0, 0.0))
+
+            # Balanced counter-arm swing for stair climbing
+            arm_x = -28.0 * sp + 10.0
+            elbow_x = 38.0 + 16.0 * max(0.0, -sp)
+            set_bone_pose(pb, f"upper_arm.{side}", (arm_x, 0.0, sgn * (-2.0)))
+            set_bone_pose(pb, f"forearm.{side}", (elbow_x, 0.0, 0.0))
+
     make_action(arm_obj, "Idle", 60, pose_idle)
     make_action(arm_obj, "Walk", 32, pose_walk)
     make_action(arm_obj, "Run", 20, pose_run)
     make_action(arm_obj, "Jump", 24, pose_jump)
     make_action(arm_obj, "Sit", 48, pose_sit)
+    make_action(arm_obj, "Climb", 28, pose_climb)
 
     clear_pose(arm_obj)
     bpy.ops.object.mode_set(mode="OBJECT")
@@ -732,9 +763,8 @@ def main():
 
     if args.render_previews:
         os.makedirs("previews", exist_ok=True)
-        render_pose_preview(arm_obj, "Run", 5, "previews/hero_rig_run.png")
-        render_pose_preview(arm_obj, "Sit", 12, "previews/hero_rig_sit.png")
-        print("[PREVIEWS OK] rendered previews/hero_rig_run.png and previews/hero_rig_sit.png")
+        render_pose_preview(arm_obj, "Climb", 7, "previews/hero_rig_climb.png")
+        print("[PREVIEWS OK] rendered previews/hero_rig_climb.png")
 
 
 if __name__ == "__main__":

@@ -19,6 +19,7 @@ var _ocean_shader: Shader = preload("res://shaders/anime_ocean.gdshader")
 var _wf_shader: Shader = preload("res://shaders/waterfall.gdshader")
 var _wf_foam_shader: Shader = preload("res://shaders/waterfall_foam.gdshader")
 var _cliff_shader: Shader = preload("res://shaders/anime_cliff_triplanar.gdshader")
+var _ground_grass_shader: Shader = preload("res://shaders/anime_ground_grass.gdshader")
 var _distant_mtn_shader: Shader = preload("res://shaders/anime_distant_mountain.gdshader")
 var _foliage_shader: Shader = preload("res://shaders/anime_foliage.gdshader")
 var _water_ripple_nor: Texture2D = preload("res://assets/textures/polyhaven/water_ripple_nor_1k.jpg")
@@ -34,8 +35,13 @@ func _ready() -> void:
 	hud.add_to_group("mobile_hud")
 	hud.set_location_text("Zone 01: Sakura Harbour (280m)")
 	hud.window_toggle_pressed.connect(_on_hud_window_toggle_pressed)
+	hud.lobby_pressed.connect(_on_hud_lobby_pressed)
 	_prepare_exterior_collisions_and_shaders()
 	_spawn_buildings_doors_windows_and_zones()
+
+
+func _on_hud_lobby_pressed() -> void:
+	get_tree().change_scene_to_file("res://scenes/HeroLobby.tscn")
 
 
 func _is_inside_interior(node: Node, stop_root: Node) -> bool:
@@ -139,6 +145,10 @@ func _prepare_exterior_collisions_and_shaders() -> void:
 	cliff_mat.shader = _cliff_shader
 	cliff_mat.set_shader_parameter("grass_albedo_tex", _grass_meadow_tex)
 
+	var ground_grass_mat := ShaderMaterial.new()
+	ground_grass_mat.shader = _ground_grass_shader
+	ground_grass_mat.set_shader_parameter("grass_albedo_tex", _grass_meadow_tex)
+
 	var distant_coastal_mat := ShaderMaterial.new()
 	distant_coastal_mat.shader = _distant_mtn_shader
 	distant_coastal_mat.set_shader_parameter("base_blue", Color(0.49, 0.65, 0.78))
@@ -223,8 +233,12 @@ func _prepare_exterior_collisions_and_shaders() -> void:
 		elif "terrain_280m" in nm and mi.mesh != null:
 			for s_idx in range(mi.mesh.get_surface_count()):
 				var smat := mi.mesh.surface_get_material(s_idx)
-				if smat != null and "cliff" in smat.resource_name.to_lower():
-					mi.set_surface_override_material(s_idx, cliff_mat)
+				if smat != null:
+					var sname := smat.resource_name.to_lower()
+					if "cliff" in sname:
+						mi.set_surface_override_material(s_idx, cliff_mat)
+					elif "grass" in sname:
+						mi.set_surface_override_material(s_idx, ground_grass_mat)
 
 		if _should_disable_shadows(nm):
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

@@ -2,29 +2,38 @@ extends CanvasLayer
 class_name MobileHUD
 
 signal window_toggle_pressed
+signal lobby_pressed
 
 @export var player_path: NodePath
 
 var _player: PlayerController = null
 var _joy_touch_idx: int = -1
-var _joy_center := Vector2(150.0, 560.0)
-var _joy_knob := Vector2(150.0, 560.0)
-var _joy_radius: float = 78.0
+var _joy_center := Vector2(145.0, 565.0)
+var _joy_knob := Vector2(145.0, 565.0)
+var _joy_radius: float = 76.0
+var _windows_open_state: bool = false
 
 @onready var joy_overlay: Control = $TouchLayer/JoystickPad
 @onready var touch_layer: Control = $TouchLayer
+@onready var top_bar: PanelContainer = $TopBar
 @onready var location_label: Label = $TopBar/HBox/LocationLabel
 @onready var fps_label: Label = $TopBar/HBox/FPSLabel
 @onready var jump_btn: Button = $TouchLayer/JumpButton
 @onready var sprint_btn: Button = $TouchLayer/SprintButton
 
-var window_btn: Button = null
-var sit_btn: Button = null
+var window_btn: WuWaGlassButton = null
+var sit_btn: WuWaGlassButton = null
+var lobby_btn: Button = null
 
 
 func _ready() -> void:
 	if not player_path.is_empty():
 		_player = get_node_or_null(player_path) as PlayerController
+
+	_style_top_bar()
+	_upgrade_button_to_glass(jump_btn, "jump", false)
+	_upgrade_button_to_glass(sprint_btn, "sprint", true)
+
 	jump_btn.pressed.connect(func():
 		if _player:
 			_player.trigger_jump()
@@ -32,31 +41,58 @@ func _ready() -> void:
 	sprint_btn.toggled.connect(func(on: bool):
 		if _player:
 			_player.set_sprint(on)
+		if sprint_btn is WuWaGlassButton:
+			(sprint_btn as WuWaGlassButton).set_active_glow(on)
 	)
+
 	_create_window_button()
 	_create_sit_button()
+	_create_lobby_button()
+
 	if _player:
 		_player.sit_state_changed.connect(_on_sit_state_changed)
 	_reposition_joystick()
 	get_viewport().size_changed.connect(_reposition_joystick)
 
 
+func _style_top_bar() -> void:
+	if top_bar:
+		var bar_style := StyleBoxFlat.new()
+		bar_style.bg_color = Color(0.05, 0.07, 0.12, 0.36)
+		bar_style.set_border_width_all(1)
+		bar_style.border_color = Color(1.0, 1.0, 1.0, 0.38)
+		bar_style.set_corner_radius_all(14)
+		bar_style.content_margin_left = 14.0
+		bar_style.content_margin_top = 6.0
+		bar_style.content_margin_right = 14.0
+		bar_style.content_margin_bottom = 6.0
+		top_bar.add_theme_stylebox_override("panel", bar_style)
+	if location_label:
+		location_label.add_theme_color_override("font_color", Color(0.97, 0.98, 1.0, 0.96))
+	if fps_label:
+		fps_label.add_theme_color_override("font_color", Color(0.84, 0.93, 1.0, 0.88))
+
+
+func _upgrade_button_to_glass(btn: Button, icon: String, is_toggle: bool) -> void:
+	if btn == null:
+		return
+	btn.set_script(WuWaGlassButton)
+	var gb := btn as WuWaGlassButton
+	gb.icon_kind = icon
+	gb.toggle_mode = is_toggle
+	gb._ready()
+
+
 func _create_window_button() -> void:
-	window_btn = Button.new()
+	window_btn = WuWaGlassButton.new()
 	window_btn.name = "WindowButton"
-	window_btn.text = "Open Window"
+	window_btn.icon_kind = "window"
 	window_btn.visible = false
 	window_btn.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	window_btn.offset_left = -242.0
-	window_btn.offset_top = -176.0
-	window_btn.offset_right = -36.0
-	window_btn.offset_bottom = -124.0
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.10, 0.14, 0.22, 0.72)
-	style.set_border_width_all(2)
-	style.border_color = Color(0.95, 0.84, 0.58, 0.88)
-	style.set_corner_radius_all(22)
-	window_btn.add_theme_stylebox_override("normal", style)
+	window_btn.offset_left = -106.0
+	window_btn.offset_top = -208.0
+	window_btn.offset_right = -42.0
+	window_btn.offset_bottom = -144.0
 	window_btn.pressed.connect(func():
 		window_toggle_pressed.emit()
 	)
@@ -64,28 +100,14 @@ func _create_window_button() -> void:
 
 
 func _create_sit_button() -> void:
-	sit_btn = Button.new()
+	sit_btn = WuWaGlassButton.new()
 	sit_btn.name = "SitButton"
-	sit_btn.text = "Sit"
+	sit_btn.icon_kind = "sit"
 	sit_btn.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	sit_btn.offset_left = -334.0
-	sit_btn.offset_top = -98.0
-	sit_btn.offset_right = -256.0
-	sit_btn.offset_bottom = -36.0
-	var style_normal := StyleBoxFlat.new()
-	style_normal.bg_color = Color(0.10, 0.14, 0.22, 0.64)
-	style_normal.set_border_width_all(2)
-	style_normal.border_color = Color(0.95, 0.84, 0.58, 0.85)
-	style_normal.set_corner_radius_all(24)
-	sit_btn.add_theme_stylebox_override("normal", style_normal)
-
-	var style_pressed := StyleBoxFlat.new()
-	style_pressed.bg_color = Color(0.76, 0.54, 0.18, 0.85)
-	style_pressed.set_border_width_all(2)
-	style_pressed.border_color = Color(1.0, 0.92, 0.70, 0.98)
-	style_pressed.set_corner_radius_all(24)
-	sit_btn.add_theme_stylebox_override("pressed", style_pressed)
-
+	sit_btn.offset_left = -286.0
+	sit_btn.offset_top = -84.0
+	sit_btn.offset_right = -226.0
+	sit_btn.offset_bottom = -24.0
 	sit_btn.pressed.connect(func():
 		if _player:
 			_player.toggle_sit()
@@ -93,16 +115,55 @@ func _create_sit_button() -> void:
 	touch_layer.add_child(sit_btn)
 
 
+func _create_lobby_button() -> void:
+	lobby_btn = Button.new()
+	lobby_btn.name = "LobbyButton"
+	lobby_btn.text = "Lobby"
+	lobby_btn.focus_mode = Control.FOCUS_NONE
+	lobby_btn.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	lobby_btn.offset_left = -114.0
+	lobby_btn.offset_top = 16.0
+	lobby_btn.offset_right = -18.0
+	lobby_btn.offset_bottom = 52.0
+
+	var pill_n := StyleBoxFlat.new()
+	pill_n.bg_color = Color(0.05, 0.07, 0.12, 0.36)
+	pill_n.set_border_width_all(1)
+	pill_n.border_color = Color(1.0, 1.0, 1.0, 0.55)
+	pill_n.set_corner_radius_all(18)
+
+	var pill_p := StyleBoxFlat.new()
+	pill_p.bg_color = Color(0.14, 0.22, 0.34, 0.55)
+	pill_p.set_border_width_all(1)
+	pill_p.border_color = Color(0.84, 0.96, 1.0, 0.95)
+	pill_p.set_corner_radius_all(18)
+
+	lobby_btn.add_theme_stylebox_override("normal", pill_n)
+	lobby_btn.add_theme_stylebox_override("hover", pill_p)
+	lobby_btn.add_theme_stylebox_override("pressed", pill_p)
+	lobby_btn.add_theme_color_override("font_color", Color(0.97, 0.98, 1.0, 0.96))
+	lobby_btn.add_theme_font_size_override("font_size", 14)
+	lobby_btn.pressed.connect(func():
+		lobby_pressed.emit()
+	)
+	touch_layer.add_child(lobby_btn)
+
+
 func _on_sit_state_changed(sitting: bool) -> void:
 	if sit_btn:
-		sit_btn.text = "Stand" if sitting else "Sit"
+		sit_btn.set_active_glow(sitting, sitting)
 
 
 func set_window_toggle_visible(vis: bool, windows_open: bool = false) -> void:
+	_windows_open_state = windows_open
 	if window_btn == null:
 		return
 	window_btn.visible = vis
-	window_btn.text = "Close Window" if windows_open else "Open Window"
+	window_btn.set_active_glow(windows_open, windows_open)
+
+
+func is_windows_open_state() -> bool:
+	return _windows_open_state
 
 
 func get_window_button() -> Button:
@@ -111,7 +172,7 @@ func get_window_button() -> Button:
 
 func _reposition_joystick() -> void:
 	var vp := get_viewport().get_visible_rect().size
-	_joy_center = Vector2(145.0, vp.y - 145.0)
+	_joy_center = Vector2(142.0, vp.y - 138.0)
 	if _joy_touch_idx == -1:
 		_joy_knob = _joy_center
 	joy_overlay.queue_redraw()

@@ -1,0 +1,265 @@
+[gd_scene load_steps=11 format=3]
+
+[ext_resource type="Script" path="res://scripts/hero_lobby.gd" id="1_lobby"]
+[ext_resource type="Shader" path="res://shaders/cosmic_lobby_sky.gdshader" id="2_sky_sh"]
+[ext_resource type="PackedScene" path="res://assets/characters/hero_sakura_player.glb" id="3_hero"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_cosmic"]
+shader = ExtResource("2_sky_sh")
+
+[sub_resource type="Sky" id="Sky_cosmic"]
+sky_material = SubResource("ShaderMaterial_cosmic")
+
+[sub_resource type="Environment" id="Environment_cosmic"]
+background_mode = 2
+sky = SubResource("Sky_cosmic")
+ambient_light_source = 3
+ambient_light_sky_contribution = 0.65
+tonemap_mode = 3
+tonemap_exposure = 1.05
+glow_enabled = false
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_ring"]
+transparency = 1
+shading_mode = 0
+albedo_color = Color(0.76, 0.84, 1.0, 0.55)
+
+[sub_resource type="TorusMesh" id="TorusMesh_ring"]
+material = SubResource("StandardMaterial3D_ring")
+inner_radius = 0.88
+outer_radius = 0.93
+rings = 48
+ring_segments = 12
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_disc"]
+transparency = 1
+shading_mode = 0
+albedo_color = Color(0.28, 0.24, 0.52, 0.22)
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_disc"]
+material = SubResource("StandardMaterial3D_disc")
+top_radius = 0.90
+bottom_radius = 0.90
+height = 0.015
+radial_segments = 48
+
+[node name="HeroLobby" type="Node3D"]
+script = ExtResource("1_lobby")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_cosmic")
+
+[node name="KeyLight" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.84, -0.32, 0.43, 0.0, 0.80, 0.60, -0.54, -0.50, 0.67, 0, 5, 4)
+light_color = Color(0.98, 0.96, 1.0, 1)
+light_energy = 1.35
+shadow_enabled = false
+
+[node name="RimLight" type="DirectionalLight3D" parent="."]
+transform = Transform3D(-0.82, 0.24, -0.52, 0.0, 0.90, 0.43, 0.57, 0.35, -0.74, 0, 4, -4)
+light_color = Color(0.68, 0.72, 1.0, 1)
+light_energy = 0.85
+shadow_enabled = false
+
+[node name="HeroStage" type="Node3D" parent="."]
+
+[node name="GroundDisc" type="MeshInstance3D" parent="HeroStage"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.01, 0)
+cast_shadow = 0
+mesh = SubResource("CylinderMesh_disc")
+
+[node name="GroundRing" type="MeshInstance3D" parent="HeroStage"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.005, 0)
+cast_shadow = 0
+mesh = SubResource("TorusMesh_ring")
+
+[node name="HeroRotatePivot" type="Node3D" parent="HeroStage"]
+
+[node name="HeroSakura" parent="HeroStage/HeroRotatePivot" instance=ExtResource("3_hero")]
+
+[node name="LobbyCamera" type="Camera3D" parent="."]
+transform = Transform3D(0.996195, -0.015134, 0.085832, 0, 0.984808, 0.173648, -0.087156, -0.172987, 0.98106, -0.22, 1.38, 3.75)
+current = true
+fov = 38.0
+
+[node name="LobbyBGM" type="AudioStreamPlayer" parent="."]
+
+[node name="LobbyUI" type="CanvasLayer" parent="."]
+layer = 5
+
+[node name="Root" type="Control" parent="LobbyUI"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="LeftCard" type="PanelContainer" parent="LobbyUI/Root"]
+layout_mode = 1
+anchors_preset = 4
+anchor_top = 0.5
+anchor_bottom = 0.5
+offset_left = 34.0
+offset_top = -170.0
+offset_right = 374.0
+offset_bottom = 170.0
+grow_vertical = 2
+
+[node name="VBox" type="VBoxContainer" parent="LobbyUI/Root/LeftCard"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="GameTitle" type="Label" parent="LobbyUI/Root/LeftCard/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.98, 0.98, 1.0, 1)
+theme_override_font_sizes/font_size = 28
+text = "ANIME WILDS"
+
+[node name="SubTitle" type="Label" parent="LobbyUI/Root/LeftCard/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.75, 0.80, 0.92, 0.82)
+theme_override_font_sizes/font_size = 12
+text = "NINE SEALS"
+
+[node name="Divider" type="ColorRect" parent="LobbyUI/Root/LeftCard/VBox"]
+custom_minimum_size = Vector2(0, 1)
+layout_mode = 2
+color = Color(1, 1, 1, 0.22)
+
+[node name="HeroName" type="Label" parent="LobbyUI/Root/LeftCard/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 1, 1, 0.98)
+theme_override_font_sizes/font_size = 20
+text = "Sakura Warrior"
+
+[node name="HeroTag" type="Label" parent="LobbyUI/Root/LeftCard/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.86, 0.78, 1.0, 0.92)
+theme_override_font_sizes/font_size = 14
+text = "Sakura • Blade"
+
+[node name="ZoneName" type="Label" parent="LobbyUI/Root/LeftCard/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.84, 0.90, 0.98, 0.88)
+theme_override_font_sizes/font_size = 14
+text = "Zone 01: Sakura Harbour"
+
+[node name="Spacer" type="Control" parent="LobbyUI/Root/LeftCard/VBox"]
+custom_minimum_size = Vector2(0, 8)
+layout_mode = 2
+
+[node name="ActionRow" type="HBoxContainer" parent="LobbyUI/Root/LeftCard/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="PlayButton" type="Button" parent="LobbyUI/Root/LeftCard/VBox/ActionRow"]
+custom_minimum_size = Vector2(150, 44)
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+text = "PLAY"
+
+[node name="SettingsButton" type="Button" parent="LobbyUI/Root/LeftCard/VBox/ActionRow"]
+custom_minimum_size = Vector2(118, 44)
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+text = "Settings"
+
+[node name="DragHint" type="Label" parent="LobbyUI/Root"]
+layout_mode = 1
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -120.0
+offset_top = -38.0
+offset_right = 120.0
+offset_bottom = -16.0
+grow_horizontal = 2
+grow_vertical = 0
+theme_override_colors/font_color = Color(0.82, 0.86, 0.96, 0.55)
+theme_override_font_sizes/font_size = 12
+text = "Drag to rotate 360°"
+horizontal_alignment = 1
+
+[node name="RightRail" type="VBoxContainer" parent="LobbyUI/Root"]
+layout_mode = 1
+anchors_preset = 6
+anchor_left = 1.0
+anchor_top = 0.5
+anchor_right = 1.0
+anchor_bottom = 0.5
+offset_left = -82.0
+offset_top = -124.0
+offset_right = -28.0
+offset_bottom = 124.0
+grow_horizontal = 0
+grow_vertical = 2
+theme_override_constants/separation = 14
+
+[node name="SettingsModal" type="PanelContainer" parent="LobbyUI/Root"]
+visible = false
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -220.0
+offset_top = -150.0
+offset_right = 220.0
+offset_bottom = 150.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="VBox" type="VBoxContainer" parent="LobbyUI/Root/SettingsModal"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="ModalTitle" type="Label" parent="LobbyUI/Root/SettingsModal/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.98, 0.98, 1.0, 1)
+theme_override_font_sizes/font_size = 18
+text = "AI Companion Settings"
+
+[node name="ModalSub" type="Label" parent="LobbyUI/Root/SettingsModal/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.78, 0.84, 0.96, 0.78)
+theme_override_font_sizes/font_size = 12
+text = "2-Key Gemini AI Companion config (saved to user://ai_config.cfg)"
+autowrap_mode = 2
+
+[node name="Key1Input" type="LineEdit" parent="LobbyUI/Root/SettingsModal/VBox"]
+custom_minimum_size = Vector2(0, 38)
+layout_mode = 2
+placeholder_text = "Gemini API Key #1 (Primary)"
+secret = true
+
+[node name="Key2Input" type="LineEdit" parent="LobbyUI/Root/SettingsModal/VBox"]
+custom_minimum_size = Vector2(0, 38)
+layout_mode = 2
+placeholder_text = "Gemini API Key #2 (Fallback)"
+secret = true
+
+[node name="StatusLabel" type="Label" parent="LobbyUI/Root/SettingsModal/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.76, 0.92, 1.0, 0.9)
+theme_override_font_sizes/font_size = 12
+text = ""
+
+[node name="ModalButtons" type="HBoxContainer" parent="LobbyUI/Root/SettingsModal/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+alignment = 2
+
+[node name="SaveButton" type="Button" parent="LobbyUI/Root/SettingsModal/VBox/ModalButtons"]
+custom_minimum_size = Vector2(96, 36)
+layout_mode = 2
+text = "Save"
+
+[node name="CloseButton" type="Button" parent="LobbyUI/Root/SettingsModal/VBox/ModalButtons"]
+custom_minimum_size = Vector2(96, 36)
+layout_mode = 2
+text = "Close"

@@ -7,8 +7,10 @@ func _initialize() -> void:
 		"res://shaders/waterfall.gdshader",
 		"res://shaders/waterfall_foam.gdshader",
 		"res://shaders/anime_cliff_triplanar.gdshader",
+		"res://shaders/anime_ground_grass.gdshader",
 		"res://shaders/anime_distant_mountain.gdshader",
 		"res://shaders/anime_foliage.gdshader",
+		"res://shaders/cosmic_lobby_sky.gdshader",
 	]:
 		var sh := load(spath) as Shader
 		if sh == null:
@@ -18,26 +20,117 @@ func _initialize() -> void:
 		sh.get_shader_uniform_list()
 		print("[SHADER OK] ", spath)
 
-	# 2. Load and instantiate Zone01_Full.tscn
-	var packed := load("res://scenes/Zone01_Full.tscn") as PackedScene
-	if packed == null:
-		push_error("Failed to load Zone01_Full.tscn")
+	# 2. Verify Main -> Starlight Loading Screen -> 3D Hero Lobby -> Zone 01 flow
+	var main_packed := load("res://scenes/Main.tscn") as PackedScene
+	if main_packed == null:
+		push_error("Failed to load Main.tscn")
 		quit(1)
 		return
-	var scene_inst := packed.instantiate() as Node3D
-	root.add_child(scene_inst)
+	var main_inst := main_packed.instantiate()
+	root.add_child(main_inst)
+	current_scene = main_inst
+	await process_frame
+	await process_frame
+
+	var loading_screen := main_inst.get_node_or_null("LoadingScreen") as LoadingScreen
+	var lobby := main_inst.get_node_or_null("HeroLobby") as HeroLobby
+	if loading_screen == null or lobby == null:
+		push_error("Main.tscn missing LoadingScreen or HeroLobby")
+		quit(1)
+		return
+
+	var splash_rect := loading_screen.get_node_or_null("Root/SplashImage") as TextureRect
+	var hairline_bar := loading_screen.get_node_or_null("Root/BottomBarContainer/HairlineBar") as Control
+	var status_lbl := loading_screen.get_node_or_null("Root/BottomBarContainer/StatusLabel") as Label
+	var skip_btn := loading_screen.get_node_or_null("Root/SkipButton") as Button
+	if splash_rect == null or splash_rect.texture == null or hairline_bar == null or status_lbl == null or skip_btn == null:
+		push_error("LoadingScreen missing splash texture, hairline bar, status label, or SKIP pill")
+		quit(1)
+		return
+	if not ("Sakura Harbour" in status_lbl.text):
+		push_error("Unexpected LoadingScreen status label: " + status_lbl.text)
+		quit(1)
+		return
+	print("[LOADING OK] splash=", splash_rect.texture.resource_path, " status=", status_lbl.text)
+
+	# Verify zero Zone01 terrain nodes exist in tree while in Lobby
+	if not main_inst.find_children("*Terrain_280m*", "Node", true, false).is_empty():
+		push_error("Zone01 terrain should NOT be instantiated in the SceneTree while in Lobby")
+		quit(1)
+		return
+
+	# Skip loading and verify smooth transition to HeroLobby
+	skip_btn.pressed.emit()
+	for _i in 45:
+		await process_frame
+
+	var lobby_cam := lobby.get_node_or_null("LobbyCamera") as Camera3D
+	var lobby_bgm := lobby.get_node_or_null("LobbyBGM") as AudioStreamPlayer
+	var lobby_anim := lobby.get_hero_animation_player()
+	var play_btn := lobby.get_node_or_null("LobbyUI/Root/LeftCard/VBox/ActionRow/PlayButton") as Button
+	var settings_btn := lobby.get_node_or_null("LobbyUI/Root/LeftCard/VBox/ActionRow/SettingsButton") as Button
+	var settings_modal := lobby.get_node_or_null("LobbyUI/Root/SettingsModal") as PanelContainer
+	var key1 := lobby.get_node_or_null("LobbyUI/Root/SettingsModal/VBox/Key1Input") as LineEdit
+	var key2 := lobby.get_node_or_null("LobbyUI/Root/SettingsModal/VBox/Key2Input") as LineEdit
+	var close_btn := lobby.get_node_or_null("LobbyUI/Root/SettingsModal/VBox/ModalButtons/CloseButton") as Button
+	var right_rail := lobby.get_node_or_null("LobbyUI/Root/RightRail") as VBoxContainer
+
+	if lobby_cam == null or not lobby_cam.current or lobby_bgm == null or lobby_anim == null:
+		push_error("HeroLobby missing LobbyCamera, LobbyBGM, or hero AnimationPlayer")
+		quit(1)
+		return
+	if play_btn == null or settings_btn == null or settings_modal == null or key1 == null or key2 == null or close_btn == null or right_rail == null:
+		push_error("HeroLobby UI missing required PLAY / Settings / RightRail nodes")
+		quit(1)
+		return
+	if right_rail.get_child_count() < 2:
+		push_error("HeroLobby RightRail missing circular glass icons")
+		quit(1)
+		return
+
+	settings_btn.pressed.emit()
+	await process_frame
+	if not settings_modal.visible:
+		push_error("SettingsModal failed to open when Settings pressed")
+		quit(1)
+		return
+	if not key1.text.is_empty() or not key2.text.is_empty():
+		push_error("API Key input fields must start empty (zero hardcoded keys)")
+		quit(1)
+		return
+	close_btn.pressed.emit()
+	await process_frame
+	print("[LOBBY OK] hero_anim=", lobby_anim.current_animation, " rail_icons=", right_rail.get_child_count(), " settings_modal=verified")
+
+	# Click PLAY and verify transition into Zone01_Full.tscn
+	play_btn.pressed.emit()
+	var scene_inst: Node3D = null
+	for _w in 180:
+		await process_frame
+		if current_scene != null and current_scene.name == "Zone01_Full":
+			scene_inst = current_scene as Node3D
+			break
+	if scene_inst == null:
+		push_error("PLAY button failed to transition into Zone01_Full.tscn")
+		quit(1)
+		return
 
 	for _i in 16:
 		await physics_frame
 	await process_frame
 
 	var ext_world := scene_inst.get_node_or_null("ExteriorWorld") as Node3D
-	var player := scene_inst.get_node_or_null("Player")
+	var player := scene_inst.get_node_or_null("Player") as PlayerController
 	var cam := scene_inst.get_node_or_null("Player/CameraPivot/SpringArm3D/Camera3D") as Camera3D
 	var map_node := scene_inst.get_node_or_null("ExteriorWorld/Zone01Map")
-	var hud := scene_inst.get_node_or_null("MobileHUD")
+	var hud := scene_inst.get_node_or_null("MobileHUD") as MobileHUD
 	if ext_world == null or not ext_world.visible or player == null or cam == null or not cam.current or map_node == null or hud == null:
 		push_error("Missing core scene nodes, hidden ExteriorWorld, or non-current camera")
+		quit(1)
+		return
+
+	if absf(player.walk_speed - 4.0) > 0.01 or absf(player.sprint_speed - 7.6) > 0.01:
+		push_error("Expected natural speeds walk=4.0 sprint=7.6, got walk=" + str(player.walk_speed) + " sprint=" + str(player.sprint_speed))
 		quit(1)
 		return
 
@@ -51,7 +144,7 @@ func _initialize() -> void:
 		quit(1)
 		return
 
-	# 2a. Verify playable hero_sakura_player.glb visual mesh, height (~1.98m), ground alignment, shadow off, and 5 animations
+	# 2a. Verify playable hero_sakura_player.glb visual mesh, height (~1.98m), ground alignment, shadow off, and all 6 animations
 	var visual_root := player.get_node_or_null("VisualRoot") as Node3D
 	if visual_root == null or visual_root.get_child_count() == 0:
 		push_error("Player/VisualRoot missing hero character model")
@@ -91,7 +184,7 @@ func _initialize() -> void:
 		quit(1)
 		return
 	var anim_player := anim_nodes[0] as AnimationPlayer
-	var required_anims := ["Idle", "Walk", "Run", "Jump", "Sit"]
+	var required_anims := ["Idle", "Walk", "Run", "Jump", "Sit", "Climb"]
 	for aname in required_anims:
 		if not anim_player.has_animation(aname):
 			push_error("AnimationPlayer missing required animation: " + aname + " (has: " + str(anim_player.get_animation_list()) + ")")
@@ -99,31 +192,32 @@ func _initialize() -> void:
 			return
 	print("[HERO OK] meshes=", hero_meshes.size(), " min_y=", snappedf(hero_min_y, 0.001), " height=", snappedf(hero_height, 0.001), " anims=", anim_player.get_animation_list())
 
-	# Verify no "ENTER" prompt button exists on HUD, and verify SitButton toggle
+	# Verify WuWa glass HUD buttons & SitButton toggle & LobbyButton
 	if hud.get_node_or_null("TouchLayer/InteractButton") != null:
 		push_error("Legacy InteractButton ENTER prompt still exists on MobileHUD")
 		quit(1)
 		return
 
-	var sit_btn := hud.get_node_or_null("TouchLayer/SitButton") as Button
-	if sit_btn == null or sit_btn.text != "Sit":
-		push_error("SitButton missing or wrong initial text on MobileHUD")
+	var sit_btn := hud.get_node_or_null("TouchLayer/SitButton") as WuWaGlassButton
+	var lobby_btn := hud.get_node_or_null("TouchLayer/LobbyButton") as Button
+	if sit_btn == null or lobby_btn == null:
+		push_error("SitButton or LobbyButton missing on MobileHUD")
 		quit(1)
 		return
 	sit_btn.pressed.emit()
 	await physics_frame
-	if not player.is_sitting or sit_btn.text != "Stand":
+	if not player.is_sitting or not sit_btn.active_glow:
 		push_error("SitButton failed to toggle Sit state")
 		quit(1)
 		return
 	sit_btn.pressed.emit()
 	await physics_frame
-	if player.is_sitting or sit_btn.text != "Sit":
+	if player.is_sitting or sit_btn.active_glow:
 		push_error("SitButton failed to toggle back to Stand state")
 		quit(1)
 		return
 
-	var win_btn := hud.get_node_or_null("TouchLayer/WindowButton") as Button
+	var win_btn := hud.get_node_or_null("TouchLayer/WindowButton") as WuWaGlassButton
 	if win_btn == null or win_btn.visible:
 		push_error("WindowButton must exist on MobileHUD and stay hidden when outside")
 		quit(1)
@@ -147,7 +241,7 @@ func _initialize() -> void:
 	print("[SKY OK] panorama=", psky.panorama.resource_path, " fog_sky_affect=", wenv.environment.fog_sky_affect)
 
 	# 3. Verify all 5 enterable buildings start with hidden interiors (visible == false), closed doors, closed windows
-	var bids: Array = scene_inst.get_building_ids()
+	var bids: Array = scene_inst.call("get_building_ids")
 	if bids.size() != 5:
 		push_error("Expected 5 enterable buildings, got " + str(bids.size()))
 		quit(1)
@@ -155,9 +249,9 @@ func _initialize() -> void:
 
 	var start_pos: Vector3 = player.global_position
 	for bid in bids:
-		var inode: Node3D = scene_inst.get_interior_root(bid)
-		var door: DoorPortal = scene_inst.get_building_door(bid)
-		var wins: Array = scene_inst.get_building_windows(bid)
+		var inode: Node3D = scene_inst.call("get_interior_root", bid)
+		var door: DoorPortal = scene_inst.call("get_building_door", bid)
+		var wins: Array = scene_inst.call("get_building_windows", bid)
 		if inode == null or inode.visible or inode.process_mode != Node.PROCESS_MODE_DISABLED:
 			push_error("Interior must start hidden and disabled for " + bid)
 			quit(1)
@@ -194,15 +288,15 @@ func _initialize() -> void:
 			return
 
 		# 3b. Simulate walking inside -> interior stays visible, HUD WindowButton appears, toggle opens/closes windows
-		scene_inst.set_building_inside_state(bid, true)
+		scene_inst.call("set_building_inside_state", bid, true)
 		door._on_prox_exited(player)
 		await physics_frame
 		if not inode.visible:
 			push_error("Interior unexpectedly hid while player inside " + bid)
 			quit(1)
 			return
-		if not win_btn.visible or win_btn.text != "Open Window":
-			push_error("WindowButton did not appear as 'Open Window' inside " + bid)
+		if not win_btn.visible or hud.is_windows_open_state():
+			push_error("WindowButton did not appear closed inside " + bid)
 			quit(1)
 			return
 		win_btn.pressed.emit()
@@ -212,13 +306,13 @@ func _initialize() -> void:
 				push_error("WindowButton failed to open windows inside " + bid)
 				quit(1)
 				return
-		if win_btn.text != "Close Window":
-			push_error("WindowButton text did not switch to 'Close Window' in " + bid)
+		if not hud.is_windows_open_state():
+			push_error("WindowButton state did not switch to open in " + bid)
 			quit(1)
 			return
 
 		# 3c. Simulate exiting outside -> door closes, windows close, HUD button hides, interior culls back to visible=false
-		scene_inst.set_building_inside_state(bid, false)
+		scene_inst.call("set_building_inside_state", bid, false)
 		await physics_frame
 		await physics_frame
 		if inode.visible or inode.process_mode != Node.PROCESS_MODE_DISABLED:

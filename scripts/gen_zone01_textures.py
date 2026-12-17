@@ -121,9 +121,11 @@ def generate_all_textures(out_dir):
     roof_rgb = roof_rgb * (1.0 - moss_mask) + np.array([0.28, 0.46, 0.28]) * moss_mask
     save("tex_roof_slate", roof_rgb)
 
-    # 5. Warm Plaster & Aged Stucco Cream
+    # 5. Warm Plaster & Aged Stucco Cream (matte low-glare tone to prevent white wall blowout)
     pl_n = _fbm(S, (6, 16, 32), (0.5, 0.3, 0.2), seed=51)[..., None]
-    plaster = np.array([0.84, 0.80, 0.72]) * (1 - pl_n) + np.array([0.95, 0.92, 0.86]) * pl_n
+    pl_grain = _tile_noise(S, 40, seed=53)[..., None]
+    pt = np.clip(pl_n * 0.72 + pl_grain * 0.28, 0.0, 1.0)
+    plaster = np.array([0.63, 0.60, 0.54], dtype=np.float32) * (1.0 - pt) + np.array([0.74, 0.71, 0.64], dtype=np.float32) * pt
     save("tex_plaster_cream", plaster)
 
     # 6. Shoji Rice-Paper + Cedar Lattice Grid (ref 01, 06, 10, 12)
@@ -236,13 +238,19 @@ def generate_all_textures(out_dir):
     far_rgb = far_rgb * (1.0 - mist_base * 0.88) + sky_mist * (mist_base * 0.88)
     save("tex_distant_mountain", far_rgb)
 
-    # 9. Lush Olive-Emerald Meadow Grass (#5A8F3D shaded to #7BB347 sunlit)
-    grass_n = _fbm(S, (4, 12, 28), (0.52, 0.30, 0.18), seed=83)[..., None]
-    blade_n = _tile_noise(S, 48, seed=89)[..., None]
-    grass_shaded = np.array([0.353, 0.561, 0.239], dtype=np.float32)  # #5A8F3D
-    grass_sunlit = np.array([0.482, 0.702, 0.278], dtype=np.float32)  # #7BB347
-    gt = np.clip(grass_n * 0.78 + blade_n * 0.22, 0.0, 1.0)
-    grass_rgb = grass_shaded * (1.0 - gt) + grass_sunlit * gt
+    # 9. Lush Painterly Meadow Grass (subtle jade shadows, emerald midtones, sunlit blade dapple)
+    grass_macro = _fbm(S, (3, 7, 14), (0.55, 0.30, 0.15), seed=83)[..., None]
+    grass_dapple = _fbm(S, (12, 24, 48), (0.50, 0.32, 0.18), seed=85)[..., None]
+    blade_n = _tile_noise(S, 64, seed=89)[..., None]
+    grass_deep = np.array([0.275, 0.455, 0.215], dtype=np.float32)     # #467437 cool jade shadow
+    grass_mid = np.array([0.365, 0.575, 0.245], dtype=np.float32)      # #5D933E rich emerald
+    grass_sunlit = np.array([0.495, 0.715, 0.285], dtype=np.float32)   # #7EB649 sunlit meadow
+    gt = np.clip(grass_macro * 0.55 + grass_dapple * 0.28 + blade_n * 0.17, 0.0, 1.0)
+    grass_rgb = np.where(
+        gt < 0.48,
+        grass_deep * (1.0 - gt / 0.48) + grass_mid * (gt / 0.48),
+        grass_mid * (1.0 - (gt - 0.48) / 0.52) + grass_sunlit * ((gt - 0.48) / 0.52),
+    )
     save("tex_grass_meadow", grass_rgb)
 
     # 10. Golden Coastal Sand (ref 02 & 05)

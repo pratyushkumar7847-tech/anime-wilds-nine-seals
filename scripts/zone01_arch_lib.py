@@ -41,7 +41,7 @@ def load_painterly_materials(tex_dir):
         "wood_dark": ("tex_wood_dark.png", 0.80, 0.0, None, 0.0),
         "shrine_red": ("tex_shrine_crimson.png", 0.54, 0.05, None, 0.0),
         "roof": ("tex_roof_slate.png", 0.68, 0.10, None, 0.0),
-        "plaster": ("tex_plaster_cream.png", 0.88, 0.0, None, 0.0),
+        "plaster": ("tex_plaster_cream.png", 0.94, 0.0, None, 0.0),
         "shoji": ("tex_shoji_paper.png", 0.84, 0.0, (0.98, 0.91, 0.76, 1.0), 0.10),
         "stone": ("tex_cobblestone.png", 0.86, 0.0, None, 0.0),
         "cliff": ("tex_cliff_rock.png", 0.90, 0.0, None, 0.0),

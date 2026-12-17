@@ -3,8 +3,8 @@ class_name PlayerController
 
 signal sit_state_changed(is_sitting: bool)
 
-@export var walk_speed: float = 5.2
-@export var sprint_speed: float = 12.2
+@export var walk_speed: float = 4.0
+@export var sprint_speed: float = 7.6
 @export var jump_velocity: float = 8.4
 @export var gravity: float = 22.0
 @export var max_step_height: float = 0.45
@@ -18,7 +18,7 @@ signal sit_state_changed(is_sitting: bool)
 const HERO_MODEL_PATH := "res://assets/characters/hero_sakura_player.glb"
 const STAND_PIVOT_Y := 1.82
 const SIT_PIVOT_Y := 1.24
-const LOOPING_ANIMS := ["Idle", "Walk", "Run", "Sit"]
+const LOOPING_ANIMS := ["Idle", "Walk", "Run", "Sit", "Climb"]
 
 var touch_move_vec: Vector2 = Vector2.ZERO
 var touch_sprint: bool = false
@@ -31,6 +31,8 @@ var _anim_player: AnimationPlayer = null
 var _current_anim: String = ""
 var _step_visual_offset: float = 0.0
 var _was_on_floor: bool = true
+var _climb_hold_timer: float = 0.0
+var _prev_pos_y: float = 2.20
 
 
 func _ready() -> void:
@@ -41,6 +43,7 @@ func _ready() -> void:
 	_yaw = rotation.y
 	rotation.y = 0.0
 	visual_root.rotation.y = _yaw
+	_prev_pos_y = global_position.y
 	cam_pivot.top_level = true
 	cam_pivot.global_position = global_position + Vector3(0.0, STAND_PIVOT_Y, 0.0)
 	spring_arm.add_excluded_object(get_rid())
@@ -79,7 +82,7 @@ func get_animation_player() -> AnimationPlayer:
 	return _anim_player
 
 
-func _play_anim(anim_name: String, blend: float = -1.0, force_restart: bool = false) -> void:
+func _play_anim(anim_name: String, blend: float = -1.0, force_restart: bool = false, speed_scale: float = 1.0) -> void:
 	if _anim_player == null or not _anim_player.has_animation(anim_name):
 		return
 	var fade := anim_crossfade if blend < 0.0 else blend
@@ -88,6 +91,7 @@ func _play_anim(anim_name: String, blend: float = -1.0, force_restart: bool = fa
 		_anim_player.play(anim_name, fade)
 		if force_restart:
 			_anim_player.seek(0.0, true)
+	_anim_player.speed_scale = lerpf(_anim_player.speed_scale, speed_scale, 0.25) if not force_restart else speed_scale
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -185,6 +189,7 @@ func _try_step_up(move_dir: Vector3, horiz_speed: float, delta: float) -> void:
 
 	global_position.y += step_rise
 	_step_visual_offset = clampf(_step_visual_offset - step_rise, -max_step_height, 0.0)
+	_climb_hold_timer = 0.30
 
 
 func _physics_process(delta: float) -> void:
@@ -236,6 +241,21 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 	_was_on_floor = is_on_floor()
 
+	var dy_rate := (global_position.y - _prev_pos_y) / maxf(delta, 0.001)
+	_prev_pos_y = global_position.y
+	var horiz_speed := Vector2(velocity.x, velocity.z).length()
+
+	if is_on_floor() and not is_sitting and horiz_speed > 0.45:
+		var floor_ny := get_floor_normal().y
+		if floor_ny < 0.965 and dy_rate > 0.22:
+			_climb_hold_timer = 0.28
+		elif floor_ny >= 0.985 and dy_rate <= 0.10:
+			_climb_hold_timer = maxf(0.0, _climb_hold_timer - delta * 1.4)
+		else:
+			_climb_hold_timer = maxf(0.0, _climb_hold_timer - delta)
+	else:
+		_climb_hold_timer = maxf(0.0, _climb_hold_timer - delta * 2.0)
+
 	# Smoothly decay stair step-up visual offset so character & camera glide smoothly
 	_step_visual_offset = lerpf(_step_visual_offset, 0.0, minf(1.0, 18.0 * delta))
 	visual_root.position.y = _step_visual_offset
@@ -243,18 +263,22 @@ func _physics_process(delta: float) -> void:
 	visual_root.rotation.z = 0.0
 	visual_root.scale = Vector3.ONE
 
-	# Drive 0.15s crossfaded skeletal animations
-	var horiz_speed := Vector2(velocity.x, velocity.z).length()
+	# Drive 0.15s crossfaded skeletal animations with natural speed-synced playback
 	if not is_on_floor():
-		_play_anim("Jump")
+		_play_anim("Jump", -1.0, false, 1.0)
 	elif is_sitting:
-		_play_anim("Sit")
+		_play_anim("Sit", -1.0, false, 1.0)
+	elif _climb_hold_timer > 0.0 and horiz_speed > 0.35:
+		var climb_rate := clampf(horiz_speed / walk_speed, 0.85, 1.35)
+		_play_anim("Climb", -1.0, false, climb_rate)
 	elif horiz_speed > walk_speed * 1.28:
-		_play_anim("Run")
+		var run_rate := clampf(horiz_speed / sprint_speed, 0.78, 1.22)
+		_play_anim("Run", -1.0, false, run_rate)
 	elif horiz_speed > 0.35:
-		_play_anim("Walk")
+		var walk_rate := clampf(horiz_speed / walk_speed, 0.72, 1.25)
+		_play_anim("Walk", -1.0, false, walk_rate)
 	else:
-		_play_anim("Idle")
+		_play_anim("Idle", -1.0, false, 1.0)
 
 	# Smooth camera follow (with subtle lower offset when sitting)
 	var target_pivot_y := SIT_PIVOT_Y if is_sitting else STAND_PIVOT_Y

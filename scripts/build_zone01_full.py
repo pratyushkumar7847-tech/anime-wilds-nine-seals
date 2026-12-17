@@ -1280,15 +1280,18 @@ def main():
             (tx, ty, hz - 0.06), rng.uniform(0, 360), tsc, arch_idx=idx % 3,
         )
 
-    # Stylized Bushes along village lawns & cliff plateau rims
+    # Stylized Bushes along flat village lawns & cliff plateau rims (all verified flat & grounded)
     bush_spots = [
-        (-36.5, -18.0, 1.1), (-46.0, -18.0, 1.0), (-26.5, -35.0, 1.1), (-72.0, -16.0, 1.2),
-        (17.5, 22.0, 1.0), (24.0, 19.0, 1.1), (-53.0, 55.5, 1.1), (0.5, 98.5, 1.2),
-        (56.0, 44.0, 1.1), (-86.0, -14.0, 1.15),
+        (-36.5, -18.0, 1.1), (-65.5, -18.0, 1.0), (-24.5, -31.5, 1.1), (-72.0, -19.5, 1.2),
+        (26.5, 22.0, 1.0), (24.0, 19.0, 1.1), (-53.0, 55.5, 1.1), (0.5, 98.5, 1.2),
+        (56.0, 44.0, 1.1), (-86.0, -18.5, 1.15),
     ]
     for idx, (bx, by, bsc) in enumerate(bush_spots):
-        hz, _, _ = _raycast_ground_and_cliffs(bx, by, obj_terrain, cliff_objs, z_start=120.0)
-        bz = (hz if hz is not None else terrain_height(bx, by)) - 0.04
+        sample_zs = []
+        for dx, dy in ((0.0, 0.0), (0.6, 0.0), (-0.6, 0.0), (0.0, 0.6), (0.0, -0.6)):
+            hz, _, _ = _raycast_ground_and_cliffs(bx + dx, by + dy, obj_terrain, cliff_objs, z_start=120.0)
+            sample_zs.append(hz if hz is not None else terrain_height(bx + dx, by + dy))
+        bz = min(sample_zs) - 0.10
         build_shared_bush_instance(col_world, stylized_lib, f"Stylized_Bush_{idx+1:02d}", (bx, by, bz), rng.uniform(0, 360), bsc)
 
     # Verify ZERO building/cliff/road/stair/tree collisions before exporting!

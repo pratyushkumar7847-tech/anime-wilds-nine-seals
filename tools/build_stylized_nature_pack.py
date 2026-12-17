@@ -94,11 +94,11 @@ def _export_selected_glb(filepath):
     )
 
 
-def _decimate_obj(obj, target_tris):
+def _decimate_obj(obj, target_tris, min_ratio=0.12):
     tris = sum(max(1, len(p.vertices) - 2) for p in obj.data.polygons)
     if tris <= target_tris or tris == 0:
         return
-    ratio = max(0.12, min(0.95, float(target_tris) / float(tris)))
+    ratio = max(min_ratio, min(0.95, float(target_tris) / float(tris)))
     mod = obj.modifiers.new("Dec", "DECIMATE")
     mod.ratio = ratio
     bpy.context.view_layer.objects.active = obj
@@ -157,13 +157,13 @@ def convert_quaternius_trees():
     """
     tree_specs = [
         # (src_gltf, dst_glb, kind, target_height, bark_tris, leaf_tris, leaf_tex, bark_tex)
-        ("CommonTree_1.gltf", "quaternius_tree_green_01.glb", "green", 6.8, 450, 950, "Leaves_NormalTree_C.png", "Bark_NormalTree.png"),
-        ("CommonTree_3.gltf", "quaternius_tree_green_02.glb", "green", 7.2, 420, 900, "Leaves_NormalTree_C.png", "Bark_NormalTree.png"),
-        ("Pine_1.gltf", "quaternius_pine_01.glb", "pine", 7.4, 420, 680, "Leaf_Pine_C.png", "Bark_NormalTree.png"),
-        ("Pine_2.gltf", "quaternius_pine_02.glb", "pine", 7.6, 420, 680, "Leaf_Pine_C.png", "Bark_NormalTree.png"),
-        ("CommonTree_2.gltf", "quaternius_sakura_01.glb", "sakura", 6.8, 450, 950, "Leaves_NormalTree_C.png", "Bark_NormalTree.png"),
-        ("CommonTree_4.gltf", "quaternius_sakura_02.glb", "sakura", 6.4, 420, 900, "Leaves_NormalTree_C.png", "Bark_NormalTree.png"),
-        ("TwistedTree_1.gltf", "quaternius_sakura_03.glb", "sakura", 7.4, 600, 1100, "Leaves_TwistedTree_C.png", "Bark_TwistedTree.png"),
+        ("CommonTree_1.gltf", "quaternius_tree_green_01.glb", "green", 6.8, 2400, 950, "Leaves_NormalTree_C.png", "Bark_NormalTree.png"),
+        ("CommonTree_3.gltf", "quaternius_tree_green_02.glb", "green", 7.2, 1400, 900, "Leaves_NormalTree_C.png", "Bark_NormalTree.png"),
+        ("Pine_1.gltf", "quaternius_pine_01.glb", "pine", 7.4, 1800, 680, "Leaf_Pine_C.png", "Bark_NormalTree.png"),
+        ("Pine_2.gltf", "quaternius_pine_02.glb", "pine", 7.6, 1700, 680, "Leaf_Pine_C.png", "Bark_NormalTree.png"),
+        ("CommonTree_2.gltf", "quaternius_sakura_01.glb", "sakura", 6.8, 2400, 950, "Leaves_NormalTree_C.png", "Bark_NormalTree.png"),
+        ("CommonTree_4.gltf", "quaternius_sakura_02.glb", "sakura", 6.4, 1900, 900, "Leaves_NormalTree_C.png", "Bark_NormalTree.png"),
+        ("TwistedTree_1.gltf", "quaternius_sakura_03.glb", "sakura", 7.4, 3200, 1100, "Leaves_TwistedTree_C.png", "Bark_TwistedTree.png"),
     ]
 
     for src_name, dst_name, kind, target_h, bark_tris, leaf_tris, leaf_tex_fn, bark_tex_fn in tree_specs:
@@ -214,7 +214,12 @@ def convert_quaternius_trees():
             mname = p.data.materials[0].name.lower() if p.data.materials else ""
             if "bark" in mname:
                 p.name = f"{base_stem}_Bark"
-                _decimate_obj(p, bark_tris)
+                _decimate_obj(p, bark_tris, min_ratio=0.42)
+                bm_b = bmesh.new()
+                bm_b.from_mesh(p.data)
+                bmesh.ops.recalc_face_normals(bm_b, faces=bm_b.faces)
+                bm_b.to_mesh(p.data)
+                bm_b.free()
                 p.data.materials.clear()
                 p.data.materials.append(bark_mat)
             else:
