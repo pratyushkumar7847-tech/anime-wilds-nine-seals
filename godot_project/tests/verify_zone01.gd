@@ -11,6 +11,7 @@ func _initialize() -> void:
 		"res://shaders/anime_distant_mountain.gdshader",
 		"res://shaders/anime_foliage.gdshader",
 		"res://shaders/cosmic_lobby_sky.gdshader",
+		"res://shaders/lobby_hero_breeze.gdshader",
 	]:
 		var sh := load(spath) as Shader
 		if sh == null:
@@ -67,24 +68,96 @@ func _initialize() -> void:
 	var lobby_cam := lobby.get_node_or_null("LobbyCamera") as Camera3D
 	var lobby_bgm := lobby.get_node_or_null("LobbyBGM") as AudioStreamPlayer
 	var lobby_anim := lobby.get_hero_animation_player()
-	var play_btn := lobby.get_node_or_null("LobbyUI/Root/LeftCard/VBox/ActionRow/PlayButton") as Button
-	var settings_btn := lobby.get_node_or_null("LobbyUI/Root/LeftCard/VBox/ActionRow/SettingsButton") as Button
+	var ground_disc := lobby.get_node_or_null("HeroStage/GroundDisc")
+	var ground_ring := lobby.get_node_or_null("HeroStage/GroundRing")
+	if ground_disc != null or ground_ring != null:
+		push_error("HeroLobby must have ZERO ground oval disc or ring under hero feet")
+		quit(1)
+		return
+
+	var hud_group := lobby.get_node_or_null("LobbyUI/Root/HudGroup") as Control
+	var hero_name_lbl := lobby.get_node_or_null("LobbyUI/Root/HudGroup/LeftInfoBlock/HeaderRow/TitleCol/HeroName") as Label
+	var lv_val_lbl := lobby.get_node_or_null("LobbyUI/Root/HudGroup/LeftInfoBlock/LevelRow/LevelValue") as Label
+	var lv_max_lbl := lobby.get_node_or_null("LobbyUI/Root/HudGroup/LeftInfoBlock/LevelRow/LevelMax") as Label
+	var stats_box := lobby.get_node_or_null("LobbyUI/Root/HudGroup/LeftInfoBlock/StatsBox") as VBoxContainer
+	var play_btn := lobby.get_node_or_null("LobbyUI/Root/HudGroup/LeftInfoBlock/ActionRow/PlayButton") as Button
+	var settings_btn := lobby.get_node_or_null("LobbyUI/Root/HudGroup/LeftInfoBlock/ActionRow/SettingsButton") as Button
 	var settings_modal := lobby.get_node_or_null("LobbyUI/Root/SettingsModal") as PanelContainer
 	var key1 := lobby.get_node_or_null("LobbyUI/Root/SettingsModal/VBox/Key1Input") as LineEdit
 	var key2 := lobby.get_node_or_null("LobbyUI/Root/SettingsModal/VBox/Key2Input") as LineEdit
 	var close_btn := lobby.get_node_or_null("LobbyUI/Root/SettingsModal/VBox/ModalButtons/CloseButton") as Button
-	var right_rail := lobby.get_node_or_null("LobbyUI/Root/RightRail") as VBoxContainer
+	var right_rail := lobby.get_node_or_null("LobbyUI/Root/HudGroup/RightRail") as VBoxContainer
+	var hide_ui_btn := lobby.get_node_or_null("LobbyUI/Root/BottomRightControls/HideUIButton") as Button
 
 	if lobby_cam == null or not lobby_cam.current or lobby_bgm == null or lobby_anim == null:
 		push_error("HeroLobby missing LobbyCamera, LobbyBGM, or hero AnimationPlayer")
 		quit(1)
 		return
-	if play_btn == null or settings_btn == null or settings_modal == null or key1 == null or key2 == null or close_btn == null or right_rail == null:
-		push_error("HeroLobby UI missing required PLAY / Settings / RightRail nodes")
+	if not lobby_anim.has_animation("LobbyPose"):
+		push_error("Hero AnimationPlayer missing LobbyPose animation (has: " + str(lobby_anim.get_animation_list()) + ")")
 		quit(1)
 		return
-	if right_rail.get_child_count() < 2:
-		push_error("HeroLobby RightRail missing circular glass icons")
+	if hud_group == null or hero_name_lbl == null or lv_val_lbl == null or lv_max_lbl == null or stats_box == null:
+		push_error("HeroLobby missing HudGroup or LeftInfoBlock nodes")
+		quit(1)
+		return
+	if play_btn == null or settings_btn == null or settings_modal == null or key1 == null or key2 == null or close_btn == null or right_rail == null or hide_ui_btn == null:
+		push_error("HeroLobby UI missing required PLAY / Settings / RightRail / HideUIButton nodes")
+		quit(1)
+		return
+
+	if hero_name_lbl.text != "Raiden":
+		push_error("Expected HeroName 'Raiden', got: " + hero_name_lbl.text)
+		quit(1)
+		return
+	var lv_full := (lv_val_lbl.text + lv_max_lbl.text).strip_edges()
+	if lv_full != "Lv. 90 / 90":
+		push_error("Expected level text 'Lv. 90 / 90', got: " + lv_full)
+		quit(1)
+		return
+	var stat_texts: Array[String] = []
+	for lbl in stats_box.find_children("*", "Label", true, false):
+		stat_texts.append((lbl as Label).text)
+	for req_stat in ["HP", "ATK", "DEF", "Energy Regen", "Crit. Rate", "Crit. DMG"]:
+		if not (req_stat in stat_texts):
+			push_error("LeftInfoBlock StatsBox missing stat: " + req_stat)
+			quit(1)
+			return
+	if play_btn.text != "PLAY" or settings_btn.text != "Settings":
+		push_error("Unexpected PLAY/Settings button labels")
+		quit(1)
+		return
+
+	if right_rail.get_child_count() != 4:
+		push_error("HeroLobby RightRail must have 4 slots (01-04), got " + str(right_rail.get_child_count()))
+		quit(1)
+		return
+	var slot_01 := right_rail.get_child(0)
+	var portrait_tex := slot_01.call("get_portrait_texture") as Texture2D
+	if portrait_tex == null or not ("hero_sakura_portrait.png" in portrait_tex.resource_path):
+		push_error("RightRail slot 01 missing hero_sakura_portrait.png texture")
+		quit(1)
+		return
+	for s_i in range(4):
+		var expected_idx := "0%d" % (s_i + 1)
+		if str(right_rail.get_child(s_i).get("slot_index")) != expected_idx:
+			push_error("RightRail slot %d missing index %s" % [s_i, expected_idx])
+			quit(1)
+			return
+
+	# Verify Hide UI eye button toggles lobby UI visibility cleanly
+	hide_ui_btn.pressed.emit()
+	for _i in 20:
+		await process_frame
+	if not lobby.is_ui_hidden() or hud_group.visible:
+		push_error("HideUIButton failed to hide lobby HudGroup")
+		quit(1)
+		return
+	hide_ui_btn.pressed.emit()
+	for _i in 20:
+		await process_frame
+	if lobby.is_ui_hidden() or not hud_group.visible:
+		push_error("HideUIButton failed to restore lobby HudGroup")
 		quit(1)
 		return
 
@@ -100,7 +173,7 @@ func _initialize() -> void:
 		return
 	close_btn.pressed.emit()
 	await process_frame
-	print("[LOBBY OK] hero_anim=", lobby_anim.current_animation, " rail_icons=", right_rail.get_child_count(), " settings_modal=verified")
+	print("[LOBBY OK] hero=", hero_name_lbl.text, " anim=", lobby_anim.current_animation, " portrait=", portrait_tex.resource_path, " rail_slots=4 hide_ui=verified settings_modal=verified")
 
 	# Click PLAY and verify transition into Zone01_Full.tscn
 	play_btn.pressed.emit()

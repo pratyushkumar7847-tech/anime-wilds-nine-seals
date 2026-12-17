@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
-Rig, rescale (~1.98 m), relax rest pose, and bake 5 looping humanoid animations
-(Idle, Walk, Run, Jump, Sit) for godot_project/assets/characters/hero_sakura_player.glb.
+Rig, rescale (~1.98 m), relax rest pose, and bake 7 looping humanoid animations
+(Idle, Walk, Run, Jump, Sit, Climb, LobbyPose) for godot_project/assets/characters/hero_sakura_player.glb.
 
 Run via Blender:
   blender -b --python tools/rig_hero_sakura.py -- \
@@ -637,12 +637,63 @@ def author_animations(arm_obj: bpy.types.Object) -> None:
             set_bone_pose(pb, f"upper_arm.{side}", (arm_x, 0.0, sgn * (-2.0)))
             set_bone_pose(pb, f"forearm.{side}", (elbow_x, 0.0, 0.0))
 
+    # 7. LobbyPose (120 frames = 4.0s living contrapposto showcase + gentle breeze)
+    def pose_lobby(pb, u: float):
+        a = 2.0 * math.pi * u
+        b = math.sin(a)                  # 4.0s chest breathing
+        w0 = math.sin(a + 0.45)          # lower body / skirt / hip breeze wave
+        w1 = math.sin(a - 0.35)          # torso wave
+        w2 = math.sin(a - 0.95)          # shoulder / chest wave
+        w3 = math.sin(a - 1.55)          # forearm / sleeve / head wave
+        w4 = math.sin(2.0 * a - 0.60)    # subtle secondary silk/hair shimmer
+
+        # Relaxed contrapposto: hips shifted +X 0.03m, subtle ~3 deg roll, tiny breath sway
+        set_bone_pose(
+            pb,
+            "hips",
+            (-1.2 + 0.4 * b, -3.5 + 0.6 * w0, 3.0 + 0.6 * w0),
+            (0.030 + 0.004 * w0, -0.008 + 0.003 * b, 0.002 * w1),
+        )
+        # Counter-tilted spine & chest with 4.0s breathing
+        set_bone_pose(pb, "spine", (0.8 + 1.1 * b, 2.0 + 0.5 * w1, -2.2 + 0.5 * w1))
+        set_bone_pose(pb, "chest", (1.2 + 1.5 * b, 1.8 + 0.7 * w2, -1.8 + 0.6 * w2))
+        set_bone_pose(pb, "neck", (-0.6 - 0.6 * b, 1.2 + 0.4 * w2, 0.8 + 0.4 * w3))
+        # Calm regal head tilt (~4 deg yaw, ~2 deg tilt) + gentle breeze wave
+        set_bone_pose(
+            pb,
+            "head",
+            (-1.0 - 0.9 * b + 0.7 * w3, 4.0 + 1.1 * w3, 2.0 + 0.8 * math.cos(a - 1.2) + 0.35 * w4),
+        )
+
+        # Planted screen-left leg (R, +X) bearing weight
+        set_bone_pose(pb, "thigh.R", (-1.5 + 0.4 * w0, -1.5, -2.2))
+        set_bone_pose(pb, "shin.R", (-3.0, 0.0, 0.0))
+        set_bone_pose(pb, "foot.R", (4.5, 0.0, 0.0))
+
+        # Relaxed right knee (L, -X, viewer's right / anatomical right) slightly forward
+        set_bone_pose(pb, "thigh.L", (11.5 + 0.6 * w0, 2.5, -3.5))
+        set_bone_pose(pb, "shin.L", (-16.5 - 0.5 * w0, 0.0, 0.0))
+        set_bone_pose(pb, "foot.L", (5.0, 0.0, 0.0))
+
+        # Poised asymmetric arm R (+X, screen-left): elbow gently out to clear skirt, hand poised near waist/obi
+        set_bone_pose(pb, "shoulder.R", (0.5 + 0.7 * b, 0.0, 2.5 + 0.6 * w2))
+        set_bone_pose(pb, "upper_arm.R", (9.0 + 1.3 * b, -3.5, -10.5 - 0.9 * w2))
+        set_bone_pose(pb, "forearm.R", (46.0 + 1.8 * b + 1.1 * w3, -5.0, 25.0 + 1.0 * w3))
+        set_bone_pose(pb, "hand.R", (9.0 + 1.6 * w3 + 0.6 * w4, 5.0, 8.0 + 0.9 * w3))
+
+        # Opposite arm L (-X, screen-right): relaxed slightly outward with gently curved wrist/hand + breeze sway
+        set_bone_pose(pb, "shoulder.L", (-0.8 + 0.7 * b, 0.0, -2.2 + 0.6 * w2))
+        set_bone_pose(pb, "upper_arm.L", (3.5 + 1.2 * b + 1.0 * w2, 2.5, 6.5 + 1.5 * w2))
+        set_bone_pose(pb, "forearm.L", (14.0 + 1.5 * b + 1.4 * w3, 4.0, -3.5 + 1.1 * w3))
+        set_bone_pose(pb, "hand.L", (8.0 + 1.9 * w3 + 0.7 * w4, -4.5, -5.5 + 1.2 * w3))
+
     make_action(arm_obj, "Idle", 60, pose_idle)
     make_action(arm_obj, "Walk", 32, pose_walk)
     make_action(arm_obj, "Run", 20, pose_run)
     make_action(arm_obj, "Jump", 24, pose_jump)
     make_action(arm_obj, "Sit", 48, pose_sit)
     make_action(arm_obj, "Climb", 28, pose_climb)
+    make_action(arm_obj, "LobbyPose", 120, pose_lobby)
 
     clear_pose(arm_obj)
     bpy.ops.object.mode_set(mode="OBJECT")
@@ -746,6 +797,105 @@ def render_pose_preview(arm_obj: bpy.types.Object, action_name: str, frame: int,
         tr.mute = False
 
 
+def _srgb_hex_to_linear(hex_str: str) -> tuple[float, float, float, float]:
+    h = hex_str.lstrip("#")
+    vals = []
+    for idx in (0, 2, 4):
+        c = int(h[idx : idx + 2], 16) / 255.0
+        lin = c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+        vals.append(lin)
+    return (vals[0], vals[1], vals[2], 1.0)
+
+
+def render_lobby_studio_shot(
+    arm_obj: bpy.types.Object,
+    action_name: str,
+    frame: int,
+    out_png: str,
+    res_x: int,
+    res_y: int,
+    cam_loc: Vector,
+    target: Vector,
+    lens: float,
+    bg_hex: str = "#14182B",
+) -> None:
+    scene = bpy.context.scene
+    act = bpy.data.actions[action_name]
+    arm_obj.animation_data_create()
+    for tr in arm_obj.animation_data.nla_tracks:
+        tr.mute = True
+    arm_obj.animation_data.action = act
+    scene.frame_set(frame)
+    bpy.context.view_layer.update()
+
+    world = bpy.data.worlds.new("LobbyStudioWorld")
+    scene.world = world
+    world.use_nodes = True
+    bg = world.node_tree.nodes.get("Background")
+    if bg:
+        bg.inputs["Color"].default_value = _srgb_hex_to_linear(bg_hex)
+        bg.inputs["Strength"].default_value = 1.0
+
+    # 1. Soft front-left key light (smooth face lighting, no harsh shadow ridge or blow-out)
+    key_data = bpy.data.lights.new("StudioKey", type="AREA")
+    key_data.energy = 72.0
+    key_data.size = 3.2
+    key_data.color = (1.0, 0.957, 0.910)  # #FFF4E8
+    key = bpy.data.objects.new("StudioKey", key_data)
+    key.location = Vector((-1.05, 2.60, 2.25))
+    key.rotation_euler = (Vector((0.0, 0.0, 1.50)) - key.location).to_track_quat("-Z", "Y").to_euler()
+    bpy.context.collection.objects.link(key)
+
+    # 2. Cool fill light from right
+    fill_data = bpy.data.lights.new("StudioFill", type="AREA")
+    fill_data.energy = 44.0
+    fill_data.size = 3.5
+    fill_data.color = (0.608, 0.706, 1.0)  # #9BB4FF
+    fill = bpy.data.objects.new("StudioFill", fill_data)
+    fill.location = Vector((1.75, 2.35, 1.80))
+    fill.rotation_euler = (Vector((0.0, 0.0, 1.42)) - fill.location).to_track_quat("-Z", "Y").to_euler()
+    bpy.context.collection.objects.link(fill)
+
+    # 3. Gentle violet rim light behind shoulders
+    rim_data = bpy.data.lights.new("StudioRim", type="AREA")
+    rim_data.energy = 90.0
+    rim_data.size = 2.0
+    rim_data.color = (0.780, 0.702, 1.0)  # #C7B3FF
+    rim = bpy.data.objects.new("StudioRim", rim_data)
+    rim.location = Vector((1.25, -1.75, 2.15))
+    rim.rotation_euler = (Vector((0.0, 0.0, 1.55)) - rim.location).to_track_quat("-Z", "Y").to_euler()
+    bpy.context.collection.objects.link(rim)
+
+    cam_data = bpy.data.cameras.new("StudioCam")
+    cam_data.lens = lens
+    cam = bpy.data.objects.new("StudioCam", cam_data)
+    bpy.context.collection.objects.link(cam)
+    cam.location = cam_loc
+    cam.rotation_euler = (target - cam_loc).to_track_quat("-Z", "Y").to_euler()
+    scene.camera = cam
+
+    prev_vt = scene.view_settings.view_transform
+    scene.view_settings.view_transform = "Standard"
+    scene.render.engine = "CYCLES"
+    scene.cycles.samples = 64 if res_x <= 512 else 40
+    scene.cycles.use_denoising = False
+    scene.render.resolution_x = res_x
+    scene.render.resolution_y = res_y
+    scene.render.image_settings.file_format = "PNG"
+    scene.render.image_settings.color_mode = "RGBA"
+    os.makedirs(os.path.dirname(os.path.abspath(out_png)), exist_ok=True)
+    scene.render.filepath = os.path.abspath(out_png)
+    bpy.ops.render.render(write_still=True)
+
+    scene.view_settings.view_transform = prev_vt
+    for tmp in (key, fill, rim, cam):
+        bpy.data.objects.remove(tmp, do_unlink=True)
+    bpy.data.worlds.remove(world, do_unlink=True)
+    arm_obj.animation_data.action = None
+    for tr in arm_obj.animation_data.nla_tracks:
+        tr.mute = False
+
+
 def main():
     args = parse_args()
     mesh_obj, scale_factor = import_base_mesh(args.input)
@@ -763,8 +913,33 @@ def main():
 
     if args.render_previews:
         os.makedirs("previews", exist_ok=True)
-        render_pose_preview(arm_obj, "Climb", 7, "previews/hero_rig_climb.png")
-        print("[PREVIEWS OK] rendered previews/hero_rig_climb.png")
+        # 1. LobbyPose 16:9 studio preview (no ground disc, framed from mid-thigh/boots to headroom above hairpin)
+        render_lobby_studio_shot(
+            arm_obj=arm_obj,
+            action_name="LobbyPose",
+            frame=30,
+            out_png="previews/hero_lobby_pose.png",
+            res_x=1280,
+            res_y=720,
+            cam_loc=Vector((0.12, 3.05, 1.38)),
+            target=Vector((0.12, 0.0, 1.29)),
+            lens=36.0,
+            bg_hex="#14182B",
+        )
+        # 2. Crisp 256x256 character portrait thumbnail (collarbone/shoulders to above crescent hairpin)
+        render_lobby_studio_shot(
+            arm_obj=arm_obj,
+            action_name="LobbyPose",
+            frame=30,
+            out_png="godot_project/assets/ui/hero_sakura_portrait.png",
+            res_x=256,
+            res_y=256,
+            cam_loc=Vector((0.02, 1.18, 1.72)),
+            target=Vector((0.02, 0.02, 1.66)),
+            lens=66.0,
+            bg_hex="#14182B",
+        )
+        print("[PREVIEWS OK] rendered previews/hero_lobby_pose.png and godot_project/assets/ui/hero_sakura_portrait.png")
 
 
 if __name__ == "__main__":
