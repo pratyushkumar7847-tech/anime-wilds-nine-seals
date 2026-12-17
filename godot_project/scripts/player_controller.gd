@@ -282,9 +282,9 @@ func _try_step_up(move_dir: Vector3, horiz_speed: float, delta: float) -> void:
 	if space == null:
 		return
 	var best_rise := 0.0
-	for probe_fwd in [0.32, 0.46, maxf(step_dist + 0.44, 0.56)]:
-		var probe_origin := global_position + up_motion + move_dir * probe_fwd + Vector3(0.0, 0.08, 0.0)
-		var probe_end := probe_origin - Vector3(0.0, max_step_height + 0.12, 0.0)
+	for probe_fwd: float in [0.32, 0.46, maxf(step_dist + 0.44, 0.56)]:
+		var probe_origin: Vector3 = global_position + up_motion + move_dir * probe_fwd + Vector3(0.0, 0.08, 0.0)
+		var probe_end: Vector3 = probe_origin - Vector3(0.0, max_step_height + 0.12, 0.0)
 		var query := PhysicsRayQueryParameters3D.create(probe_origin, probe_end)
 		query.exclude = [get_rid()]
 		var hit := space.intersect_ray(query)
