@@ -147,17 +147,15 @@ func _initialize() -> void:
 
 	# Verify Hide UI eye button toggles lobby UI visibility cleanly
 	hide_ui_btn.pressed.emit()
-	for _i in 20:
-		await process_frame
+	await create_timer(0.32).timeout
 	if not lobby.is_ui_hidden() or hud_group.visible:
-		push_error("HideUIButton failed to hide lobby HudGroup")
+		push_error("HideUIButton failed to hide lobby HudGroup (hidden=%s visible=%s)" % [lobby.is_ui_hidden(), hud_group.visible])
 		quit(1)
 		return
 	hide_ui_btn.pressed.emit()
-	for _i in 20:
-		await process_frame
+	await create_timer(0.32).timeout
 	if lobby.is_ui_hidden() or not hud_group.visible:
-		push_error("HideUIButton failed to restore lobby HudGroup")
+		push_error("HideUIButton failed to restore lobby HudGroup (hidden=%s visible=%s)" % [lobby.is_ui_hidden(), hud_group.visible])
 		quit(1)
 		return
 
