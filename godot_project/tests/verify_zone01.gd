@@ -51,7 +51,7 @@ func _initialize() -> void:
 		quit(1)
 		return
 
-	# 2a. Verify playable hero_sakura_player.glb visual mesh, height (~1.68m), ground alignment, and shadow off
+	# 2a. Verify playable hero_sakura_player.glb visual mesh, height (~1.98m), ground alignment, shadow off, and 5 animations
 	var visual_root := player.get_node_or_null("VisualRoot") as Node3D
 	if visual_root == null or visual_root.get_child_count() == 0:
 		push_error("Player/VisualRoot missing hero character model")
@@ -80,15 +80,46 @@ func _initialize() -> void:
 		hero_min_y = minf(hero_min_y, aabb.position.y)
 		hero_max_y = maxf(hero_max_y, aabb.position.y + aabb.size.y)
 	var hero_height := hero_max_y - hero_min_y
-	if hero_height < 1.4 or hero_height > 1.95 or absf(hero_min_y) > 0.08:
+	if hero_height < 1.90 or hero_height > 2.06 or absf(hero_min_y) > 0.08:
 		push_error("Unexpected hero dimensions in VisualRoot: min_y=" + str(hero_min_y) + " height=" + str(hero_height))
 		quit(1)
 		return
-	print("[HERO OK] meshes=", hero_meshes.size(), " min_y=", snappedf(hero_min_y, 0.001), " height=", snappedf(hero_height, 0.001))
 
-	# Verify no "ENTER" prompt button exists on HUD
+	var anim_nodes := visual_root.find_children("*", "AnimationPlayer", true, false)
+	if anim_nodes.is_empty():
+		push_error("No AnimationPlayer found under Player/VisualRoot")
+		quit(1)
+		return
+	var anim_player := anim_nodes[0] as AnimationPlayer
+	var required_anims := ["Idle", "Walk", "Run", "Jump", "Sit"]
+	for aname in required_anims:
+		if not anim_player.has_animation(aname):
+			push_error("AnimationPlayer missing required animation: " + aname + " (has: " + str(anim_player.get_animation_list()) + ")")
+			quit(1)
+			return
+	print("[HERO OK] meshes=", hero_meshes.size(), " min_y=", snappedf(hero_min_y, 0.001), " height=", snappedf(hero_height, 0.001), " anims=", anim_player.get_animation_list())
+
+	# Verify no "ENTER" prompt button exists on HUD, and verify SitButton toggle
 	if hud.get_node_or_null("TouchLayer/InteractButton") != null:
 		push_error("Legacy InteractButton ENTER prompt still exists on MobileHUD")
+		quit(1)
+		return
+
+	var sit_btn := hud.get_node_or_null("TouchLayer/SitButton") as Button
+	if sit_btn == null or sit_btn.text != "Sit":
+		push_error("SitButton missing or wrong initial text on MobileHUD")
+		quit(1)
+		return
+	sit_btn.pressed.emit()
+	await physics_frame
+	if not player.is_sitting or sit_btn.text != "Stand":
+		push_error("SitButton failed to toggle Sit state")
+		quit(1)
+		return
+	sit_btn.pressed.emit()
+	await physics_frame
+	if player.is_sitting or sit_btn.text != "Sit":
+		push_error("SitButton failed to toggle back to Stand state")
 		quit(1)
 		return
 

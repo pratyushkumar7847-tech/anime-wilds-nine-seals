@@ -19,6 +19,7 @@ var _joy_radius: float = 78.0
 @onready var sprint_btn: Button = $TouchLayer/SprintButton
 
 var window_btn: Button = null
+var sit_btn: Button = null
 
 
 func _ready() -> void:
@@ -33,6 +34,9 @@ func _ready() -> void:
 			_player.set_sprint(on)
 	)
 	_create_window_button()
+	_create_sit_button()
+	if _player:
+		_player.sit_state_changed.connect(_on_sit_state_changed)
 	_reposition_joystick()
 	get_viewport().size_changed.connect(_reposition_joystick)
 
@@ -57,6 +61,41 @@ func _create_window_button() -> void:
 		window_toggle_pressed.emit()
 	)
 	touch_layer.add_child(window_btn)
+
+
+func _create_sit_button() -> void:
+	sit_btn = Button.new()
+	sit_btn.name = "SitButton"
+	sit_btn.text = "Sit"
+	sit_btn.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	sit_btn.offset_left = -334.0
+	sit_btn.offset_top = -98.0
+	sit_btn.offset_right = -256.0
+	sit_btn.offset_bottom = -36.0
+	var style_normal := StyleBoxFlat.new()
+	style_normal.bg_color = Color(0.10, 0.14, 0.22, 0.64)
+	style_normal.set_border_width_all(2)
+	style_normal.border_color = Color(0.95, 0.84, 0.58, 0.85)
+	style_normal.set_corner_radius_all(24)
+	sit_btn.add_theme_stylebox_override("normal", style_normal)
+
+	var style_pressed := StyleBoxFlat.new()
+	style_pressed.bg_color = Color(0.76, 0.54, 0.18, 0.85)
+	style_pressed.set_border_width_all(2)
+	style_pressed.border_color = Color(1.0, 0.92, 0.70, 0.98)
+	style_pressed.set_corner_radius_all(24)
+	sit_btn.add_theme_stylebox_override("pressed", style_pressed)
+
+	sit_btn.pressed.connect(func():
+		if _player:
+			_player.toggle_sit()
+	)
+	touch_layer.add_child(sit_btn)
+
+
+func _on_sit_state_changed(sitting: bool) -> void:
+	if sit_btn:
+		sit_btn.text = "Stand" if sitting else "Sit"
 
 
 func set_window_toggle_visible(vis: bool, windows_open: bool = false) -> void:

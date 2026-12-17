@@ -35,8 +35,8 @@ adjustment_saturation = 1.08
 adjustment_contrast = 1.07
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_player"]
-radius = 0.36
-height = 1.75
+radius = 0.4
+height = 2.02
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_btn"]
 bg_color = Color(0.10, 0.14, 0.22, 0.62)
@@ -167,7 +167,7 @@ transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, -24, 2.2, 0)
 script = ExtResource("3_player")
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="Player"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.88, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.01, 0)
 shape = SubResource("CapsuleShape3D_player")
 
 [node name="VisualRoot" type="Node3D" parent="Player"]
@@ -175,7 +175,7 @@ shape = SubResource("CapsuleShape3D_player")
 [node name="HeroSakura" parent="Player/VisualRoot" instance=ExtResource("8_hero")]
 
 [node name="CameraPivot" type="Node3D" parent="Player"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.55, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.82, 0)
 
 [node name="SpringArm3D" type="SpringArm3D" parent="Player/CameraPivot"]
 spring_length = 6.2
