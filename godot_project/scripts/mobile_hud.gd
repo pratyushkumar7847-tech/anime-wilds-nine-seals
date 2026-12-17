@@ -178,14 +178,14 @@ func _on_sit_state_changed(sitting: bool) -> void:
 
 
 func _on_stair_proximity_changed(near_stair: bool) -> void:
-	var should_show := near_stair or (_player != null and _player.is_stair_climbing())
+	var should_show: bool = near_stair or (_player != null and _player.is_stair_climbing())
 	set_climb_button_visible(should_show)
 
 
 func _on_stair_climb_mode_changed(climbing: bool) -> void:
 	if climb_btn:
 		climb_btn.set_active_glow(climbing, climbing, climbing)
-	var should_show := climbing or (_player != null and _player.is_near_stair())
+	var should_show: bool = climbing or (_player != null and _player.is_near_stair())
 	set_climb_button_visible(should_show)
 
 

@@ -193,7 +193,8 @@ func _initialize() -> void:
 		quit(1)
 		return
 	var lobby_cloth := lobby_skel_nodes[0]
-	if lobby_cloth.get_script() != HeroClothPhysics or int(lobby_cloth.call("get_chain_count")) != 11 or int(lobby_cloth.call("get_secondary_bone_count")) != 29:
+	var cloth_script := load("res://scripts/hero_cloth_physics.gd") as Script
+	if lobby_cloth.get_script() != cloth_script or int(lobby_cloth.call("get_chain_count")) != 11 or int(lobby_cloth.call("get_secondary_bone_count")) != 29:
 		push_error("HeroLobby Skeleton3D missing HeroClothPhysics with 11 chains / 29 secondary bones")
 		quit(1)
 		return
@@ -311,7 +312,8 @@ func _initialize() -> void:
 
 	# Verify HeroClothPhysics (11 chains / 29 bones), <=4 bone weights, and hero_dynamic_cloth.gdshader in Zone01_Full
 	var zone_cloth := player.get_cloth_physics()
-	if zone_cloth == null or zone_cloth.get_script() != HeroClothPhysics or int(zone_cloth.call("get_chain_count")) != 11 or int(zone_cloth.call("get_secondary_bone_count")) != 29:
+	var zone_cloth_script := load("res://scripts/hero_cloth_physics.gd") as Script
+	if zone_cloth == null or zone_cloth.get_script() != zone_cloth_script or int(zone_cloth.call("get_chain_count")) != 11 or int(zone_cloth.call("get_secondary_bone_count")) != 29:
 		push_error("Zone01_Full Player Skeleton3D missing HeroClothPhysics with 11 chains / 29 secondary bones")
 		quit(1)
 		return

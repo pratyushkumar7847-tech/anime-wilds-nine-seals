@@ -334,8 +334,9 @@ static func attach_to_hero(hero_root: Node3D, track_node: Node3D, cloth_shader: 
 	var skel := skel_nodes[0] as Skeleton3D
 	if skel == null:
 		return null
-	if skel.get_script() != HeroClothPhysics:
-		skel.set_script(HeroClothPhysics)
+	var cloth_script := load("res://scripts/hero_cloth_physics.gd") as Script
+	if cloth_script != null and skel.get_script() != cloth_script:
+		skel.set_script(cloth_script)
 	skel.call("initialize_cloth_physics", track_node, mats)
 	return skel
 
@@ -571,13 +572,13 @@ func _process(delta: float) -> void:
 			var q_rest: Quaternion = ch["rest_quats"][k]
 			var l_axis: Vector3 = local_axes[k]
 
-			var desired_w := (particles[k + 1] - particles[k])
+			var desired_w: Vector3 = (particles[k + 1] as Vector3) - (particles[k] as Vector3)
 			if desired_w.length_squared() < 1e-6:
 				continue
 			desired_w = desired_w.normalized()
 
-			var v_from := (r_loc.basis * l_axis).normalized()
-			var v_to := (cur_parent_world.basis.inverse() * desired_w).normalized()
+			var v_from: Vector3 = (r_loc.basis * l_axis).normalized()
+			var v_to: Vector3 = (cur_parent_world.basis.inverse() * desired_w).normalized()
 			var q_delta := Quaternion(v_from, v_to)
 			var pose_rot := (q_delta * q_rest).normalized()
 			set_bone_pose_rotation(b_idx, pose_rot)
