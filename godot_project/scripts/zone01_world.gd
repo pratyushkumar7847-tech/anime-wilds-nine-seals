@@ -84,7 +84,7 @@ func _build_lightweight_interior_vista() -> void:
 
 	var mat_sea := StandardMaterial3D.new()
 	mat_sea.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat_sea.albedo_color = Color(0.14, 0.70, 0.80)
+	mat_sea.albedo_color = Color(0.059, 0.420, 0.549)
 
 	var mat_hill := StandardMaterial3D.new()
 	mat_hill.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -182,7 +182,10 @@ func _prepare_exterior_collisions_and_shaders() -> void:
 			mi.material_override = mist_mat
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			continue
-		# Skip decorative foliage/canopies/lanterns/shide for collision & shadow casting to keep Android smooth
+		# Skip distant horizon mountains/islands and decorative foliage/canopies/lanterns for collision & shadow casting to keep Android smooth
+		if "distant" in nm:
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			continue
 		if "canopy" in nm or "needles" in nm or "lantern" in nm or "shide" in nm or "shimenawa" in nm or "brass" in nm or "planter" in nm:
 			if "lantern" in nm or "shide" in nm or "shimenawa" in nm or "brass" in nm or "planter" in nm:
 				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -557,7 +560,7 @@ func _exit_to_exterior(_portal: DoorPortal) -> void:
 		world_env.environment = _exterior_env
 	get_viewport().msaa_3d = Viewport.MSAA_2X
 	if player_cam:
-		player_cam.far = 280.0
+		player_cam.far = 750.0
 	if player_spring:
 		player_spring.spring_length = 6.2
 	for gp in [sakura_petals, waterfall_mist]:

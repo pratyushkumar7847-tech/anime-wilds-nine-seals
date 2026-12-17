@@ -183,7 +183,7 @@ margin = 0.25
 [node name="Camera3D" type="Camera3D" parent="Player/CameraPivot/SpringArm3D"]
 current = true
 fov = 62.0
-far = 280.0
+far = 750.0
 
 [node name="MobileHUD" type="CanvasLayer" parent="."]
 script = ExtResource("4_hud")

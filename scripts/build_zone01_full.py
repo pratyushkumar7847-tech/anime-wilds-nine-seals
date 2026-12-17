@@ -110,14 +110,14 @@ def terrain_height(x, y):
     z_west = z_west * (1.0 - mansion_m) + 9.50 * mansion_m
 
     rim_w = 1.0 - smoothstep(-132.0, -108.0, x)
-    z_west += rim_w * (_terrace_steps(16.0 + n1 * 3.0 + n2 * 2.0, step_h=6.5, sharpness=0.35))
+    z_west += rim_w * (_terrace_steps(18.0 + n1 * 3.0 + n2 * 2.0, step_h=6.8, sharpness=0.22))
 
     z = max(z, -3.4 * (1.0 - west_land) + z_west * west_land)
 
-    # 2. North & North-West Towering Stepped Coastal Waterfall Cliffs (+25m to +36m)
+    # 2. North & North-West Towering Stepped Coastal Waterfall Cliffs (+25m to +40m)
     cliff_n = smoothstep(42.0, 62.0, wy) * (1.0 - smoothstep(42.0, 82.0, wx))
-    raw_n = 10.5 + smoothstep(54.0, 84.0, y) * 16.5 + smoothstep(94.0, 125.0, y) * 8.0 + n1 * 2.0 + n2 * 1.2
-    z_cliff_n = _terrace_steps(raw_n, step_h=7.2, sharpness=0.34)
+    raw_n = 10.5 + smoothstep(54.0, 84.0, y) * 18.0 + smoothstep(94.0, 125.0, y) * 9.5 + n1 * 2.0 + n2 * 1.2
+    z_cliff_n = _terrace_steps(raw_n, step_h=7.4, sharpness=0.22)
     gorge_dist = abs(x + 28.0)
     gorge_m = 1.0 - smoothstep(8.5, 20.5, gorge_dist)
     if gorge_m > 0.01 and y > 36.0:
@@ -130,7 +130,7 @@ def terrain_height(x, y):
     z = z * (1.0 - overlook_m) + 10.50 * overlook_m
     # Iconic NE spire rock peak (ref 04 & 05)
     peak_m = box_mask(wx, wy, -10.0, 16.0, 84.0, 118.0, feather=9.0)
-    z_peak = _terrace_steps(29.0 + n1 * 2.5, step_h=6.8, sharpness=0.32)
+    z_peak = _terrace_steps(31.0 + n1 * 2.5, step_h=7.0, sharpness=0.22)
     z = max(z, z_peak * peak_m - 3.4 * (1.0 - peak_m))
 
     # 3. East Cliff Shrine Island Promontory + Land Causeway to Overlook Stairs (Y=20..39)
@@ -138,14 +138,21 @@ def terrain_height(x, y):
     shrine_shore = box_mask(x, y, 14.5, 38.0, -10.0, 24.0, feather=3.5)
     overlook_approach = box_mask(x, y, 17.0, 27.0, 18.0, 39.5, feather=3.2)
     island_m = max(island_m, shrine_shore, overlook_approach)
-    z_isl = 2.15 + _terrace_steps(smoothstep(36.0, 56.0, x) * 6.5 + smoothstep(22.0, 38.0, y) * 2.2, step_h=3.2, sharpness=0.34) + n1 * 0.4
+    z_isl = 2.15 + _terrace_steps(smoothstep(36.0, 56.0, x) * 6.5 + smoothstep(22.0, 38.0, y) * 2.2, step_h=3.2, sharpness=0.22) + n1 * 0.4
     land_m = max(box_mask(x, y, 14.0, 38.0, -10.0, 24.0, feather=3.5), overlook_approach)
     z_isl = z_isl * (1.0 - land_m) + 2.15 * land_m
     z = max(z, z_isl * island_m - 3.4 * (1.0 - island_m))
 
+    # Keep Overlook Stairway corridor strictly below stair slope so terrain never pokes through steps
+    stair_corr = box_mask(x, y, 19.2, 24.8, 38.0, 54.0, feather=1.8)
+    if stair_corr > 0.01:
+        t_st = max(0.0, min(1.0, (y - 38.0) / 16.0))
+        stair_cap = 2.15 + (10.50 - 2.15) * t_st - 0.35
+        z = min(z, z * (1.0 - stair_corr) + stair_cap * stair_corr)
+
     # 4. South-East Sea Cave Coastal Headland
     se_cliff = box_mask(wx, wy, 48.0, 118.0, -122.0, -48.0, feather=11.0)
-    z_se = _terrace_steps(16.0 + n1 * 2.5 + n2 * 1.2, step_h=5.5, sharpness=0.34)
+    z_se = _terrace_steps(18.0 + n1 * 2.5 + n2 * 1.2, step_h=5.5, sharpness=0.22)
     cave_ch = box_mask(x, y, 50.0, 68.0, -68.0, -36.0, feather=3.5)
     z_se = z_se * (1.0 - cave_ch) - 2.0 * cave_ch
     z = max(z, z_se * se_cliff - 3.4 * (1.0 - se_cliff))
@@ -168,8 +175,8 @@ def is_cobblestone_road(x, y):
     # Wide North Plaza connecting Main Street -> Dormitory, House 03 & Grand Stairs
     if -62.0 <= x <= -34.0 and 0.0 <= y <= 26.0:
         return True
-    # Wide South Village Street (connecting Blacksmith & Houses 05..12)
-    if -58.5 <= x <= -41.5 and -83.0 <= y <= 26.0:
+    # Wide South Village Street (connecting Blacksmith & Houses 05..12, 15)
+    if -58.5 <= x <= -41.5 and -85.0 <= y <= 26.0:
         return True
     # Cross walkways connecting Harbour Quay to Main Street & South Street
     if -42.5 <= x <= -28.0 and -28.0 <= y <= -20.0:
@@ -219,7 +226,7 @@ def build_280m_terrain_and_water(col, mats):
                 f.material_index = 3
             elif cz < 0.75:
                 f.material_index = 2
-            elif nz < 0.62 or cz > 25.5:
+            elif nz < 0.58:
                 f.material_index = 1
             else:
                 f.material_index = 0
@@ -262,9 +269,36 @@ def build_280m_terrain_and_water(col, mats):
         add_cylinder(bm_crys, (cx, cy, cz), (cx, cy, cz + h), 0.55, 0.08, segments=5)
     finish_bmesh(bm_crys, "Zone01_SeaCave_Runes", col, mat=mats["seal_rune"])
 
-    # Water Plane (280m x 280m at Z=0.0) + Upper Plunge Pools
+    # Expanded Ocean Surface (subdivided 16x16 inner harbour + 1060m horizon skirt) + Upper Plunge Pools
     bm_water = bmesh.new()
-    add_box(bm_water, (0.0, 0.0, -0.05), (280.0, 280.0, 0.10))
+    wn = 16
+    whalf = 140.0
+    wstep = (2.0 * whalf) / wn
+    wgrid = []
+    for wi in range(wn + 1):
+        wrow = []
+        wx = -whalf + wi * wstep
+        for wj in range(wn + 1):
+            wy = -whalf + wj * wstep
+            wrow.append(bm_water.verts.new((wx, wy, 0.0)))
+        wgrid.append(wrow)
+    for wi in range(wn):
+        for wj in range(wn):
+            bm_water.faces.new([wgrid[wi][wj], wgrid[wi + 1][wj], wgrid[wi + 1][wj + 1], wgrid[wi][wj + 1]])
+
+    # Outer horizon water strips extending out to X[-520, +620], Y[-560, +560] seamlessly around [-140, +140]
+    for ox0, ox1, oy0, oy1 in [
+        (140.0, 620.0, -560.0, 560.0),
+        (-520.0, -140.0, -560.0, 560.0),
+        (-140.0, 140.0, 140.0, 560.0),
+        (-140.0, 140.0, -560.0, -140.0),
+    ]:
+        ov0 = bm_water.verts.new((ox0, oy0, 0.0))
+        ov1 = bm_water.verts.new((ox1, oy0, 0.0))
+        ov2 = bm_water.verts.new((ox1, oy1, 0.0))
+        ov3 = bm_water.verts.new((ox0, oy1, 0.0))
+        bm_water.faces.new([ov0, ov1, ov2, ov3])
+
     # Mid waterfall pool at Z=11.4m & upper river at Z=24.8m
     add_box(bm_water, (-28.0, 64.0, 11.35), (22.0, 22.0, 0.5))
     add_box(bm_water, (-28.0, 104.0, 24.75), (18.0, 36.0, 0.5))
@@ -293,32 +327,43 @@ def build_280m_terrain_and_water(col, mats):
         add_faceted_rock(bm_mist, (mx, my, mz), (r0, r1 * 0.65, h), seed=int(abs(mx * 10 + my)))
     finish_bmesh(bm_mist, "Zone01_Waterfall_Mist", col, mat=mats["waterfall_foam"], smooth=True, uv_scale=0.18)
 
-    # Layered Stepped Anime Cliff Formations with Smooth Beveled Sandstone Tiers & Clean Emerald Grass Caps
+    # Dramatic Layered Sandstone Anime Cliff Formations with Crisp Ledges, Crevices & Emerald Grass Caps
     bm_rocks = bmesh.new()
     bm_cliff_grass = bmesh.new()
     layered_specs = [
-        # NW towering stepped cliff amphitheater framing left of waterfall (ref 04)
-        ((-49.0, 56.0, 3.0), (15.5, 13.5, 18.0), 4, 101, 15.0),
-        ((-50.0, 76.0, 6.0), (17.5, 15.5, 22.0), 4, 102, -12.0),
-        ((-38.5, 80.5, 11.0), (8.0, 9.2, 15.0), 3, 103, 8.0),
-        ((-17.5, 80.5, 11.0), (8.0, 9.2, 15.0), 3, 104, -10.0),
-        ((-39.5, 52.0, 0.0), (8.2, 9.0, 13.0), 3, 105, 12.0),
-        ((-16.5, 52.0, 0.0), (8.2, 9.0, 13.0), 3, 106, -14.0),
-        # Iconic NE stepped spire rock peak behind waterfall & well north of Overlook cottages
-        ((-1.0, 95.0, 10.0), (16.0, 14.0, 24.0), 5, 107, 22.0),
-        ((-8.0, 88.0, 10.0), (10.5, 9.5, 16.0), 3, 108, -18.0),
-        ((6.5, 89.0, 8.0), (9.5, 9.0, 14.0), 3, 109, 30.0),
-        # Flanking coastal cliffs framing NE Overlook Stairway (keeping X=16..28, Y=35..56 clear!)
-        ((6.0, 45.0, 0.0), (7.5, 7.5, 10.4), 3, 110, 8.0),
-        ((39.0, 45.0, 0.0), (9.5, 8.0, 10.4), 3, 111, -8.0),
-        # East Cliff Shrine Island stepped coastal sea cliffs (clear outer perimeter framing Shrine)
-        ((23.0, -15.0, -1.0), (7.2, 6.2, 5.4), 3, 112, 20.0),
-        ((41.5, -13.5, -1.0), (8.2, 7.2, 6.8), 3, 113, -25.0),
-        ((54.5, 6.5, -1.0), (8.5, 9.5, 8.4), 4, 114, 10.0),
-        ((46.0, 31.0, -1.0), (8.0, 7.5, 7.0), 3, 115, 35.0),
-        # West Mansion backing cliffs (pushed safely West of Mansion Compound X[-104..-68])
-        ((-120.5, -9.0, 6.0), (13.0, 14.0, 16.0), 4, 117, 15.0),
-        ((-121.5, 29.0, 6.0), (14.0, 14.5, 17.0), 4, 118, -20.0),
+        # NW towering stepped cliff amphitheater framing left of waterfall (refs 04 & 07: +38m..+54m)
+        ((-50.0, 56.5, 2.0), (15.5, 13.5, 28.0), 5, 101, 15.0),
+        ((-54.0, 82.0, 4.0), (18.5, 16.5, 38.0), 6, 102, -12.0),
+        ((-72.0, 74.0, 6.0), (17.0, 16.0, 36.0), 5, 121, 24.0),
+        ((-88.0, 52.0, 6.0), (16.0, 15.0, 32.0), 5, 122, -18.0),
+        ((-39.5, 81.5, 11.0), (8.2, 9.2, 21.0), 4, 103, 8.0),
+        ((-16.5, 81.5, 11.0), (8.2, 9.2, 21.0), 4, 104, -10.0),
+        ((-39.8, 52.0, 0.0), (8.0, 8.8, 15.0), 3, 105, 12.0),
+        ((-16.2, 52.0, 0.0), (8.0, 8.8, 15.0), 3, 106, -14.0),
+        # Iconic NE stepped spire rock monolith behind waterfall (refs 04, 05, 07: +48m..+52m)
+        ((0.0, 99.0, 10.0), (17.5, 15.5, 42.0), 6, 107, 22.0),
+        ((-9.5, 91.0, 10.0), (11.5, 10.5, 26.0), 4, 108, -18.0),
+        ((10.5, 91.0, 9.0), (11.0, 10.0, 24.0), 4, 109, 30.0),
+        ((4.0, 116.0, 14.0), (18.0, 16.0, 36.0), 5, 123, -8.0),
+        # Flanking coastal cliffs framing NE Overlook Stairway & Headland (keeping X=16..28, Y=35..56 clear!)
+        ((6.0, 44.5, 0.0), (7.5, 7.2, 12.5), 3, 110, 8.0),
+        ((41.5, 44.5, 0.0), (10.0, 8.2, 13.5), 3, 111, -8.0),
+        ((55.0, 62.0, 0.0), (12.0, 14.0, 18.0), 4, 124, 18.0),
+        ((56.0, 92.0, 4.0), (13.0, 14.0, 26.0), 4, 125, -24.0),
+        # East Cliff Shrine Island sheer stepped coastal sea cliffs (refs 03 & 05, clear of Shrine & stairs)
+        ((24.0, -16.5, -1.5), (7.4, 6.2, 7.5), 3, 112, 20.0),
+        ((43.5, -14.0, -1.5), (8.8, 7.2, 9.2), 3, 113, -25.0),
+        ((55.5, 7.0, -1.5), (9.2, 10.5, 11.5), 4, 114, 10.0),
+        ((46.5, 31.0, -1.5), (8.2, 7.5, 9.5), 3, 115, 35.0),
+        # West Mansion backing & flank cliffs (pushed safely West of Mansion Compound X[-104..-68])
+        ((-121.0, -9.0, 6.0), (14.5, 15.0, 28.0), 5, 117, 15.0),
+        ((-122.0, 29.0, 6.0), (15.5, 15.5, 30.0), 5, 118, -20.0),
+        ((-108.0, 52.0, 6.0), (16.0, 15.0, 28.0), 4, 126, 10.0),
+        ((-94.0, -52.0, 2.0), (14.0, 15.0, 22.0), 4, 127, -15.0),
+        # South-East Sea Cave headland backing & coastal cliffs (ref 13)
+        ((78.0, -64.0, 0.0), (14.0, 14.0, 22.0), 4, 128, 22.0),
+        ((82.0, -90.0, 2.0), (16.0, 15.0, 26.0), 4, 129, -12.0),
+        ((55.0, -92.0, 0.0), (13.0, 13.0, 18.0), 4, 130, 30.0),
     ]
     cliff_groups = []
     for c_idx, (bpos, bsize, btiers, bseed, brot) in enumerate(layered_specs):
@@ -360,9 +405,107 @@ def build_280m_terrain_and_water(col, mats):
             cliff_groups.append((f"Boulder_{r_idx+1:02d}_seed{bsd}", rmin, rmax))
         bm_r.free()
 
-    finish_bmesh(bm_rocks, "Zone01_Cliff_Boulders", col, mat=mats["cliff"], smooth=True, edge_split_deg=55, uv_scale=0.11)
-    finish_bmesh(bm_cliff_grass, "Zone01_Cliff_MossLedges", col, mat=mats["grass"], smooth=True, edge_split_deg=55, uv_scale=0.14)
+    finish_bmesh(bm_rocks, "Zone01_Cliff_Boulders", col, mat=mats["cliff"], smooth=True, edge_split_deg=34, uv_scale=0.11)
+    finish_bmesh(bm_cliff_grass, "Zone01_Cliff_MossLedges", col, mat=mats["grass"], smooth=True, edge_split_deg=36, uv_scale=0.14)
+    build_distant_horizon(col, mats)
     return cliff_groups
+
+
+def _add_mountain_peak(bm, center_xy, base_z, radius_xy, height, sides=10, seed=1, rot_deg=0.0):
+    """Build a natural asymmetrical ridged mountain silhouette (not a steep cone) for the distant sea horizon."""
+    cx, cy = center_xy
+    rx, ry = radius_xy
+    rng = random.Random(seed)
+    ca_r, sa_r = math.cos(math.radians(rot_deg)), math.sin(math.radians(rot_deg))
+
+    def xf(lx, ly, lz):
+        return (cx + lx * ca_r - ly * sa_r, cy + lx * sa_r + ly * ca_r, lz)
+
+    # Elongated ridge line with 3 natural mountain crest points
+    ridge_pts = [
+        (-rx * 0.36, rng.uniform(-0.08, 0.08) * ry, base_z + height * rng.uniform(0.68, 0.80)),
+        (0.0, rng.uniform(-0.06, 0.06) * ry, base_z + height),
+        (rx * 0.38, rng.uniform(-0.08, 0.08) * ry, base_z + height * rng.uniform(0.62, 0.76)),
+    ]
+    rv = [bm.verts.new(xf(*p)) for p in ridge_pts]
+
+    base_ring, mid_ring = [], []
+    for k in range(sides):
+        ang = (2.0 * math.pi * k) / sides + rng.uniform(-0.08, 0.08)
+        ca, sa = math.cos(ang), math.sin(ang)
+        jit = 0.88 + 0.24 * rng.random()
+        bx, by = ca * rx * jit, sa * ry * jit
+        mx, my = ca * rx * 0.50 * jit, sa * ry * 0.50 * jit
+        mz = base_z + height * (0.42 + 0.14 * abs(ca) + rng.uniform(-0.05, 0.06))
+        base_ring.append(bm.verts.new(xf(bx, by, base_z)))
+        mid_ring.append(bm.verts.new(xf(mx, my, mz)))
+
+    for k in range(sides):
+        kn = (k + 1) % sides
+        bm.faces.new([base_ring[k], base_ring[kn], mid_ring[kn], mid_ring[k]])
+        ang_mid = (2.0 * math.pi * (k + 0.5)) / sides
+        x_m = math.cos(ang_mid)
+        apex_v = rv[0] if x_m < -0.35 else (rv[2] if x_m > 0.35 else rv[1])
+        bm.faces.new([mid_ring[k], mid_ring[kn], apex_v])
+
+
+def build_distant_horizon(col, mats):
+    """
+    Build all distant mountain peaks, towering cliffed islands, and layered ridges across the sea
+    matching refs 03, 04, 05, 07. Named 'Zone01_Distant_*' so Android skips collision/shadows.
+    """
+    bm_d_rock = bmesh.new()
+    bm_d_grass = bmesh.new()
+    bm_d_haze = bmesh.new()
+    bm_d_ridge = bmesh.new()
+
+    # 1. Iconic Twin-Spire Cliffed Island across the NE Bay (refs 03, 05, 07)
+    add_layered_cliff_formation(bm_d_rock, bm_d_grass, (192.0, 122.0, -2.0), (28.0, 23.0, 14.0), tiers=3, seed=401, rot_z_deg=18.0)
+    add_layered_cliff_formation(bm_d_rock, bm_d_grass, (186.0, 126.0, 10.0), (16.0, 14.0, 38.0), tiers=5, seed=402, rot_z_deg=-22.0)
+    add_layered_cliff_formation(bm_d_rock, bm_d_grass, (214.0, 106.0, -2.0), (16.0, 14.0, 24.0), tiers=4, seed=403, rot_z_deg=35.0)
+    add_layered_cliff_formation(bm_d_rock, bm_d_grass, (170.0, 110.0, -2.0), (18.0, 15.0, 11.0), tiers=2, seed=404, rot_z_deg=-10.0)
+
+    # 2. East Cliffed Island Chain & Headlands across the Sea (refs 03 & 05)
+    for idx, (ix, iy, sx, sy, sz, tiers, rot) in enumerate([
+        (215.0, 18.0, 24.0, 19.0, 16.0, 3, 14.0),
+        (225.0, 14.0, 12.0, 11.0, 30.0, 4, -20.0),
+        (242.0, -56.0, 25.0, 22.0, 18.0, 3, 30.0),
+        (248.0, -60.0, 13.0, 12.0, 34.0, 4, -12.0),
+        (178.0, -112.0, 22.0, 17.0, 15.0, 3, 25.0),
+    ]):
+        add_layered_cliff_formation(bm_d_rock, bm_d_grass, (ix, iy, -2.0), (sx, sy, sz), tiers=tiers, seed=410 + idx, rot_z_deg=rot)
+
+    # 3. NE Coastal Mountain Range extending Northern Shoreline Eastward (refs 04 & 05)
+    for idx, (mx, my, rx, ry, h, sd, rot) in enumerate([
+        (115.0, 198.0, 68.0, 40.0, 44.0, 501, 15.0),
+        (185.0, 228.0, 78.0, 46.0, 54.0, 502, -12.0),
+        (260.0, 245.0, 86.0, 50.0, 58.0, 503, 20.0),
+        (52.0, 208.0, 70.0, 42.0, 46.0, 504, -8.0),
+        (-35.0, 212.0, 76.0, 44.0, 48.0, 505, 10.0),
+    ]):
+        _add_mountain_peak(bm_d_ridge, (mx, my), -3.0, (rx, ry), h, sides=10, seed=sd, rot_deg=rot)
+
+    # 4. Far Horizon Broad Ridged Mountain Silhouettes (360-degree atmospheric horizon!)
+    far_peaks = [
+        (355.0, 85.0, 105.0, 58.0, 48.0, 601, 78.0),
+        (390.0, -25.0, 115.0, 64.0, 52.0, 602, 95.0),
+        (345.0, 205.0, 108.0, 60.0, 58.0, 603, 50.0),
+        (330.0, -155.0, 110.0, 62.0, 46.0, 604, 120.0),
+        (215.0, -275.0, 112.0, 58.0, 44.0, 605, 15.0),
+        (35.0, -295.0, 118.0, 56.0, 40.0, 606, -10.0),
+        (-145.0, -270.0, 108.0, 58.0, 46.0, 607, 25.0),
+        (-265.0, -175.0, 98.0, 62.0, 52.0, 608, 65.0),
+        (-285.0, 15.0, 110.0, 68.0, 56.0, 609, 92.0),
+        (-260.0, 185.0, 104.0, 64.0, 58.0, 610, 130.0),
+        (-135.0, 260.0, 108.0, 58.0, 52.0, 611, 165.0),
+    ]
+    for px, py, rx, ry, h, sd, rot in far_peaks:
+        _add_mountain_peak(bm_d_haze, (px, py), -4.0, (rx, ry), h, sides=10, seed=sd, rot_deg=rot)
+
+    finish_bmesh(bm_d_rock, "Zone01_Distant_Island_Cliffs", col, mat=mats["cliff"], smooth=True, edge_split_deg=34, uv_scale=0.06)
+    finish_bmesh(bm_d_grass, "Zone01_Distant_Island_Grass", col, mat=mats["grass"], smooth=True, edge_split_deg=36, uv_scale=0.08)
+    finish_bmesh(bm_d_ridge, "Zone01_Distant_Coastal_Ridges", col, mat=mats["distant_ridge"], smooth=True, edge_split_deg=42, uv_scale=0.04)
+    finish_bmesh(bm_d_haze, "Zone01_Distant_Horizon_Peaks", col, mat=mats["distant_mountain"], smooth=True, edge_split_deg=48, uv_scale=0.03)
 
 
 def build_grand_terrain_stairs(col, mats):
@@ -384,8 +527,17 @@ def build_grand_terrain_stairs(col, mats):
     # Stone Stairway up to North-East Waterfall Overlook (X=22, Y=38..54, Z=2.15 -> 10.50m)
     ov_z0 = terrain_height(22.0, 38.0)
     add_stairs(bm_stone, (22.0, 38.0, ov_z0), 4.4, 16.0, 10.50 - ov_z0, 20, direction="+Y", bm_ramp=bm_ramp)
-    # Solid stone retaining walls flanking & supporting the Overlook Stairway cleanly down to Z=0.0
-    add_box(bm_stone, (22.0, 47.0, 2.8), (4.4, 14.0, 5.6))
+    # Continuous sloped masonry foundation strictly UNDERNEATH the Overlook steps down to Z=-1.5m
+    ov_hw = 2.20
+    f_pts = [
+        (22.0 - ov_hw, 38.0, -1.5), (22.0 + ov_hw, 38.0, -1.5),
+        (22.0 + ov_hw, 54.0, -1.5), (22.0 - ov_hw, 54.0, -1.5),
+        (22.0 - ov_hw, 38.0, ov_z0 - 0.12), (22.0 + ov_hw, 38.0, ov_z0 - 0.12),
+        (22.0 + ov_hw, 54.0, 10.50 - 0.12), (22.0 - ov_hw, 54.0, 10.50 - 0.12),
+    ]
+    fv = [bm_stone.verts.new(p) for p in f_pts]
+    for quad in [(0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)]:
+        bm_stone.faces.new([fv[q] for q in quad])
     ov_slope = math.atan2(10.50 - ov_z0, 16.0)
     for side in (-1.0, 1.0):
         add_box(bm_stone, (22.0 + side * 2.45, 46.0, 0.5 * (ov_z0 + 10.50) - 0.8), (0.58, 16.4, 3.2), (ov_slope, 0, 0))
@@ -679,7 +831,7 @@ def verify_all_clearances(col_world, cliff_groups):
         ("Road_Quay", Vector((-31.5, -34.0, 1.0)), Vector((-15.5, 34.0, 5.0))),
         ("Road_MainStreet", Vector((-56.0, -5.5, 1.5)), Vector((-15.5, 5.5, 6.0))),
         ("Road_NorthPlaza", Vector((-62.0, 0.0, 1.5)), Vector((-34.0, 26.0, 6.0))),
-        ("Road_SouthStreet", Vector((-58.5, -83.0, 1.5)), Vector((-41.5, 26.0, 6.0))),
+        ("Road_SouthStreet", Vector((-58.5, -85.0, 1.5)), Vector((-41.5, 26.0, 6.0))),
         ("Road_OverlookPlaza", Vector((16.0, 54.0, 9.5)), Vector((38.0, 67.0, 14.5))),
         ("Road_ShrineToOverlook", Vector((15.0, 24.0, 1.5)), Vector((25.0, 39.0, 6.0))),
     ] + retaining_walls
@@ -774,9 +926,9 @@ def main():
         # Upper Waterfall Overlook Cottages (ref 04 & 05) facing South (-Y) toward Overlook terrace & bay
         (18.5, 67.5, 12.0, 0.92, 2),    # 13
         (32.5, 72.5, -15.0, 0.90, 1),   # 14
-        # Main Harbour Street Flanking Houses (ref 01!) facing inward onto wide 9.4m Main Street
-        (-42.5, 9.5, 0.0, 1.0, 0),      # 15: Left street 2-story house with balcony
-        (-42.5, -9.5, 180.0, 1.0, 1),   # 16: Right street 2-story house with kara-hafu porch
+        # Relocated from middle plaza to empty outer South-East terrace pad facing South Street cobblestone
+        (-38.5, -80.0, -90.0, 1.0, 0),   # 15: South Street SE outer edge facing West (-X) onto cobblestone street
+        (-42.5, -9.5, 180.0, 1.0, 1),   # 16: South side of Main Street with kara-hafu porch
     ]
     for idx, (hx, hy, hrot, hsc, hvar) in enumerate(house_placements):
         hz = terrain_height(hx, hy)
@@ -795,11 +947,10 @@ def main():
     wd_z = terrain_height(-51.0, 28.0)
     print(f"[PORTAL] Warrior_Dormitory -> pos=({-51.0 - 1.2 * 1.05:.2f}, {wd_z + 0.50 * 1.05:.2f}, {-(28.0 - 3.10 * 1.05):.2f})")
 
-    # Ref 01 Main Street Terrace Railings (aligned cleanly with front steps), Stone Lanterns, Ceramic Jars & Market Stall
+    # Main Street South Terrace Railing (keeping North Plaza completely open in front of Mansion stairs), Stone Lanterns & Stall
     bm_st_wood, bm_st_dark, bm_st_glow, bm_st_green, bm_st_stone = bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new()
     sz_st = 2.50
-    # Left & Right side railings leaving clean doorway step openings (House 15 door X=-43.7, House 16 door X=-41.3)
-    for ry, segs in [(4.25, [(-47.5, -45.4), (-42.0, -37.2)]), (-4.25, [(-47.5, -43.0), (-39.6, -37.2)])]:
+    for ry, segs in [(-4.25, [(-47.5, -43.0), (-39.6, -37.2)])]:
         for x0, x1 in segs:
             add_box(bm_st_dark, (0.5 * (x0 + x1), ry, sz_st + 0.85), (x1 - x0, 0.10, 0.10))
             add_box(bm_st_dark, (0.5 * (x0 + x1), ry, sz_st + 0.45), (x1 - x0, 0.08, 0.08))

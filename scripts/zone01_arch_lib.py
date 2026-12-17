@@ -101,6 +101,8 @@ def load_painterly_materials(tex_dir):
         "waterfall_foam": ((0.90, 0.97, 1.0, 1.0), 0.55, 0.0, (0.86, 0.96, 1.0, 1.0), 0.45),
         "futon_blue": ((0.22, 0.30, 0.50, 1.0), 0.86, 0.0, None, 0.0),
         "iron_metal": ((0.24, 0.25, 0.28, 1.0), 0.35, 0.85, None, 0.0),
+        "distant_mountain": ((0.44, 0.57, 0.66, 1.0), 0.94, 0.0, (0.26, 0.38, 0.48, 1.0), 0.08),
+        "distant_ridge": ((0.33, 0.47, 0.52, 1.0), 0.92, 0.0, (0.18, 0.28, 0.34, 1.0), 0.05),
         "ramp_col": ((0.20, 0.90, 0.40, 1.0), 0.90, 0.0, None, 0.0),
     }
     for key, (rgba, rough, metal, em_col, em_str) in extras.items():
@@ -260,55 +262,59 @@ def add_sphere(bm, center, radius, subdivisions=2, scale=(1, 1, 1)):
     bmesh.ops.create_icosphere(bm, subdivisions=subdivisions, radius=radius, matrix=mat)
 
 
-def _build_beveled_rock_tier(bm, center, scale_xyz, seed=1, rot_z_deg=0.0, sides=10, flat_cap=False):
+def _build_beveled_rock_tier(bm, center, scale_xyz, seed=1, rot_z_deg=0.0, sides=8, flat_cap=False):
     """
-    Build a smooth-shaded, beveled blocky sandstone tier or grass cap.
-    Uses clean multi-ring polygonal profiles (no spiky random triangles).
+    Build a broad-based, crisp angular sandstone cliff tier or emerald grass cap.
+    Tapers upward cleanly (no mushroom overhangs) with sharp rocky crevices.
     """
     sx, sy, sz = scale_xyz
     rot_m = Matrix.Rotation(math.radians(rot_z_deg), 3, "Z")
     cvec = Vector(center)
+    rng = random.Random(seed)
 
-    # Ring profile: (z_norm, radial_scale, bevel_inset)
+    # Monotonic upward-tapering rock profile (natural cliff batter + stepped shoulder)
     if flat_cap:
         rings = [
-            (-0.45, 0.96),
-            (0.05, 1.02),
+            (-0.42, 0.98),
+            (0.08, 1.02),
             (0.38, 0.92),
-            (0.50, 0.72),
+            (0.50, 0.76),
         ]
     else:
         rings = [
-            (-0.78, 1.08),
-            (-0.35, 1.02),
-            (0.18, 0.96),
-            (0.56, 0.84),
-            (0.72, 0.68),
+            (-0.84, 1.16),
+            (-0.32, 1.05),
+            (0.02, 0.96),
+            (0.34, 0.88),
+            (0.64, 0.78),
+            (0.76, 0.66),
         ]
 
-    # Precompute smooth blocky contour per radial angle (no high-freq spikes)
+    # Asymmetrical angular rock contour with deep rocky crevices
     ang_radii = []
+    crevice_k0 = rng.randrange(sides)
+    crevice_k1 = (crevice_k0 + max(2, sides // 2)) % sides
     for k in range(sides):
-        ang = (2.0 * math.pi * k) / sides
+        ang = (2.0 * math.pi * k) / sides + rng.uniform(-0.10, 0.10)
         blocky = (
-            0.92
-            + 0.10 * math.cos(ang * 2.0 + seed * 0.73)
-            + 0.07 * math.sin(ang * 3.0 - seed * 1.17)
-            + 0.04 * math.cos(ang * 4.0 + seed * 0.41)
+            0.94
+            + 0.14 * math.cos(ang * 2.0 + seed * 0.73)
+            + 0.10 * math.sin(ang * 3.0 - seed * 1.17)
+            + rng.uniform(-0.07, 0.07)
         )
+        if not flat_cap and k in (crevice_k0, crevice_k1):
+            blocky *= 0.72
         ang_radii.append((math.cos(ang), math.sin(ang), blocky))
 
     ring_verts = []
-    for z_norm, r_sc in rings:
+    for r_idx, (z_norm, r_sc) in enumerate(rings):
         rv = []
         for ca, sa, blocky in ang_radii:
-            # Slight batter taper jitter per ring for natural sedimentary blocks
             r_tot = r_sc * blocky
             lp = Vector((ca * sx * r_tot, sa * sy * r_tot, z_norm * sz))
             rv.append(bm.verts.new(cvec + (rot_m @ lp)))
         ring_verts.append(rv)
 
-    # Side quad strips
     for r_i in range(len(ring_verts) - 1):
         r0 = ring_verts[r_i]
         r1 = ring_verts[r_i + 1]
@@ -316,7 +322,6 @@ def _build_beveled_rock_tier(bm, center, scale_xyz, seed=1, rot_z_deg=0.0, sides
             kn = (k + 1) % sides
             bm.faces.new([r0[k], r0[kn], r1[kn], r1[k]])
 
-    # Clean bottom & top caps (fan from center vertex for clean smooth normals)
     bot_c = bm.verts.new(cvec + (rot_m @ Vector((0.0, 0.0, rings[0][0] * sz))))
     top_c = bm.verts.new(cvec + (rot_m @ Vector((0.0, 0.0, rings[-1][0] * sz))))
     r_bot = ring_verts[0]
@@ -328,14 +333,14 @@ def _build_beveled_rock_tier(bm, center, scale_xyz, seed=1, rot_z_deg=0.0, sides
 
 
 def add_faceted_rock(bm, center, scale_xyz=(2.0, 2.0, 1.5), seed=1, rot_z_deg=0.0):
-    """Beveled blocky sandstone rock mass (smooth-shaded, zero spiky triangles)."""
-    _build_beveled_rock_tier(bm, center, scale_xyz, seed=seed, rot_z_deg=rot_z_deg, sides=10, flat_cap=False)
+    """Crisp angular sandstone rock mass."""
+    _build_beveled_rock_tier(bm, center, scale_xyz, seed=seed, rot_z_deg=rot_z_deg, sides=8, flat_cap=False)
 
 
 def add_layered_cliff_formation(bm_rock, bm_grass, base_center, size_xyz, tiers=4, seed=1, rot_z_deg=0.0):
     """
-    Build a multi-tiered stepped anime sandstone cliff formation with smooth-shaded
-    beveled blocky rock tiers and clean emerald grass terrace caps.
+    Build a dramatic broad-based, tapered multi-tiered anime sandstone cliff formation with
+    stepped rock shelves, flanking angular buttresses/crevices, and clean emerald grass caps.
     """
     bx, by, bz = base_center
     sx, sy, sz = size_xyz
@@ -344,20 +349,36 @@ def add_layered_cliff_formation(bm_rock, bm_grass, base_center, size_xyz, tiers=
     tier_h = sz / max(1, tiers)
     for t in range(tiers):
         frac = t / max(1, tiers)
-        shrink = 1.0 - frac * 0.40
-        ox = rng.uniform(-0.10, 0.10) * sx * shrink
-        oy = rng.uniform(-0.10, 0.10) * sy * shrink
+        shrink = 1.0 - frac * 0.50
+        ox = rng.uniform(-0.12, 0.12) * sx * shrink
+        oy = rng.uniform(-0.12, 0.12) * sy * shrink
         off = rot_m @ Vector((ox, oy, (t + 0.45) * tier_h))
         pos = Vector((bx, by, bz)) + off
-        ts = (sx * shrink * rng.uniform(0.94, 1.06), sy * shrink * rng.uniform(0.94, 1.06), tier_h * 0.72)
-        t_rot = rot_z_deg + rng.uniform(-14, 14)
+        ts = (sx * shrink * rng.uniform(0.95, 1.05), sy * shrink * rng.uniform(0.95, 1.05), tier_h * 0.78)
+        t_rot = rot_z_deg + rng.uniform(-16, 16)
         t_seed = seed * 31 + t * 7
-        _build_beveled_rock_tier(bm_rock, pos, ts, seed=t_seed, rot_z_deg=t_rot, sides=10, flat_cap=False)
-        # Clean emerald grass cap sitting snugly on top of top & stepped terrace tiers
+        _build_beveled_rock_tier(bm_rock, pos, ts, seed=t_seed, rot_z_deg=t_rot, sides=8, flat_cap=False)
+
         if bm_grass is not None and (t == tiers - 1 or t % 2 == 0):
-            cap_pos = pos + Vector((0.0, 0.0, ts[2] * 0.70))
-            cap_s = (ts[0] * 0.74, ts[1] * 0.74, 0.42)
-            _build_beveled_rock_tier(bm_grass, cap_pos, cap_s, seed=t_seed, rot_z_deg=t_rot, sides=10, flat_cap=True)
+            cap_pos = pos + Vector((0.0, 0.0, ts[2] * 0.74))
+            cap_s = (ts[0] * 0.66, ts[1] * 0.66, 0.44)
+            _build_beveled_rock_tier(bm_grass, cap_pos, cap_s, seed=t_seed, rot_z_deg=t_rot, sides=8, flat_cap=True)
+
+    if tiers >= 3:
+        n_but = 2 if tiers == 3 else 3
+        for b_i in range(n_but):
+            ang = math.radians(rot_z_deg + b_i * (360.0 / n_but) + rng.uniform(-22, 22))
+            b_frac = rng.uniform(0.32, 0.48)
+            b_pos = Vector((
+                bx + math.cos(ang) * sx * 0.46,
+                by + math.sin(ang) * sy * 0.46,
+                bz + sz * b_frac * 0.36,
+            ))
+            b_sz = (sx * 0.50, sy * 0.50, sz * b_frac * 0.52)
+            _build_beveled_rock_tier(bm_rock, b_pos, b_sz, seed=seed * 97 + b_i, rot_z_deg=math.degrees(ang), sides=7, flat_cap=False)
+            if bm_grass is not None and b_frac > 0.38:
+                g_pos = b_pos + Vector((0.0, 0.0, b_sz[2] * 0.74))
+                _build_beveled_rock_tier(bm_grass, g_pos, (b_sz[0] * 0.66, b_sz[1] * 0.66, 0.38), seed=seed * 97 + b_i, rot_z_deg=math.degrees(ang), sides=7, flat_cap=True)
 
 
 def add_waterfall_cascade(bm, top_center, bot_center, width_top, width_bot, lip_out=2.2, segs_u=12, segs_v=14):

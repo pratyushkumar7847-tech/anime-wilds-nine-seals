@@ -149,20 +149,21 @@ def generate_all_textures(out_dir):
     cob_rgb = cob_c * mortar[..., None] + np.array([0.38, 0.44, 0.34]) * (1.0 - mortar[..., None])
     save("tex_cobblestone", cob_rgb)
 
-    # 8. Coastal Cliff Rock Strata (warm sandstone stratification, NO dark wavy zebra stripes) + Normal Map
+    # 8. Coastal Cliff Rock Strata (warm tan-ochre layered sandstone strata) + Normal Map
     rock_warp = _fbm(S, (4, 8, 16), (0.55, 0.30, 0.15), seed=71)
-    strata_raw = (vv * 3.0 + rock_warp * 0.25) % 1.0
+    strata_raw = (vv * 4.0 + rock_warp * 0.18) % 1.0
     strata_band = np.sin(strata_raw * np.pi * 2.0) * 0.5 + 0.5
+    strata_step = np.clip((strata_raw - 0.12) * 3.5, 0.0, 1.0) * 0.5 + strata_band * 0.5
     rock_n = _fbm(S, (8, 24, 48), (0.5, 0.3, 0.2), seed=73)
     rock_fine = _tile_noise(S, 64, seed=79)
-    rock_t = np.clip(0.18 * strata_band + 0.62 * rock_n + 0.20 * rock_fine, 0.0, 1.0)[..., None]
-    rock_rgb = np.array([0.52, 0.43, 0.34]) * (1.0 - rock_t) + np.array([0.76, 0.66, 0.53]) * rock_t
-    moss_rock = np.clip((rock_n - 0.72) * 2.4, 0.0, 0.16)[..., None]
-    rock_rgb = rock_rgb * (1.0 - moss_rock) + np.array([0.30, 0.45, 0.26]) * moss_rock
+    rock_t = np.clip(0.30 * strata_step + 0.52 * rock_n + 0.18 * rock_fine, 0.0, 1.0)[..., None]
+    rock_rgb = np.array([0.46, 0.37, 0.27]) * (1.0 - rock_t) + np.array([0.79, 0.68, 0.52]) * rock_t
+    moss_rock = np.clip((rock_n - 0.74) * 2.2, 0.0, 0.14)[..., None]
+    rock_rgb = rock_rgb * (1.0 - moss_rock) + np.array([0.28, 0.46, 0.24]) * moss_rock
     save("tex_cliff_rock", rock_rgb)
 
     # Matching tileable tangent-space normal map for sandstone strata & stone micro-relief
-    height_map = (0.28 * strata_band + 0.52 * rock_n + 0.20 * rock_fine).astype(np.float32)
+    height_map = (0.36 * strata_step + 0.46 * rock_n + 0.18 * rock_fine).astype(np.float32)
     dh_du = (np.roll(height_map, -1, axis=1) - np.roll(height_map, 1, axis=1)) * 2.6
     dh_dv = (np.roll(height_map, -1, axis=0) - np.roll(height_map, 1, axis=0)) * 2.6
     nz = np.ones_like(height_map)
