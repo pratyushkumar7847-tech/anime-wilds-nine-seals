@@ -26,6 +26,14 @@ def make_empty(name, col, location=(0, 0, 0), rot_z_deg=0.0):
     return empty
 
 
+def _mix_rgba_node(nt, blend_type="MIX"):
+    """Create a Blender 4/5 ShaderNodeMix(RGBA) and return (node, fac_in, a_in, b_in, out_rgba)."""
+    m = nt.nodes.new("ShaderNodeMix")
+    m.data_type = "RGBA"
+    m.blend_type = blend_type
+    return m, m.inputs[0], m.inputs[6], m.inputs[7], m.outputs[2]
+
+
 def load_painterly_materials(tex_dir):
     """Create Blender PBR materials backed by our procedural painterly PNG textures."""
     specs = {
@@ -93,13 +101,11 @@ def load_painterly_materials(tex_dir):
             nt.links.new(map_r.outputs["Vector"], rock_tex.inputs["Vector"])
 
             # Cool Wuthering Waves anime slate-grey tint over rock texture (#4D5D6B -> #B4BEC6)
-            tint_mix = nt.nodes.new("ShaderNodeMix")
-            tint_mix.data_type = "RGBA"
-            tint_mix.blend_type = "MULTIPLY"
-            tint_mix.inputs["Factor"].default_value = 0.25
-            tint_mix.inputs["B"].default_value = (0.90, 0.95, 1.0, 1.0)
+            tint_mix, tint_fac, tint_a, tint_b, tint_out = _mix_rgba_node(nt, "MULTIPLY")
+            tint_fac.default_value = 0.25
+            tint_b.default_value = (0.90, 0.95, 1.0, 1.0)
             tint_mix.location = (-300, 260)
-            nt.links.new(rock_tex.outputs["Color"], tint_mix.inputs["A"])
+            nt.links.new(rock_tex.outputs["Color"], tint_a)
 
             grass_p = os.path.join(tex_dir, "tex_grass_meadow.png")
             grass_img = bpy.data.images.load(grass_p, check_existing=True)
@@ -141,13 +147,12 @@ def load_painterly_materials(tex_dir):
             nt.links.new(slope_ramp.outputs["Result"], mask_mul.inputs[0])
             nt.links.new(height_ramp.outputs["Result"], mask_mul.inputs[1])
 
-            final_mix = nt.nodes.new("ShaderNodeMix")
-            final_mix.data_type = "RGBA"
+            final_mix, fm_fac, fm_a, fm_b, fm_out = _mix_rgba_node(nt, "MIX")
             final_mix.location = (-120, 200)
-            nt.links.new(mask_mul.outputs["Value"], final_mix.inputs["Factor"])
-            nt.links.new(tint_mix.outputs["Result"], final_mix.inputs["A"])
-            nt.links.new(grass_tex.outputs["Color"], final_mix.inputs["B"])
-            nt.links.new(final_mix.outputs["Result"], bsdf.inputs["Base Color"])
+            nt.links.new(mask_mul.outputs["Value"], fm_fac)
+            nt.links.new(tint_out, fm_a)
+            nt.links.new(grass_tex.outputs["Color"], fm_b)
+            nt.links.new(fm_out, bsdf.inputs["Base Color"])
 
             nrm_path = os.path.join(tex_dir, "tex_cliff_rock_normal.png")
             if os.path.exists(nrm_path):
@@ -196,15 +201,13 @@ def load_painterly_materials(tex_dir):
                 tex_n = nt.nodes.new("ShaderNodeTexImage")
                 tex_n.image = img
                 tex_n.location = (-520, 0)
-                mix = nt.nodes.new("ShaderNodeMix")
-                mix.data_type = "RGBA"
-                mix.blend_type = "MULTIPLY"
-                mix.inputs["Factor"].default_value = 0.30
+                mix, m_fac, m_a, m_b, m_out = _mix_rgba_node(nt, "MULTIPLY")
+                m_fac.default_value = 0.30
                 mix.location = (-260, 180)
-                nt.links.new(vcol.outputs["Color"], mix.inputs["A"])
-                nt.links.new(tex_n.outputs["Color"], mix.inputs["B"])
-                nt.links.new(mix.outputs["Result"], bsdf.inputs["Base Color"])
-                nt.links.new(mix.outputs["Result"], bsdf.inputs["Emission Color"])
+                nt.links.new(vcol.outputs["Color"], m_a)
+                nt.links.new(tex_n.outputs["Color"], m_b)
+                nt.links.new(m_out, bsdf.inputs["Base Color"])
+                nt.links.new(m_out, bsdf.inputs["Emission Color"])
             else:
                 nt.links.new(vcol.outputs["Color"], bsdf.inputs["Base Color"])
                 nt.links.new(vcol.outputs["Color"], bsdf.inputs["Emission Color"])
@@ -271,13 +274,12 @@ def load_painterly_materials(tex_dir):
                     disp_tex = nt.nodes.new("ShaderNodeTexImage")
                     disp_tex.image = disp_img
                     nt.links.new(mapping.outputs["Vector"], disp_tex.inputs["Vector"])
-                    mix = nt.nodes.new("ShaderNodeMix")
-                    mix.data_type = "RGBA"
-                    mix.inputs["Factor"].default_value = 0.22
-                    mix.inputs["A"].default_value = (0.08, 0.56, 0.68, 1.0)
-                    mix.inputs["B"].default_value = (0.34, 0.88, 0.90, 1.0)
-                    nt.links.new(disp_tex.outputs["Color"], mix.inputs["Factor"])
-                    nt.links.new(mix.outputs["Result"], bsdf.inputs["Base Color"])
+                    mix, m_fac, m_a, m_b, m_out = _mix_rgba_node(nt, "MIX")
+                    m_fac.default_value = 0.22
+                    m_a.default_value = (0.08, 0.56, 0.68, 1.0)
+                    m_b.default_value = (0.34, 0.88, 0.90, 1.0)
+                    nt.links.new(disp_tex.outputs["Color"], m_fac)
+                    nt.links.new(m_out, bsdf.inputs["Base Color"])
                 if "Alpha" in bsdf.inputs:
                     bsdf.inputs["Alpha"].default_value = 0.80
         elif key == "waterfall_ref":
@@ -293,13 +295,12 @@ def load_painterly_materials(tex_dir):
                 nt.links.new(mapping.outputs["Vector"], st_tex.inputs["Vector"])
                 sep = nt.nodes.new("ShaderNodeSeparateColor")
                 nt.links.new(st_tex.outputs["Color"], sep.inputs["Color"])
-                mix = nt.nodes.new("ShaderNodeMix")
-                mix.data_type = "RGBA"
-                mix.inputs["A"].default_value = (0.14, 0.72, 0.90, 1.0)
-                mix.inputs["B"].default_value = (0.95, 0.99, 1.0, 1.0)
-                nt.links.new(sep.outputs["Red"], mix.inputs["Factor"])
-                nt.links.new(mix.outputs["Result"], bsdf.inputs["Base Color"])
-                nt.links.new(mix.outputs["Result"], bsdf.inputs["Emission Color"])
+                mix, m_fac, m_a, m_b, m_out = _mix_rgba_node(nt, "MIX")
+                m_a.default_value = (0.14, 0.72, 0.90, 1.0)
+                m_b.default_value = (0.95, 0.99, 1.0, 1.0)
+                nt.links.new(sep.outputs["Red"], m_fac)
+                nt.links.new(m_out, bsdf.inputs["Base Color"])
+                nt.links.new(m_out, bsdf.inputs["Emission Color"])
                 bsdf.inputs["Emission Strength"].default_value = 0.36
                 if "Alpha" in bsdf.inputs:
                     bsdf.inputs["Alpha"].default_value = 0.92
@@ -438,7 +439,7 @@ def add_sphere(bm, center, radius, subdivisions=2, scale=(1, 1, 1)):
 
 
 # ---------------------------------------------------------------------------
-# Real Downloaded CC0 Rock / Cliff Kitbash Library & Multi-Tier Anime Waterfall
+# Stylized Nature Pack Kitbash Library (Quaternius + Stylized Cliffs)
 # ---------------------------------------------------------------------------
 
 _ROCK_MESH_CACHE = {}
@@ -446,102 +447,112 @@ _TREE_ARCHETYPE_CACHE = {}
 _HOUSE_ARCHETYPE_CACHE = {}
 
 
-def load_downloaded_rock_library(rocks_dir, cliff_mat=None, distant_mat=None):
+def load_stylized_nature_library(assets_dir, cliff_mat=None, distant_mat=None):
     """
-    Import all real CC0 .glb rock/cliff assets from godot_project/assets/downloaded_rocks/
+    Import all lean mobile-ready stylized GLB assets from godot_project/assets/stylized_nature/
     into reusable Blender Mesh datablocks (instanced via shared mesh buffers for Android).
     """
     lib = {}
     _ROCK_MESH_CACHE.clear()
     _TREE_ARCHETYPE_CACHE.clear()
     _HOUSE_ARCHETYPE_CACHE.clear()
-    asset_files = {
-        "coastal_cliff": "cliff_coastal_01.glb",
-        "mountainside": "cliff_mountainside.glb",
-        "namaqualand_01": "cliff_namaqualand_01.glb",
-        "namaqualand": "cliff_namaqualand_02.glb",
-        "rock_face": "cliff_rock_face_01.glb",
-        "boulder": "boulder_01.glb",
-        "moss_set": "rock_moss_set_01.glb",
+
+    single_assets = {
+        "cliff_wall_01": ("stylized_cliff_wall_01.glb", cliff_mat),
+        "cliff_wall_02": ("stylized_cliff_wall_02.glb", cliff_mat),
+        "cliff_monolith_01": ("stylized_cliff_monolith_01.glb", cliff_mat),
+        "cliff_terrace_01": ("stylized_cliff_terrace_01.glb", cliff_mat),
+        "coastal_slab_01": ("stylized_coastal_slab_01.glb", cliff_mat),
+        "rock_arch_01": ("stylized_rock_arch_01.glb", cliff_mat),
+        "distant_peak_01": ("stylized_distant_peak_01.glb", distant_mat),
+        "distant_ridge_01": ("stylized_distant_ridge_01.glb", distant_mat),
+        "q_rock_01": ("quaternius_rock_01.glb", cliff_mat),
+        "q_rock_02": ("quaternius_rock_02.glb", cliff_mat),
+        "q_rock_03": ("quaternius_rock_03.glb", cliff_mat),
+        "q_slab_01": ("quaternius_slab_01.glb", cliff_mat),
+        "q_bush_01": ("quaternius_bush_01.glb", None),
+        "q_grass_01": ("quaternius_grass_01.glb", None),
     }
-    for key, fname in asset_files.items():
-        fpath = os.path.join(rocks_dir, fname)
+
+    for key, (fname, mat_override) in single_assets.items():
+        fpath = os.path.join(assets_dir, fname)
         if not os.path.exists(fpath):
-            raise FileNotFoundError(f"Missing downloaded rock GLB: {fpath}")
+            raise FileNotFoundError(f"Missing stylized asset GLB: {fpath}")
         before = set(bpy.data.objects)
         bpy.ops.import_scene.gltf(filepath=fpath)
         imported = [o for o in bpy.data.objects if o not in before]
         mesh_objs = sorted([o for o in imported if o.type == "MESH"], key=lambda o: o.name)
-        for idx, o in enumerate(mesh_objs):
+        o = mesh_objs[0]
+        bpy.ops.object.select_all(action="DESELECT")
+        o.select_set(True)
+        bpy.context.view_layer.objects.active = o
+        bpy.ops.object.parent_clear(type="CLEAR_KEEP_TRANSFORM")
+        bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+        mesh = o.data
+        mesh.name = f"Stylized_{key}"
+        if mat_override is not None:
+            mesh.materials.clear()
+            mesh.materials.append(mat_override)
+        pts = [Vector(c) for c in o.bound_box]
+        mn = Vector((min(p.x for p in pts), min(p.y for p in pts), min(p.z for p in pts)))
+        mx = Vector((max(p.x for p in pts), max(p.y for p in pts), max(p.z for p in pts)))
+        lib[key] = {
+            "mesh": mesh,
+            "min": mn,
+            "max": mx,
+            "size": mx - mn,
+        }
+        _ROCK_MESH_CACHE[key] = mesh
+        for obj in imported:
+            bpy.data.objects.remove(obj, do_unlink=True)
+
+    # Multi-part stylized trees (Bark + Canopy/Needles)
+    tree_assets = {
+        "green_0": "quaternius_tree_green_01.glb",
+        "green_1": "quaternius_tree_green_02.glb",
+        "pine_0": "quaternius_pine_01.glb",
+        "pine_1": "quaternius_pine_02.glb",
+        "sakura_0": "quaternius_sakura_01.glb",
+        "sakura_1": "quaternius_sakura_02.glb",
+        "sakura_2": "quaternius_sakura_03.glb",
+    }
+    for key, fname in tree_assets.items():
+        fpath = os.path.join(assets_dir, fname)
+        if not os.path.exists(fpath):
+            raise FileNotFoundError(f"Missing stylized tree GLB: {fpath}")
+        before = set(bpy.data.objects)
+        bpy.ops.import_scene.gltf(filepath=fpath)
+        imported = [o for o in bpy.data.objects if o not in before]
+        mesh_objs = sorted([o for o in imported if o.type == "MESH"], key=lambda o: o.name)
+        parts = []
+        for o in mesh_objs:
             bpy.ops.object.select_all(action="DESELECT")
             o.select_set(True)
             bpy.context.view_layer.objects.active = o
             bpy.ops.object.parent_clear(type="CLEAR_KEEP_TRANSFORM")
             bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+            suffix = "Bark" if "bark" in o.name.lower() else ("Needles" if "needles" in o.name.lower() else "Canopy")
             mesh = o.data
-            sub_key = f"moss_rock_{idx+1}" if key == "moss_set" else key
-            mesh.name = f"DownloadedRock_{sub_key}"
-            if cliff_mat is not None:
-                mesh.materials.clear()
-                mesh.materials.append(cliff_mat)
-            pts = [Vector(c) for c in o.bound_box]
-            mn = Vector((min(p.x for p in pts), min(p.y for p in pts), min(p.z for p in pts)))
-            mx = Vector((max(p.x for p in pts), max(p.y for p in pts), max(p.z for p in pts)))
-            lib[sub_key] = {
-                "mesh": mesh,
-                "min": mn,
-                "max": mx,
-                "size": mx - mn,
-            }
-            _ROCK_MESH_CACHE[sub_key] = mesh
-        for o in imported:
-            bpy.data.objects.remove(o, do_unlink=True)
+            mesh.name = f"StylizedTree_{key}_{suffix}"
+            parts.append((suffix, mesh))
+        _TREE_ARCHETYPE_CACHE[key] = parts
+        for obj in imported:
+            bpy.data.objects.remove(obj, do_unlink=True)
 
-    # Lightweight decimated LODs for boulders & 360-deg distant mountains (low tri budget on Android)
-    for base_k, lod_k, target_ratio, mat_override in [
-        ("mountainside", "distant_peak", 0.24, distant_mat),
-        ("namaqualand_01", "distant_namaqualand_01", 0.28, distant_mat),
-        ("namaqualand", "distant_ridge", 0.24, distant_mat),
-        ("coastal_cliff", "distant_coastal", 0.30, distant_mat),
-        ("moss_rock_1", "distant_moss_1", 0.42, distant_mat),
-        ("moss_rock_2", "distant_moss_2", 0.42, distant_mat),
-        ("moss_rock_4", "distant_moss_4", 0.42, distant_mat),
-        ("boulder", "boulder_lod", 0.42, cliff_mat),
-    ]:
-        if base_k in lib:
-            m_copy = lib[base_k]["mesh"].copy()
-            m_copy.name = f"DownloadedRock_{lod_k}"
-            if mat_override is not None:
-                m_copy.materials.clear()
-                m_copy.materials.append(mat_override)
-            tmp_obj = bpy.data.objects.new("_tmp_lod", m_copy)
-            bpy.context.scene.collection.objects.link(tmp_obj)
-            mod = tmp_obj.modifiers.new("Dec", "DECIMATE")
-            mod.ratio = target_ratio
-            bpy.context.view_layer.objects.active = tmp_obj
-            bpy.ops.object.modifier_apply(modifier=mod.name)
-            bpy.data.objects.remove(tmp_obj, do_unlink=True)
-            lib[lod_k] = {
-                "mesh": m_copy,
-                "min": lib[base_k]["min"].copy(),
-                "max": lib[base_k]["max"].copy(),
-                "size": lib[base_k]["size"].copy(),
-            }
-            _ROCK_MESH_CACHE[lod_k] = m_copy
     return lib
 
 
-def place_downloaded_rock(
-    col, rock_lib, asset_key, name, location,
+def place_stylized_asset(
+    col, asset_lib, asset_key, name, location,
     target_size=None, scale_xyz=None, rot_euler_deg=(0.0, 0.0, 0.0),
     mat=None, parent=None,
 ):
     """
-    Place an instanced real downloaded CC0 rock/cliff asset into the scene.
+    Place an instanced stylized rock/cliff/mountain/foliage asset into the scene.
     Either pass target_size=(sx, sy, sz) in world meters OR scale_xyz=(kx, ky, kz).
     Returns (obj, world_aabb_min, world_aabb_max).
     """
-    entry = rock_lib[asset_key]
+    entry = asset_lib[asset_key]
     mesh = entry["mesh"]
     if mat is not None:
         if len(mesh.materials) == 0 or mesh.materials[0] != mat:
@@ -578,8 +589,8 @@ def place_downloaded_rock(
 
 
 def stamp_downloaded_rock_into_bmesh(bm, asset_key, center, target_size, rot_z_deg=0.0):
-    """Stamp a real downloaded boulder mesh into an existing bmesh (e.g. Mansion koi pond)."""
-    mesh = _ROCK_MESH_CACHE.get(asset_key)
+    """Stamp a stylized boulder mesh into an existing bmesh (e.g. Mansion koi pond)."""
+    mesh = _ROCK_MESH_CACHE.get(asset_key) or _ROCK_MESH_CACHE.get("q_rock_01")
     if mesh is None:
         add_box(bm, center, target_size, (0.0, 0.0, math.radians(rot_z_deg)))
         return
@@ -1286,27 +1297,20 @@ def build_cliff_shrine_complex(col, mats, location=(0, 0, 0), rot_z_deg=0.0):
     add_box(bm_wood, (0.0, sy, ez - 0.04), (7.7, 5.8, 0.08))
     add_box(bm_wood, (0.0, sy, ez + wh - 0.06), (7.7, 5.8, 0.12))
     for side in (-1.0, 1.0):
-        # Front wall flanking doorway, with open lattice window cutout (X[1.95..3.30], Z[ez+0.82..ez+2.28])
+        # Front wall flanking doorway, with openable window cutout (X[1.95..3.30], Z[ez+0.82..ez+2.28])
         add_box(bm_plaster, (side * 1.65, sy - 2.92, ez + wh * 0.5), (0.60, 0.20, wh - 0.15))
         add_box(bm_plaster, (side * 3.55, sy - 2.92, ez + wh * 0.5), (0.60, 0.20, wh - 0.15))
         add_box(bm_plaster, (side * 2.62, sy - 2.92, ez + 0.41), (1.35, 0.20, 0.82))
         add_box(bm_plaster, (side * 2.62, sy - 2.92, ez + 2.96), (1.35, 0.20, 1.38))
-        add_box(bm_dark, (side * 2.62, sy - 2.92, ez + 1.55), (0.05, 0.07, 1.46))
-        add_box(bm_dark, (side * 2.62, sy - 2.92, ez + 1.55), (1.35, 0.07, 0.05))
-        # Side walls with open lattice window cutouts (Y[sy-1.70..sy+1.70], Z[ez+0.88..ez+2.42])
+        # Side walls with openable window cutouts (Y[sy-1.70..sy+1.70], Z[ez+0.88..ez+2.42])
         add_box(bm_plaster, (side * 3.88, sy - 2.30, ez + wh * 0.5), (0.20, 1.20, wh - 0.15))
         add_box(bm_plaster, (side * 3.88, sy + 2.30, ez + wh * 0.5), (0.20, 1.20, wh - 0.15))
         add_box(bm_plaster, (side * 3.88, sy, ez + 0.44), (0.20, 3.40, 0.88))
         add_box(bm_plaster, (side * 3.88, sy, ez + 3.04), (0.20, 3.40, 1.22))
-        for wy in (sy - 0.85, sy, sy + 0.85):
-            add_box(bm_dark, (side * 3.88, wy, ez + 1.65), (0.07, 0.05, 1.54))
-        add_box(bm_dark, (side * 3.88, sy, ez + 1.65), (0.07, 3.40, 0.05))
-        # Back wall with open central vista window cutout
+        # Back wall with openable central vista window cutout
         add_box(bm_plaster, (side * 2.75, sy + 2.92, ez + wh * 0.5), (2.25, 0.20, wh - 0.15))
     add_box(bm_plaster, (0.0, sy + 2.92, ez + 0.44), (3.25, 0.20, 0.88))
     add_box(bm_plaster, (0.0, sy + 2.92, ez + 3.04), (3.25, 0.20, 1.22))
-    for wx in (-0.80, 0.0, 0.80):
-        add_box(bm_dark, (wx, sy + 2.92, ez + 1.65), (0.05, 0.07, 1.54))
     # Transom header above open doorway + physical double doors (NO dark backing slab!)
     add_box(bm_plaster, (0.0, sy - 2.92, ez + wh - 0.45), (2.70, 0.20, 0.90))
     add_box(bm_red, (0.0, sy - 2.95, ez + wh - 0.26), (8.2, 0.28, 0.50))
@@ -1317,8 +1321,10 @@ def build_cliff_shrine_complex(col, mats, location=(0, 0, 0), rot_z_deg=0.0):
     finish_bmesh(bm_pdoor_f, "PortalDoor_Cliff_Shrine_Frame", col, parent=root, mat=mats["wood_dark"])
     finish_bmesh(bm_pdoor_p, "PortalDoor_Cliff_Shrine_Panel", col, parent=root, mat=mats["shoji"])
     finish_bmesh(bm_pdoor_g, "PortalDoor_Cliff_Shrine_Gold", col, parent=root, mat=mats["gold"])
+    interior_root = make_empty("Interior_Cliff_Shrine", col, location=(0, 0, 0))
+    interior_root.parent = root
     from zone01_interiors_lib import build_live_interior_cliff_shrine
-    build_live_interior_cliff_shrine(col, mats, root, sy=sy, ez=ez)
+    build_live_interior_cliff_shrine(col, mats, interior_root, sy=sy, ez=ez)
 
     # Curved Irimoya Pagoda Roof + Upturned Onigawara + Chigi Horns + Katsuogi + Kara-hafu Porch
     rez = ez + wh + 0.12
@@ -1442,32 +1448,26 @@ def build_sect_mansion_compound(col, mats, location=(0, 0, 0), rot_z_deg=0.0):
     # Interior floor & ceiling slabs for Main Council Hall
     add_box(bm_wood, (mx, my, gz - 0.04), (16.4, 11.6, 0.08))
     add_box(bm_wood, (mx, my, gz + 4.10), (16.4, 11.6, 0.14))
-    # Front wall split left/right leaving 2.8m doorway open at (mx, my - 5.8) + open lattice window cutouts
+    # Front wall split left/right leaving 2.8m doorway open at (mx, my - 5.8) + openable window cutouts
     for side in (-1.0, 1.0):
         add_box(bm_plaster, (mx + side * 2.15, my - 5.8, gz + 2.1), (1.50, 0.22, 4.2))
         add_box(bm_plaster, (mx + side * 7.45, my - 5.8, gz + 2.1), (1.50, 0.22, 4.2))
         add_box(bm_plaster, (mx + side * 4.8, my - 5.8, gz + 0.38), (3.8, 0.22, 0.76))
         add_box(bm_plaster, (mx + side * 4.8, my - 5.8, gz + 3.52), (3.8, 0.22, 1.36))
-        for wx in (-1.2, 0.0, 1.2):
-            add_box(bm_dark, (mx + side * 4.8 + wx, my - 5.8, gz + 1.80), (0.06, 0.08, 2.1))
-        add_box(bm_dark, (mx + side * 4.8, my - 5.8, gz + 1.80), (3.8, 0.08, 0.06))
     add_box(bm_plaster, (mx, my - 5.8, gz + 3.55), (3.0, 0.22, 1.3))
 
-    # Back (+Y), West (-X) with Dojo passage opening at Y[6.8..9.6], and East (+X) with open lattice windows
+    # Back (+Y), West (-X) with Dojo passage opening at Y[6.8..9.6], and East (+X) with openable windows
     add_box(bm_plaster, (mx, my + 5.8, gz + 2.1), (16.4, 0.22, 4.2))
     # West wall (mx - 8.2 = -6.7) leaving opening at Y in [6.8, 9.6]
     add_box(bm_plaster, (mx - 8.2, 3.75, gz + 2.1), (0.22, 6.1, 4.2))
     add_box(bm_plaster, (mx - 8.2, 10.95, gz + 2.1), (0.22, 2.7, 4.2))
     add_box(bm_plaster, (mx - 8.2, 8.2, gz + 3.55), (0.22, 2.8, 1.3))
-    # East wall (mx + 8.2 = 9.7) with two open lattice window bays
+    # East wall (mx + 8.2 = 9.7) with two openable window bays
     add_box(bm_plaster, (mx + 8.2, my, gz + 2.1), (0.22, 2.8, 4.2))
     for side in (-1.0, 1.0):
         add_box(bm_plaster, (mx + 8.2, my + side * 5.3, gz + 2.1), (0.22, 1.0, 4.2))
         add_box(bm_plaster, (mx + 8.2, my + side * 3.1, gz + 0.40), (0.22, 3.4, 0.80))
         add_box(bm_plaster, (mx + 8.2, my + side * 3.1, gz + 3.50), (0.22, 3.4, 1.40))
-        for wy in (-1.0, 0.0, 1.0):
-            add_box(bm_dark, (mx + 8.2, my + side * 3.1 + wy, gz + 1.80), (0.08, 0.06, 2.0))
-        add_box(bm_dark, (mx + 8.2, my + side * 3.1, gz + 1.80), (0.08, 3.4, 0.06))
 
     for px in (-8.2, -4.1, -1.4, 1.4, 4.1, 8.2):
         for py in (-5.8, 5.8):
@@ -1519,8 +1519,14 @@ def build_sect_mansion_compound(col, mats, location=(0, 0, 0), rot_z_deg=0.0):
         add_box(bm_plaster, (-7.15, gy, cz + 2.2), (1.4, 0.22, 3.8))
     add_box(bm_plaster, (-7.15, 8.2, cz + 3.65), (1.4, 3.2, 0.8))
     add_box(bm_roof, (-7.15, 8.2, cz + 4.15), (2.2, 4.4, 0.28))
-    # Perimeter walls with open passage to Council Hall (Y[6.8..9.6]) + open east/west lattice windows
-    add_box(bm_plaster, (dx - 3.9, dy, cz + 2.30), (0.22, 12.0, 3.40))
+    # Perimeter walls with open passage to Council Hall (Y[6.8..9.6]) + openable west window bays
+    # West wall (dx - 3.9) with 2 openable window cutouts at dy +- 2.4
+    add_box(bm_plaster, (dx - 3.9, dy - 4.9, cz + 2.30), (0.22, 2.2, 3.40))
+    add_box(bm_plaster, (dx - 3.9, dy, cz + 2.30), (0.22, 2.0, 3.40))
+    add_box(bm_plaster, (dx - 3.9, dy + 4.9, cz + 2.30), (0.22, 2.2, 3.40))
+    for side in (-1.0, 1.0):
+        add_box(bm_plaster, (dx - 3.9, dy + side * 2.4, cz + 0.96), (0.22, 2.8, 0.72))
+        add_box(bm_plaster, (dx - 3.9, dy + side * 2.4, cz + 3.52), (0.22, 2.8, 0.96))
     add_box(bm_plaster, (dx, dy + 6.0, cz + 2.30), (7.8, 0.22, 3.40))
     add_box(bm_plaster, (dx, dy - 6.0, cz + 2.30), (7.8, 0.22, 3.40))
     # Dojo East wall (X = -7.6) leaving open passage at Y in [6.8, 9.6]
@@ -1551,8 +1557,10 @@ def build_sect_mansion_compound(col, mats, location=(0, 0, 0), rot_z_deg=0.0):
     finish_bmesh(bm_df, "PortalDoor_Sect_Council_Hall_Frame", col, parent=root, mat=mats["wood_dark"])
     finish_bmesh(bm_dp, "PortalDoor_Sect_Council_Hall_Panel", col, parent=root, mat=mats["wood"])
     finish_bmesh(bm_dg, "PortalDoor_Sect_Council_Hall_Gold", col, parent=root, mat=mats["gold"])
+    interior_root = make_empty("Interior_Sect_Council_Hall", col, location=(0, 0, 0))
+    interior_root.parent = root
     from zone01_interiors_lib import build_live_interior_mansion_and_dojo
-    build_live_interior_mansion_and_dojo(col, mats, root, mx=mx, my=my, gz=gz, dx=dx, dy=dy, dz=dz)
+    build_live_interior_mansion_and_dojo(col, mats, interior_root, mx=mx, my=my, gz=gz, dx=dx, dy=dy, dz=dz)
     return root
 
 
@@ -1589,33 +1597,24 @@ def build_village_house(
         # Hollow walk-in ground floor with open front/side/back lattice windows + aligned live interior!
         add_box(bm_wood, (0.0, 0.0, gz - 0.04), (7.3, 6.2, 0.08))
         add_box(bm_wood, (0.0, 0.0, gz + gh - 0.04), (7.3, 6.2, 0.08))
-        # Front wall (-3.10): doorway at [-2.25..-0.15] & open front window at [0.85..2.75]
+        # Front wall (-3.10): doorway at [-2.25..-0.15] & openable front window at [0.85..2.75]
         add_box(bm_wood, (-2.95, -3.10, gz + gh * 0.5), (1.40, 0.22, gh))
         add_box(bm_wood, (-1.20, -3.10, gz + 2.50), (2.10, 0.22, 0.50))
         add_box(bm_wood, (0.35, -3.10, gz + gh * 0.5), (1.00, 0.22, gh))
         add_box(bm_wood, (1.80, -3.10, gz + 0.36), (1.90, 0.22, 0.72))
         add_box(bm_wood, (1.80, -3.10, gz + 2.40), (1.90, 0.22, 0.70))
         add_box(bm_wood, (3.20, -3.10, gz + gh * 0.5), (0.90, 0.22, gh))
-        for wx in (1.35, 1.80, 2.25):
-            add_box(bm_dark, (wx, -3.10, gz + 1.38), (0.045, 0.06, 1.34))
-        add_box(bm_dark, (1.80, -3.10, gz + 1.38), (1.90, 0.06, 0.045))
-        # Back wall (+3.10) with wide open rear lattice window bay [-2.20..+2.20]
+        # Back wall (+3.10) with wide openable rear window bay [-2.20..+2.20]
         add_box(bm_wood, (-2.925, 3.10, gz + gh * 0.5), (1.45, 0.22, gh))
         add_box(bm_wood, (2.925, 3.10, gz + gh * 0.5), (1.45, 0.22, gh))
         add_box(bm_wood, (0.0, 3.10, gz + 0.36), (4.40, 0.22, 0.72))
         add_box(bm_wood, (0.0, 3.10, gz + 2.45), (4.40, 0.22, 0.60))
-        for wx in (-1.10, 0.0, 1.10):
-            add_box(bm_dark, (wx, 3.10, gz + 1.43), (0.05, 0.07, 1.43))
-        add_box(bm_dark, (0.0, 3.10, gz + 1.43), (4.40, 0.07, 0.05))
-        # Left & Right walls (+-3.65) with open side lattice window bays [-1.40..+1.40]
+        # Left & Right walls (+-3.65) with openable side window bays [-1.40..+1.40]
         for sx in (-3.65, 3.65):
             add_box(bm_wood, (sx, -2.25, gz + gh * 0.5), (0.22, 1.70, gh))
             add_box(bm_wood, (sx, 2.25, gz + gh * 0.5), (0.22, 1.70, gh))
             add_box(bm_wood, (sx, 0.0, gz + 0.39), (0.22, 2.80, 0.78))
             add_box(bm_wood, (sx, 0.0, gz + 2.415), (0.22, 2.80, 0.67))
-            for wy in (-0.70, 0.0, 0.70):
-                add_box(bm_dark, (sx, wy, gz + 1.43), (0.07, 0.05, 1.30))
-            add_box(bm_dark, (sx, 0.0, gz + 1.43), (0.07, 2.80, 0.05))
 
         bm_pf, bm_pp, bm_pg = bmesh.new(), bmesh.new(), bmesh.new()
         add_physical_door_assembly(bm_pf, bm_pp, bm_pg, (-1.2, -3.10, gz), 2.10, 2.25, facing="-Y", style="shoji", add_jambs=True)
@@ -1624,11 +1623,15 @@ def build_village_house(
         finish_bmesh(bm_pg, f"PortalDoor_{portal_door_key}_Gold", col, parent=root, mat=mats["gold"])
 
         if portal_door_key == "Hero_Home_Interior":
+            interior_root = make_empty("Interior_Hero_Home", col, location=(0, 0, 0))
+            interior_root.parent = root
             from zone01_interiors_lib import build_live_interior_hero_home
-            build_live_interior_hero_home(col, mats, root, gz=gz)
+            build_live_interior_hero_home(col, mats, interior_root, gz=gz)
         elif portal_door_key == "Warrior_Dormitory":
+            interior_root = make_empty("Interior_Warrior_Dormitory", col, location=(0, 0, 0))
+            interior_root.parent = root
             from zone01_interiors_lib import build_live_interior_dormitory
-            build_live_interior_dormitory(col, mats, root, gz=gz)
+            build_live_interior_dormitory(col, mats, interior_root, gz=gz)
     else:
         # Non-enterable house: lightweight solid shell + shoji windows
         add_box(bm_wood, (0, 0.25, gz + gh * 0.5), (7.4, 5.7, gh))
@@ -1773,55 +1776,47 @@ def build_tea_house_tavern(col, mats, location=(0, 0, 0), rot_z_deg=0.0):
     add_box(bm_stone, (0, 0, 0.25), (14.4, 10.4, 0.70))
     add_stairs(bm_stone, (0.0, -6.1, 0.0), 3.6, 1.0, 0.60, 3, direction="+Y", bm_ramp=bm_ramp)
     gz = 0.60
-    # Interior floor & ceiling slabs + open window/vista cutouts (NO dark backing slab!)
+    gh_tav = 4.35
+    # Interior floor & ceiling slabs + openable window/vista cutouts (NO dark backing slab!)
     add_box(bm_wood, (0.0, 0.0, gz - 0.04), (13.1, 9.1, 0.08))
-    add_box(bm_wood, (0.0, 0.0, gz + 3.52), (13.1, 9.1, 0.12))
-    # Back (+Y) wall with wide open rear lattice vista bay [-2.6..+2.6]
+    add_box(bm_wood, (0.0, 0.0, gz + gh_tav - 0.06), (13.1, 9.1, 0.12))
+    # Back (+Y) wall with wide openable rear vista bay [-2.6..+2.6]
     for side in (-1.0, 1.0):
-        add_box(bm_wood, (side * 4.6, 4.6, gz + 1.8), (4.0, 0.22, 3.6))
+        add_box(bm_wood, (side * 4.6, 4.6, gz + gh_tav * 0.5), (4.0, 0.22, gh_tav))
     add_box(bm_wood, (0.0, 4.6, gz + 0.42), (5.2, 0.22, 0.84))
-    add_box(bm_wood, (0.0, 4.6, gz + 3.22), (5.2, 0.22, 0.76))
-    for wx in (-1.3, 0.0, 1.3):
-        add_box(bm_dark, (wx, 4.6, gz + 1.84), (0.06, 0.08, 2.0))
-    add_box(bm_dark, (0.0, 4.6, gz + 1.84), (5.2, 0.08, 0.06))
-    # Left (-6.6) & Right (+6.6) walls with open side lattice window bays [-2.6..+2.6]
+    add_box(bm_wood, (0.0, 4.6, gz + 2.84 + (gh_tav - 2.84) * 0.5), (5.2, 0.22, gh_tav - 2.84))
+    # Left (-6.6) & Right (+6.6) walls with openable side window bays [-2.6..+2.6]
     for sx in (-6.6, 6.6):
-        add_box(bm_wood, (sx, -3.6, gz + 1.8), (0.22, 2.0, 3.6))
-        add_box(bm_wood, (sx, 3.6, gz + 1.8), (0.22, 2.0, 3.6))
+        add_box(bm_wood, (sx, -3.6, gz + gh_tav * 0.5), (0.22, 2.0, gh_tav))
+        add_box(bm_wood, (sx, 3.6, gz + gh_tav * 0.5), (0.22, 2.0, gh_tav))
         add_box(bm_wood, (sx, 0.0, gz + 0.42), (0.22, 5.2, 0.84))
-        add_box(bm_wood, (sx, 0.0, gz + 3.22), (0.22, 5.2, 0.76))
-        for wy in (-1.3, 0.0, 1.3):
-            add_box(bm_dark, (sx, wy, gz + 1.84), (0.08, 0.06, 2.0))
-        add_box(bm_dark, (sx, 0.0, gz + 1.84), (0.08, 5.2, 0.06))
-    # Front wall (-4.6) leaving 2.8m doorway open at (0, -4.6) + open front lattice windows
+        add_box(bm_wood, (sx, 0.0, gz + 2.84 + (gh_tav - 2.84) * 0.5), (0.22, 5.2, gh_tav - 2.84))
+    # Front wall (-4.6) leaving 2.8m doorway open at (0, -4.6) + openable front windows
     for side in (-1.0, 1.0):
-        add_box(bm_wood, (side * 1.95, -4.6, gz + 1.8), (1.1, 0.22, 3.6))
-        add_box(bm_wood, (side * 6.05, -4.6, gz + 1.8), (1.1, 0.22, 3.6))
+        add_box(bm_wood, (side * 1.95, -4.6, gz + gh_tav * 0.5), (1.1, 0.22, gh_tav))
+        add_box(bm_wood, (side * 6.05, -4.6, gz + gh_tav * 0.5), (1.1, 0.22, gh_tav))
         add_box(bm_wood, (side * 4.0, -4.6, gz + 0.36), (3.0, 0.22, 0.72))
-        add_box(bm_wood, (side * 4.0, -4.6, gz + 3.18), (3.0, 0.22, 0.84))
-        for wx in (-0.75, 0.0, 0.75):
-            add_box(bm_dark, (side * 4.0 + wx, -4.6, gz + 1.74), (0.06, 0.08, 2.04))
-        add_box(bm_dark, (side * 4.0, -4.6, gz + 1.74), (3.0, 0.08, 0.06))
-    add_box(bm_plaster, (0, -4.6, gz + 3.15), (3.0, 0.22, 0.90))
+        add_box(bm_wood, (side * 4.0, -4.6, gz + 2.76 + (gh_tav - 2.76) * 0.5), (3.0, 0.22, gh_tav - 2.76))
+    add_box(bm_plaster, (0, -4.6, gz + 2.70 + (gh_tav - 2.70) * 0.5), (3.0, 0.22, gh_tav - 2.70))
 
     for px in (-6.6, -1.45, 1.45, 6.6):
         for py in (-4.6, 4.6):
-            add_box(bm_dark, (px, py, gz + 1.8), (0.24, 0.24, 3.6))
+            add_box(bm_dark, (px, py, gz + gh_tav * 0.5), (0.24, 0.24, gh_tav))
 
     # Colorful noren banners + lantern row + outdoor tea benches (ref 10!)
     for i, nx in enumerate((-2.8, -0.95, 0.95, 2.8)):
         bm_t = bm_blue if i % 2 == 0 else bm_red
-        add_box(bm_t, (nx, -4.92, gz + 2.65), (1.45, 0.06, 0.85))
+        add_box(bm_t, (nx, -4.92, gz + 2.95), (1.45, 0.06, 0.85))
     for lx in (-4.6, -2.3, 0.0, 2.3, 4.6):
-        add_cylinder(bm_glow, (lx, -5.25, gz + 2.2), (lx, -5.25, gz + 2.68), 0.20, 0.20, 8)
+        add_cylinder(bm_glow, (lx, -5.25, gz + 2.45), (lx, -5.25, gz + 2.93), 0.20, 0.20, 8)
     for bx in (-4.8, 4.8):
         add_box(bm_wood, (bx, -5.7, gz + 0.42), (2.0, 0.65, 0.10))
         add_box(bm_dark, (bx, -5.7, gz + 0.20), (1.7, 0.50, 0.40))
 
     # Lower front eaves awning
-    add_curved_roof_shell(bm_roof, (0.0, -5.1), gz + 3.25, 14.8, 2.4, 0.72, 12.6, 0.14, 12, 5, 0.26, 0.12)
+    add_curved_roof_shell(bm_roof, (0.0, -5.1), gz + 3.65, 14.8, 2.4, 0.72, 12.6, 0.14, 12, 5, 0.26, 0.12)
     # Upper floor + gallery balcony + shoji windows
-    uz = gz + 3.6
+    uz = gz + gh_tav
     add_box(bm_plaster, (0.0, 0.2, uz + 1.45), (11.6, 8.2, 2.9))
     add_box(bm_shoji, (0.0, -3.92, uz + 1.45), (8.6, 0.14, 1.9))
     add_box(bm_wood, (0.0, -4.3, uz + 0.10), (12.0, 1.15, 0.16))
@@ -1849,8 +1844,10 @@ def build_tea_house_tavern(col, mats, location=(0, 0, 0), rot_z_deg=0.0):
     finish_bmesh(bm_tf, "PortalDoor_Tavern_Interior_Frame", col, parent=root, mat=mats["wood_dark"])
     finish_bmesh(bm_tp, "PortalDoor_Tavern_Interior_Panel", col, parent=root, mat=mats["shoji"])
     finish_bmesh(bm_tg, "PortalDoor_Tavern_Interior_Gold", col, parent=root, mat=mats["gold"])
+    interior_root = make_empty("Interior_Tavern", col, location=(0, 0, 0))
+    interior_root.parent = root
     from zone01_interiors_lib import build_live_interior_tavern
-    build_live_interior_tavern(col, mats, root, gz=gz)
+    build_live_interior_tavern(col, mats, interior_root, gz=gz)
     return root
 
 
@@ -2198,25 +2195,17 @@ def build_coastal_pine(col, mats, name="Coastal_Pine", location=(0, 0, 0), rot_z
     return root
 
 
-def build_shared_tree_instance(col, mats, kind, name, location, rot_z_deg=0.0, scale=1.0, arch_idx=0):
+def build_shared_tree_instance(col, stylized_lib, kind, name, location, rot_z_deg=0.0, scale=1.0, arch_idx=0):
     """
-    Create an instanced Sakura or Coastal Pine sharing a cached archetype Mesh pair
-    so GLB size stays small and Godot batches trees into MultiMeshInstance3Ds.
+    Create an instanced Quaternius stylized tree sharing cached archetype Meshes
+    (separate Bark + Canopy/Needles) so GLB stays lean and Godot batches via MultiMeshInstance3D.
     """
-    key = (kind, arch_idx)
-    if key not in _TREE_ARCHETYPE_CACHE:
-        tmp_name = f"_Arch_{kind}_{arch_idx}"
-        if kind == "sakura":
-            tmp_root = build_sakura_tree(col, mats, tmp_name, (0.0, 0.0, 0.0), 0.0, 1.0, seed=100 + arch_idx)
-        else:
-            tmp_root = build_coastal_pine(col, mats, tmp_name, (0.0, 0.0, 0.0), 0.0, 1.0, seed=300 + arch_idx)
-        parts = []
-        for ch in list(tmp_root.children):
-            suffix = ch.name.split("_")[-1]
-            parts.append((suffix, ch.data))
-            bpy.data.objects.remove(ch, do_unlink=True)
-        bpy.data.objects.remove(tmp_root, do_unlink=True)
-        _TREE_ARCHETYPE_CACHE[key] = parts
+    if kind == "sakura":
+        key = f"sakura_{arch_idx % 3}"
+    elif kind == "pine":
+        key = f"pine_{arch_idx % 2}"
+    else:
+        key = f"green_{arch_idx % 2}"
 
     root = make_empty(name, col, location=location, rot_z_deg=rot_z_deg)
     root.scale = (scale, scale, scale)
@@ -2225,6 +2214,15 @@ def build_shared_tree_instance(col, mats, kind, name, location, rot_z_deg=0.0, s
         col.objects.link(obj)
         obj.parent = root
     return root
+
+
+def build_shared_bush_instance(col, stylized_lib, name, location, rot_z_deg=0.0, scale=1.0):
+    """Place an instanced Quaternius stylized bush."""
+    obj, _, _ = place_stylized_asset(
+        col, stylized_lib, "q_bush_01", name, location,
+        scale_xyz=(scale, scale, scale), rot_euler_deg=(0.0, 0.0, rot_z_deg),
+    )
+    return obj
 
 
 def build_shared_village_house_instance(col, mats, name, location, rot_z_deg=0.0, scale=1.0, variant=0):

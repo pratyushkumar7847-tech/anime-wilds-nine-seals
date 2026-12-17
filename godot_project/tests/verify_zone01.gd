@@ -44,11 +44,22 @@ func _initialize() -> void:
 	var mesh_count := map_node.find_children("*", "MeshInstance3D", true, false).size()
 	var mm_count := map_node.find_children("*", "MultiMeshInstance3D", true, false).size()
 	var body_count := map_node.find_children("*", "StaticBody3D", true, false).size()
-	print("[EXTERIOR OK] meshes=", mesh_count, " multimeshes=", mm_count, " colliders=", body_count, " player_pos=", player.global_position)
+	var omni_count := scene_inst.find_children("*", "OmniLight3D", true, false).size()
+	print("[EXTERIOR OK] meshes=", mesh_count, " multimeshes=", mm_count, " colliders=", body_count, " omnilights=", omni_count, " player_pos=", player.global_position)
+	if omni_count > 0:
+		push_error("Expected 0 dynamic OmniLight3Ds for mobile FPS, got " + str(omni_count))
+		quit(1)
+		return
 
 	# Verify no "ENTER" prompt button exists on HUD
 	if hud.get_node_or_null("TouchLayer/InteractButton") != null:
 		push_error("Legacy InteractButton ENTER prompt still exists on MobileHUD")
+		quit(1)
+		return
+
+	var win_btn := hud.get_node_or_null("TouchLayer/WindowButton") as Button
+	if win_btn == null or win_btn.visible:
+		push_error("WindowButton must exist on MobileHUD and stay hidden when outside")
 		quit(1)
 		return
 
@@ -69,30 +80,95 @@ func _initialize() -> void:
 		return
 	print("[SKY OK] panorama=", psky.panorama.resource_path, " fog_sky_affect=", wenv.environment.fog_sky_affect)
 
-	# 3. Verify 5 seamless walk-in doors open/close smoothly WITHOUT hiding ExteriorWorld or teleporting
-	var doors := ext_world.find_children("*", "DoorPortal", true, false)
-	print("[WALK-IN DOORS FOUND] ", doors.size())
-	if doors.size() != 5:
-		push_error("Expected 5 walk-in DoorPortals, got " + str(doors.size()))
+	# 3. Verify all 5 enterable buildings start with hidden interiors (visible == false), closed doors, closed windows
+	var bids: Array = scene_inst.get_building_ids()
+	if bids.size() != 5:
+		push_error("Expected 5 enterable buildings, got " + str(bids.size()))
 		quit(1)
 		return
 
 	var start_pos: Vector3 = player.global_position
-	for d in doors:
-		var door := d as DoorPortal
-		door.set_open(true)
+	for bid in bids:
+		var inode: Node3D = scene_inst.get_interior_root(bid)
+		var door: DoorPortal = scene_inst.get_building_door(bid)
+		var wins: Array = scene_inst.get_building_windows(bid)
+		if inode == null or inode.visible or inode.process_mode != Node.PROCESS_MODE_DISABLED:
+			push_error("Interior must start hidden and disabled for " + bid)
+			quit(1)
+			return
+		if door == null or door.is_open() or door.is_blocker_disabled():
+			push_error("Door must start closed with blocker active for " + bid)
+			quit(1)
+			return
+		if wins.is_empty():
+			push_error("Expected openable windows for " + bid)
+			quit(1)
+			return
+		for w in wins:
+			if (w as WindowShutter).is_open():
+				push_error("Window must start closed for " + bid)
+				quit(1)
+				return
+
+		# 3a. Simulate door proximity enter -> door opens, collider disabled, interior revealed, NO teleport/world hide
+		door._on_prox_entered(player)
 		await physics_frame
 		await physics_frame
-		if not door.is_open() or not door.is_blocker_disabled():
-			push_error("Walk-in door failed to open & disable blocker at " + str(door.position))
+		if not door.is_open() or not door.is_blocker_disabled() or not inode.visible:
+			push_error("Door proximity failed to open door & reveal interior for " + bid)
 			quit(1)
 			return
 		if not ext_world.visible or player.global_position.distance_to(start_pos) > 0.5:
-			push_error("Door unexpectedly hid ExteriorWorld or teleported player! start=" + str(start_pos) + " now=" + str(player.global_position))
+			push_error("Door unexpectedly hid ExteriorWorld or teleported player for " + bid)
 			quit(1)
 			return
-		door.set_open(false)
+		if win_btn.visible:
+			push_error("WindowButton must stay hidden while only at exterior door proximity for " + bid)
+			quit(1)
+			return
+
+		# 3b. Simulate walking inside -> interior stays visible, HUD WindowButton appears, toggle opens/closes windows
+		scene_inst.set_building_inside_state(bid, true)
+		door._on_prox_exited(player)
 		await physics_frame
+		if not inode.visible:
+			push_error("Interior unexpectedly hid while player inside " + bid)
+			quit(1)
+			return
+		if not win_btn.visible or win_btn.text != "Open Window":
+			push_error("WindowButton did not appear as 'Open Window' inside " + bid)
+			quit(1)
+			return
+		win_btn.pressed.emit()
+		await physics_frame
+		for w in wins:
+			if not (w as WindowShutter).is_open():
+				push_error("WindowButton failed to open windows inside " + bid)
+				quit(1)
+				return
+		if win_btn.text != "Close Window":
+			push_error("WindowButton text did not switch to 'Close Window' in " + bid)
+			quit(1)
+			return
+
+		# 3c. Simulate exiting outside -> door closes, windows close, HUD button hides, interior culls back to visible=false
+		scene_inst.set_building_inside_state(bid, false)
+		await physics_frame
+		await physics_frame
+		if inode.visible or inode.process_mode != Node.PROCESS_MODE_DISABLED:
+			push_error("Interior failed to re-hide on exit for " + bid)
+			quit(1)
+			return
+		if door.is_open() or win_btn.visible:
+			push_error("Door or WindowButton failed to close/hide on exit for " + bid)
+			quit(1)
+			return
+		for w in wins:
+			if (w as WindowShutter).is_open():
+				push_error("Windows failed to auto-close on exit for " + bid)
+				quit(1)
+				return
+		print("[BUILDING OK] ", bid, " windows=", wins.size(), " -> culled/door/window lifecycle verified")
 
 	# 4. Verify solid live-interior floor colliders inside all 5 enterable buildings + Dojo wing in live world coords
 	var space: PhysicsDirectSpaceState3D = scene_inst.get_world_3d().direct_space_state

@@ -1,6 +1,8 @@
 extends CanvasLayer
 class_name MobileHUD
 
+signal window_toggle_pressed
+
 @export var player_path: NodePath
 
 var _player: PlayerController = null
@@ -10,10 +12,13 @@ var _joy_knob := Vector2(150.0, 560.0)
 var _joy_radius: float = 78.0
 
 @onready var joy_overlay: Control = $TouchLayer/JoystickPad
+@onready var touch_layer: Control = $TouchLayer
 @onready var location_label: Label = $TopBar/HBox/LocationLabel
 @onready var fps_label: Label = $TopBar/HBox/FPSLabel
 @onready var jump_btn: Button = $TouchLayer/JumpButton
 @onready var sprint_btn: Button = $TouchLayer/SprintButton
+
+var window_btn: Button = null
 
 
 func _ready() -> void:
@@ -27,8 +32,42 @@ func _ready() -> void:
 		if _player:
 			_player.set_sprint(on)
 	)
+	_create_window_button()
 	_reposition_joystick()
 	get_viewport().size_changed.connect(_reposition_joystick)
+
+
+func _create_window_button() -> void:
+	window_btn = Button.new()
+	window_btn.name = "WindowButton"
+	window_btn.text = "Open Window"
+	window_btn.visible = false
+	window_btn.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	window_btn.offset_left = -242.0
+	window_btn.offset_top = -176.0
+	window_btn.offset_right = -36.0
+	window_btn.offset_bottom = -124.0
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.10, 0.14, 0.22, 0.72)
+	style.set_border_width_all(2)
+	style.border_color = Color(0.95, 0.84, 0.58, 0.88)
+	style.set_corner_radius_all(22)
+	window_btn.add_theme_stylebox_override("normal", style)
+	window_btn.pressed.connect(func():
+		window_toggle_pressed.emit()
+	)
+	touch_layer.add_child(window_btn)
+
+
+func set_window_toggle_visible(vis: bool, windows_open: bool = false) -> void:
+	if window_btn == null:
+		return
+	window_btn.visible = vis
+	window_btn.text = "Close Window" if windows_open else "Open Window"
+
+
+func get_window_button() -> Button:
+	return window_btn
 
 
 func _reposition_joystick() -> void:

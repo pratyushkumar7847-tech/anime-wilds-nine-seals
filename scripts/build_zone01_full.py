@@ -33,14 +33,14 @@ if SCRIPT_DIR not in sys.path:
 import gen_zone01_textures as texgen
 from zone01_arch_lib import (
     make_empty, load_painterly_materials, finish_bmesh,
-    load_downloaded_rock_library, place_downloaded_rock,
+    load_stylized_nature_library, place_stylized_asset,
     add_anime_waterfall_cascade, add_plunge_foam_ring,
     add_box, add_cylinder, add_sphere, add_stairs, add_ramp_wedge, add_stone_lantern,
     add_wooden_market_stall, add_ceramic_jar,
     build_torii_gate, build_arch_bridge_and_piers, build_cliff_shrine_complex,
     build_sect_mansion_compound, build_village_house, build_shared_village_house_instance,
     build_tea_house_tavern, build_blacksmith_and_stalls, build_wooden_boat,
-    build_shared_tree_instance,
+    build_shared_tree_instance, build_shared_bush_instance,
 )
 from zone01_interiors_lib import (
     build_cliff_shrine_interior, build_sect_council_hall,
@@ -55,7 +55,8 @@ GLB_DIR = os.path.join(PROJECT_ROOT, "godot_project", "assets", "zone01")
 INT_DIR = os.path.join(GLB_DIR, "interiors")
 RENDER_DIR = os.path.join(PROJECT_ROOT, "renders")
 PREVIEW_DIR = os.path.join(PROJECT_ROOT, "previews")
-ROCKS_DIR = os.path.join(PROJECT_ROOT, "godot_project", "assets", "downloaded_rocks")
+STYLIZED_DIR = os.path.join(PROJECT_ROOT, "godot_project", "assets", "stylized_nature")
+BUILDING_DATA_GD = os.path.join(PROJECT_ROOT, "godot_project", "scripts", "zone01_building_data.gd")
 FINAL_RENDER = os.path.join(RENDER_DIR, "zone01_full_map_check.png")
 SEAM_RENDER = os.path.join(RENDER_DIR, "zone01_seam_closeup_check.png")
 
@@ -285,35 +286,27 @@ def build_280m_terrain_and_water(col, mats):
     obj_terrain.data.materials.append(mats["sand"])
     obj_terrain.data.materials.append(mats["stone"])
 
-    # Load REAL CC0 downloaded rock/cliff library (Poly Haven photogrammetry meshes)
-    rock_lib = load_downloaded_rock_library(
-        ROCKS_DIR,
+    # Load clean Stylized Nature Pack library (Quaternius + Stylized Cliff/Plateau Modules)
+    stylized_lib = load_stylized_nature_library(
+        STYLIZED_DIR,
         cliff_mat=mats["cliff"],
         distant_mat=mats["distant_mountain"],
     )
 
-    # 1. Sea Cave Headland & Open Arch (X=59, Y=-55, ref 13) kitbashed from real rocks
-    # Clear tunnel opening at Z=0..8.5m facing NW toward harbor pier, topped by grassy cliff shoulder
+    # 1. Sea Cave Headland & Stylized Open Arch (X=59, Y=-55, ref 13)
     seacave_specs = [
-        # (asset_key, location, target_size, rot_euler_deg)
-        ("mountainside", (50.5, -52.5, -1.2), (10.5, 11.0, 12.2), (0.0, 0.0, 82.0)),
-        ("rock_face", (52.0, -61.0, -1.0), (8.5, 8.5, 12.8), (0.0, 0.0, 52.0)),
-        ("mountainside", (67.2, -52.5, -1.2), (10.5, 11.0, 12.4), (0.0, 0.0, -82.0)),
-        ("rock_face", (66.2, -61.2, -1.0), (8.5, 8.5, 13.0), (0.0, 0.0, -50.0)),
-        ("namaqualand", (59.0, -68.5, -1.0), (20.0, 10.0, 14.5), (0.0, 0.0, 0.0)),
-        # Arch lintel / overhang roof spanning across piers at Z=8.4..17m
-        ("namaqualand", (59.0, -53.5, 8.2), (21.0, 10.5, 8.2), (-8.0, 0.0, 6.0)),
-        ("namaqualand", (59.5, -60.5, 8.6), (22.0, 11.0, 9.0), (6.0, 0.0, -174.0)),
-        ("rock_face", (65.0, -56.0, 9.2), (12.0, 10.5, 7.2), (0.0, 0.0, -24.0)),
-        ("rock_face", (53.5, -56.5, 9.0), (10.0, 9.5, 6.8), (0.0, 0.0, 22.0)),
+        ("rock_arch_01", (59.0, -56.5, -1.2), (22.0, 14.0, 15.8), (0.0, 0.0, 4.0)),
+        ("cliff_wall_01", (50.0, -54.0, -1.2), (10.0, 12.0, 14.5), (0.0, 0.0, 78.0)),
+        ("cliff_wall_01", (68.0, -54.0, -1.2), (10.0, 12.0, 14.5), (0.0, 0.0, -78.0)),
+        ("cliff_terrace_01", (59.0, -68.5, -1.0), (22.0, 13.0, 16.5), (0.0, 0.0, 0.0)),
     ]
     cliff_groups = []
     for sc_idx, (akey, aloc, asz, arot) in enumerate(seacave_specs):
-        _, wmin, wmax = place_downloaded_rock(
-            col, rock_lib, akey, f"Zone01_SeaCave_CliffArch_{sc_idx+1:02d}",
+        cobj, wmin, wmax = place_stylized_asset(
+            col, stylized_lib, akey, f"Zone01_SeaCave_CliffArch_{sc_idx+1:02d}",
             aloc, target_size=asz, rot_euler_deg=arot, mat=mats["cliff"],
         )
-        cliff_groups.append((f"SeaCave_{sc_idx+1:02d}_{akey}", wmin, wmax))
+        cliff_groups.append((f"SeaCave_{sc_idx+1:02d}_{akey}", wmin, wmax, cobj))
 
     # Glowing Sea Cave Crystals inside cave mouth (ref 13)
     bm_crys = bmesh.new()
@@ -357,15 +350,12 @@ def build_280m_terrain_and_water(col, mats):
 
     # 2. True Two-Tier Cascading Anime Waterfall (ref 04) + Churning Plunge Foam Rings
     bm_wf = bmesh.new()
-    # Upper twin main cascades (Z=25.0 -> 11.35)
     add_anime_waterfall_cascade(bm_wf, (-31.6, 86.2, 25.05), (-31.8, 74.5, 11.25), 6.2, 7.6, lip_out=1.6, segs_u=16, segs_v=18, stream_ripples=4.0)
     add_anime_waterfall_cascade(bm_wf, (-24.4, 86.2, 25.05), (-24.2, 74.5, 11.25), 6.2, 7.6, lip_out=1.6, segs_u=16, segs_v=18, stream_ripples=4.0)
-    # Lower twin main cascades plunging cleanly down the cliff face into harbour bay (Z=11.45 -> 0.0)
     add_anime_waterfall_cascade(bm_wf, (-32.4, 54.0, 11.50), (-32.6, 46.2, -0.15), 7.2, 8.6, lip_out=1.25, segs_u=16, segs_v=16, stream_ripples=5.0)
     add_anime_waterfall_cascade(bm_wf, (-23.6, 54.0, 11.50), (-23.4, 46.2, -0.15), 7.2, 8.6, lip_out=1.25, segs_u=16, segs_v=16, stream_ripples=5.0)
     finish_bmesh(bm_wf, "Zone01_Waterfall_Ref", col, mat=mats["waterfall_ref"], smooth=True, skip_uv=True)
 
-    # Flat radial churning foam aprons on mid-pool (Z=11.48) and harbor plunge pool (Z=0.10)
     bm_foam = bmesh.new()
     add_plunge_foam_ring(bm_foam, (-31.8, 74.2, 11.48), 5.6, 4.0)
     add_plunge_foam_ring(bm_foam, (-24.2, 74.2, 11.48), 5.6, 4.0)
@@ -375,162 +365,152 @@ def build_280m_terrain_and_water(col, mats):
     add_plunge_foam_ring(bm_foam, (-28.0, 45.2, 0.10), 11.0, 5.8)
     finish_bmesh(bm_foam, "Zone01_Waterfall_Foam", col, mat=mats["waterfall_foam"], smooth=True, skip_uv=True)
 
-    # 3. Near Cliffs, Waterfall Gorge & Shrine Island Headlands (100% REAL downloaded CC0 rocks!)
-    # Sculpted fronts of namaqualand/mountainside/coastal_cliff face -Y at rot_z=0.
+    # 3. Stylized Faceted Cliffs, Flat-Top Plateau Monoliths & Coastal Slabs
     near_cliff_specs = [
-        # --- NW Towering Cliff Amphitheater (Left of Waterfall, ref 04) ---
-        ("namaqualand", (-52.0, 56.5, 1.5), (26.0, 12.5, 29.0), (0.0, 0.0, 14.0)),
-        ("mountainside", (-57.0, 79.0, 3.5), (24.0, 18.0, 38.0), (0.0, 0.0, -10.0)),
-        ("namaqualand", (-74.0, 72.0, 5.0), (26.0, 14.0, 33.0), (0.0, 0.0, 22.0)),
-        ("mountainside", (-86.0, 53.0, 4.0), (28.0, 18.0, 29.0), (0.0, 0.0, 34.0)),
-        ("mountainside", (-41.5, 81.5, 10.5), (11.5, 10.5, 24.5), (0.0, 0.0, 18.0)),
-        ("mountainside", (-14.5, 81.5, 10.5), (11.5, 10.5, 24.5), (0.0, 0.0, -18.0)),
-        ("namaqualand", (-41.0, 52.5, -0.5), (12.0, 9.5, 14.0), (0.0, 0.0, 12.0)),
-        ("namaqualand", (-14.8, 52.5, -0.5), (12.0, 9.5, 14.0), (0.0, 0.0, -14.0)),
-        ("rock_face", (-6.2, 67.5, 1.5), (12.0, 10.0, 16.5), (0.0, 0.0, 24.0)),
-        ("mountainside", (-2.0, 79.0, 4.0), (14.0, 11.5, 20.5), (0.0, 0.0, -20.0)),
-        # --- Waterfall Gorge Crest, Mid-Tier Divider & Framing Spires (ref 04) ---
-        ("rock_face", (-28.0, 84.5, 20.2), (4.8, 5.2, 6.4), (0.0, 0.0, 8.0)),
-        ("rock_face", (-28.0, 53.0, 3.8), (5.2, 4.8, 7.2), (0.0, 0.0, -10.0)),
-        ("mountainside", (-37.5, 83.5, 10.5), (6.4, 6.0, 18.5), (0.0, 0.0, 24.0)),
-        ("mountainside", (-18.5, 83.5, 10.5), (6.4, 6.0, 18.5), (0.0, 0.0, -22.0)),
-        ("rock_face", (-37.2, 51.5, -0.6), (6.2, 6.0, 13.8), (0.0, 0.0, 28.0)),
-        ("rock_face", (-18.8, 51.5, -0.6), (6.2, 6.0, 13.8), (0.0, 0.0, -26.0)),
-        # --- Iconic NE Towering Mountain Spire Behind Waterfall (ref 04 & 05) ---
-        ("mountainside", (0.0, 101.0, 9.5), (28.0, 22.0, 42.0), (0.0, 0.0, 14.0)),
-        ("namaqualand", (-11.5, 93.0, 9.5), (20.0, 12.0, 27.0), (0.0, 0.0, -18.0)),
-        ("namaqualand", (12.5, 92.0, 8.5), (20.0, 12.0, 25.0), (0.0, 0.0, 26.0)),
-        ("mountainside", (4.0, 117.0, 13.0), (30.0, 24.0, 38.0), (0.0, 0.0, -10.0)),
-        # --- NE Overlook Cliffs & Bay-Facing Stratified Cliff Wall (X=-12..+18, Y=44..58) ---
-        ("namaqualand", (-4.5, 48.0, -0.8), (18.0, 9.0, 12.4), (0.0, 0.0, 4.0)),
-        ("namaqualand", (8.5, 45.5, -0.8), (16.5, 8.5, 11.8), (0.0, 0.0, 10.0)),
-        ("namaqualand_01", (-6.0, 62.0, 7.5), (16.0, 9.0, 12.0), (0.0, 0.0, 16.0)),
-        ("namaqualand_01", (3.5, 62.0, 6.2), (14.5, 8.5, 11.5), (0.0, 0.0, -18.0)),
-        ("mountainside", (-6.0, 56.0, 1.5), (14.5, 10.5, 13.5), (0.0, 0.0, -12.0)),
-        ("rock_face", (4.5, 56.0, 0.4), (11.5, 9.0, 12.2), (0.0, 0.0, 18.0)),
-        ("namaqualand", (36.5, 44.5, -0.8), (14.5, 8.0, 11.2), (0.0, 0.0, -14.0)),
-        ("namaqualand", (57.0, 44.5, -1.2), (24.0, 10.5, 12.5), (0.0, 0.0, -16.0)),
-        ("namaqualand", (57.0, 59.0, -0.8), (22.0, 12.0, 13.8), (0.0, 0.0, -28.0)),
-        ("mountainside", (58.0, 85.0, 2.5), (22.0, 16.0, 23.0), (0.0, 0.0, -22.0)),
-        ("namaqualand", (76.0, 68.0, 0.0), (22.0, 12.0, 15.0), (0.0, 0.0, -56.0)),
+        # --- NW Towering Cliff Amphitheater (Left of Waterfall, flat grassy plateau tops!) ---
+        ("cliff_terrace_01", (-53.0, 58.0, 1.5), (26.0, 16.0, 25.5), (0.0, 0.0, 12.0)),
+        ("cliff_monolith_01", (-58.0, 80.0, 3.5), (24.0, 20.0, 35.0), (0.0, 0.0, -10.0)),
+        ("cliff_terrace_01", (-75.0, 72.0, 5.0), (26.0, 18.0, 29.0), (0.0, 0.0, 22.0)),
+        ("cliff_wall_02", (-87.0, 53.0, 4.0), (26.0, 18.0, 27.0), (0.0, 0.0, 34.0)),
+        ("cliff_wall_01", (-41.5, 81.5, 10.5), (12.0, 11.0, 23.0), (0.0, 0.0, 18.0)),
+        ("cliff_wall_01", (-14.5, 81.5, 10.5), (12.0, 11.0, 23.0), (0.0, 0.0, -18.0)),
+        ("cliff_wall_02", (-41.0, 52.5, -0.5), (12.5, 10.0, 13.8), (0.0, 0.0, 12.0)),
+        ("cliff_wall_02", (-14.8, 52.5, -0.5), (12.5, 10.0, 13.8), (0.0, 0.0, -14.0)),
+        ("cliff_wall_01", (-6.2, 67.5, 1.5), (12.0, 10.0, 16.5), (0.0, 0.0, 24.0)),
+        ("cliff_wall_02", (-2.0, 79.0, 4.0), (14.0, 12.0, 20.5), (0.0, 0.0, -20.0)),
+        # --- Waterfall Gorge Crest, Mid-Tier Divider & Framing Pillars ---
+        ("q_rock_03", (-28.0, 84.5, 20.2), (5.0, 5.2, 6.2), (0.0, 0.0, 8.0)),
+        ("q_rock_01", (-28.0, 53.0, 3.8), (5.4, 4.8, 7.0), (0.0, 0.0, -10.0)),
+        ("cliff_wall_01", (-37.5, 83.5, 10.5), (6.4, 6.0, 18.5), (0.0, 0.0, 24.0)),
+        ("cliff_wall_01", (-18.5, 83.5, 10.5), (6.4, 6.0, 18.5), (0.0, 0.0, -22.0)),
+        ("cliff_wall_02", (-37.2, 51.5, -0.6), (6.2, 6.0, 13.6), (0.0, 0.0, 28.0)),
+        ("cliff_wall_02", (-18.8, 51.5, -0.6), (6.2, 6.0, 13.6), (0.0, 0.0, -26.0)),
+        # --- Iconic NE Towering Mountain Spire Behind Waterfall (flat grassy top for trees!) ---
+        ("cliff_monolith_01", (0.0, 101.0, 9.5), (28.0, 24.0, 38.0), (0.0, 0.0, 14.0)),
+        ("cliff_terrace_01", (-11.5, 93.0, 9.5), (20.0, 14.0, 25.0), (0.0, 0.0, -18.0)),
+        ("cliff_terrace_01", (12.5, 92.0, 8.5), (20.0, 14.0, 23.0), (0.0, 0.0, 26.0)),
+        ("cliff_monolith_01", (4.0, 117.0, 13.0), (30.0, 24.0, 34.0), (0.0, 0.0, -10.0)),
+        # --- NE Overlook Cliffs & Bay-Facing Stratified Cliff Wall ---
+        ("cliff_wall_01", (-4.5, 48.0, -0.8), (18.0, 9.5, 12.2), (0.0, 0.0, 4.0)),
+        ("cliff_wall_01", (8.5, 45.5, -0.8), (16.5, 9.0, 11.6), (0.0, 0.0, 10.0)),
+        ("cliff_terrace_01", (-6.0, 62.0, 7.5), (16.0, 10.0, 11.5), (0.0, 0.0, 16.0)),
+        ("cliff_terrace_01", (3.5, 62.0, 6.2), (14.5, 9.5, 11.2), (0.0, 0.0, -18.0)),
+        ("cliff_wall_02", (-6.0, 56.0, 1.5), (14.5, 10.5, 13.5), (0.0, 0.0, -12.0)),
+        ("cliff_wall_02", (4.5, 56.0, 0.4), (11.5, 9.0, 12.2), (0.0, 0.0, 18.0)),
+        ("cliff_wall_01", (36.5, 44.5, -0.8), (14.5, 8.5, 11.2), (0.0, 0.0, -14.0)),
+        ("cliff_terrace_01", (57.0, 45.5, -1.2), (24.0, 12.0, 12.5), (0.0, 0.0, -16.0)),
+        ("cliff_terrace_01", (57.0, 59.0, -0.8), (22.0, 13.0, 13.8), (0.0, 0.0, -28.0)),
+        ("cliff_monolith_01", (58.0, 85.0, 2.5), (22.0, 17.0, 22.0), (0.0, 0.0, -22.0)),
+        ("cliff_wall_02", (76.0, 68.0, 0.0), (22.0, 13.0, 15.0), (0.0, 0.0, -56.0)),
         # --- East Cliff Shrine Island Sheer Sea Cliffs (clear of Shrine X[19..38], Y[-2..18]) ---
-        ("namaqualand", (24.5, -16.5, -1.6), (13.0, 6.2, 7.8), (0.0, 0.0, 8.0)),
-        ("namaqualand", (40.0, -17.2, -1.6), (15.0, 6.8, 8.8), (0.0, 0.0, -14.0)),
-        ("rock_face", (52.5, -13.5, -1.6), (10.5, 7.8, 9.6), (0.0, 0.0, 38.0)),
-        ("namaqualand", (56.5, 6.5, -1.6), (19.0, 8.2, 11.4), (0.0, 0.0, 92.0)),
-        ("namaqualand", (51.5, 29.0, -1.6), (15.5, 7.5, 9.8), (0.0, 0.0, 68.0)),
-        # --- West Mansion Cliff Amphitheater & SW Rim (rot_z ~ +90 faces East +X toward village!) ---
-        ("mountainside", (-124.0, 8.0, 5.5), (26.0, 18.0, 32.0), (0.0, 0.0, 90.0)),
-        ("mountainside", (-124.0, -14.0, 5.5), (24.0, 18.0, 28.0), (0.0, 0.0, 76.0)),
-        ("mountainside", (-124.0, 32.0, 5.5), (24.0, 18.0, 30.0), (0.0, 0.0, 104.0)),
-        ("namaqualand", (-108.0, -34.0, 3.5), (24.0, 13.0, 24.0), (0.0, 0.0, 56.0)),
-        ("namaqualand", (-106.0, 52.0, 5.5), (24.0, 13.0, 28.0), (0.0, 0.0, 124.0)),
-        ("mountainside", (-94.0, -53.0, 1.5), (22.0, 16.0, 22.0), (0.0, 0.0, 48.0)),
-        ("namaqualand", (-88.0, -90.0, 0.5), (22.0, 12.0, 16.0), (0.0, 0.0, 152.0)),
-        ("namaqualand", (-68.0, -104.0, 0.0), (24.0, 12.0, 12.0), (0.0, 0.0, 166.0)),
-        ("namaqualand", (-48.0, -106.0, -0.4), (20.0, 10.5, 9.5), (0.0, 0.0, -170.0)),
-        # --- SE Sea Cave Headland NW/West Faces & Backing Cliffs (clothe smooth terrain slope in rock!) ---
-        ("namaqualand_01", (47.5, -51.5, -1.2), (14.0, 9.5, 13.0), (0.0, 0.0, -48.0)),
-        ("namaqualand", (76.0, -49.5, -1.2), (22.0, 11.0, 15.5), (0.0, 0.0, -35.0)),
-        ("namaqualand", (46.0, -64.0, -1.2), (16.0, 9.0, 13.5), (0.0, 0.0, -92.0)),
-        ("namaqualand", (46.0, -82.0, -1.2), (20.0, 10.0, 16.0), (0.0, 0.0, -96.0)),
-        ("mountainside", (79.0, -64.0, -0.5), (22.0, 18.0, 23.0), (0.0, 0.0, -68.0)),
-        ("mountainside", (82.0, -90.0, 1.5), (24.0, 20.0, 26.0), (0.0, 0.0, -44.0)),
-        ("namaqualand", (56.0, -92.0, -0.5), (24.0, 13.0, 18.5), (0.0, 0.0, 168.0)),
+        ("coastal_slab_01", (24.5, -16.5, -1.6), (13.0, 6.5, 7.6), (0.0, 0.0, 8.0)),
+        ("coastal_slab_01", (40.0, -17.2, -1.6), (15.0, 7.0, 8.4), (0.0, 0.0, -14.0)),
+        ("cliff_wall_01", (52.5, -13.5, -1.6), (10.5, 7.8, 9.6), (0.0, 0.0, 38.0)),
+        ("cliff_terrace_01", (56.5, 6.5, -1.6), (18.5, 9.5, 11.0), (0.0, 0.0, 92.0)),
+        ("coastal_slab_01", (51.5, 29.0, -1.6), (15.5, 7.8, 9.4), (0.0, 0.0, 68.0)),
+        # --- West Mansion Cliff Amphitheater & SW Rim ---
+        ("cliff_monolith_01", (-124.0, 8.0, 5.5), (26.0, 19.0, 28.0), (0.0, 0.0, 90.0)),
+        ("cliff_terrace_01", (-124.0, -14.0, 5.5), (24.0, 18.0, 25.0), (0.0, 0.0, 76.0)),
+        ("cliff_terrace_01", (-124.0, 32.0, 5.5), (24.0, 18.0, 27.0), (0.0, 0.0, 104.0)),
+        ("cliff_wall_02", (-108.0, -34.0, 3.5), (24.0, 13.5, 22.0), (0.0, 0.0, 56.0)),
+        ("cliff_wall_02", (-106.0, 52.0, 5.5), (24.0, 14.0, 26.0), (0.0, 0.0, 124.0)),
+        ("cliff_wall_01", (-94.0, -53.0, 1.5), (22.0, 16.0, 20.0), (0.0, 0.0, 48.0)),
+        ("cliff_terrace_01", (-88.0, -90.0, 0.5), (22.0, 13.0, 15.0), (0.0, 0.0, 152.0)),
+        ("coastal_slab_01", (-68.0, -104.0, 0.0), (24.0, 12.5, 11.5), (0.0, 0.0, 166.0)),
+        ("coastal_slab_01", (-48.0, -106.0, -0.4), (20.0, 10.5, 9.2), (0.0, 0.0, -170.0)),
+        # --- SE Sea Cave Headland NW/West Faces & Backing Cliffs ---
+        ("cliff_wall_01", (47.5, -51.5, -1.2), (14.0, 10.0, 12.8), (0.0, 0.0, -48.0)),
+        ("cliff_terrace_01", (76.0, -49.5, -1.2), (22.0, 12.0, 15.0), (0.0, 0.0, -35.0)),
+        ("cliff_wall_02", (46.0, -64.0, -1.2), (16.0, 9.5, 13.5), (0.0, 0.0, -92.0)),
+        ("cliff_wall_02", (46.0, -82.0, -1.2), (20.0, 10.5, 16.0), (0.0, 0.0, -96.0)),
+        ("cliff_monolith_01", (79.0, -64.0, -0.5), (22.0, 18.0, 21.0), (0.0, 0.0, -68.0)),
+        ("cliff_monolith_01", (82.0, -90.0, 1.5), (24.0, 20.0, 24.0), (0.0, 0.0, -44.0)),
+        ("cliff_terrace_01", (56.0, -92.0, -0.5), (24.0, 14.0, 17.5), (0.0, 0.0, 168.0)),
     ]
     for c_idx, (akey, aloc, asz, arot) in enumerate(near_cliff_specs):
-        _, wmin, wmax = place_downloaded_rock(
-            col, rock_lib, akey, f"Zone01_Cliff_Massif_{c_idx+1:02d}",
+        cobj, wmin, wmax = place_stylized_asset(
+            col, stylized_lib, akey, f"Zone01_Cliff_Massif_{c_idx+1:02d}",
             aloc, target_size=asz, rot_euler_deg=arot, mat=mats["cliff"],
         )
-        cliff_groups.append((f"CliffMassif_{c_idx+1:02d}_{akey}", wmin, wmax))
+        cliff_groups.append((f"CliffMassif_{c_idx+1:02d}_{akey}", wmin, wmax, cobj))
 
-    # 4. Coastal Surf, Plunge-Pool & Shoreline Boulders (REAL watertight boulders, shadows OFF on Android)
+    # 4. Stylized Coastal Surf, Plunge-Pool & Shoreline Boulders (Quaternius stylized rocks)
     boulder_specs = [
-        # Shrine Island surf boulders emerging from turquoise water (ref 03)
-        ("moss_rock_1", (11.5, -10.5, -0.35), (3.6, 4.6, 2.4), (4.0, -3.0, 24.0)),
-        ("moss_rock_4", (17.0, -16.0, -0.30), (3.8, 3.6, 2.6), (-5.0, 4.0, -18.0)),
-        ("moss_rock_2", (26.5, -20.5, -0.35), (4.2, 4.8, 2.6), (3.0, 2.0, 35.0)),
-        ("moss_rock_6", (33.5, -21.5, -0.35), (3.4, 4.0, 2.2), (-4.0, 5.0, 10.0)),
-        ("moss_rock_3", (41.0, -22.0, -0.35), (3.8, 3.8, 2.3), (2.0, -6.0, -32.0)),
-        ("moss_rock_5", (50.5, -19.0, -0.35), (3.6, 4.8, 2.4), (-3.0, 3.0, 14.0)),
-        ("moss_rock_1", (60.0, -4.5, -0.35), (3.4, 4.2, 2.1), (5.0, -4.0, 52.0)),
-        ("moss_rock_2", (60.5, 15.0, -0.35), (3.2, 4.0, 2.0), (-4.0, 2.0, -25.0)),
-        ("moss_rock_3", (54.5, 24.5, -0.30), (3.0, 3.0, 1.9), (3.0, -3.0, 18.0)),
-        # Shallow bay & bridge pier semi-submerged rocks
-        ("boulder_lod", (5.0, -8.5, -0.65), (2.4, 3.0, 1.3), (6.0, -4.0, 12.0)),
-        ("boulder_lod", (-6.0, -7.5, -0.65), (2.2, 2.8, 1.2), (-5.0, 4.0, -40.0)),
-        ("moss_rock_5", (10.5, 13.5, -0.45), (2.6, 3.4, 1.4), (4.0, 3.0, 28.0)),
-        ("boulder_lod", (7.5, 23.5, -0.55), (2.4, 3.0, 1.2), (-4.0, -3.0, -15.0)),
-        ("moss_rock_6", (10.5, 31.0, -0.25), (2.8, 3.4, 1.6), (2.0, 4.0, 44.0)),
-        # Waterfall plunge pools (mid basin Z=11.4 & harbor bay Z=0.1)
-        ("moss_rock_1", (-15.0, 39.5, -0.20), (3.6, 4.4, 2.1), (-3.0, 4.0, -22.0)),
-        ("moss_rock_4", (-37.5, 40.5, -0.15), (3.6, 3.5, 2.2), (4.0, -3.0, 16.0)),
-        ("moss_rock_2", (-4.5, 40.2, -0.20), (3.4, 4.0, 1.8), (-4.0, 2.0, -35.0)),
-        ("moss_rock_3", (-16.0, 37.5, 0.35), (3.0, 3.0, 1.7), (2.0, -2.0, 8.0)),
-        ("moss_rock_6", (-16.0, -38.0, 0.35), (3.2, 3.6, 1.9), (-3.0, 3.0, -18.0)),
-        ("moss_rock_4", (-35.5, 65.5, 11.0), (3.2, 3.0, 1.9), (4.0, -4.0, 28.0)),
-        ("moss_rock_2", (-20.5, 66.0, 11.0), (3.2, 3.6, 1.8), (-4.0, 3.0, -26.0)),
-        ("boulder_lod", (-22.5, 41.2, -0.25), (2.6, 3.2, 1.4), (5.0, -3.0, 14.0)),
-        ("boulder_lod", (-33.8, 41.5, -0.25), (2.6, 3.2, 1.4), (-5.0, 3.0, -18.0)),
-        # NE Promontory beach & surf boulders
-        ("moss_rock_5", (35.5, 37.5, -0.25), (3.0, 3.8, 1.7), (3.0, -4.0, 20.0)),
-        ("moss_rock_1", (47.5, 36.0, -0.35), (3.4, 4.2, 1.9), (-4.0, 3.0, -28.0)),
-        ("moss_rock_2", (66.0, 34.5, -0.35), (3.6, 4.4, 2.0), (4.0, 2.0, 14.0)),
-        ("moss_rock_4", (82.0, 40.0, -0.45), (3.8, 3.6, 2.2), (-5.0, -3.0, -42.0)),
-        # Sea Cave flanking shore boulders (ref 13)
-        ("moss_rock_3", (46.0, -45.5, -0.20), (3.2, 3.2, 1.9), (3.0, -3.0, 32.0)),
-        ("moss_rock_6", (48.5, -55.0, -0.30), (2.8, 3.4, 1.7), (-4.0, 2.0, -14.0)),
-        ("moss_rock_1", (69.0, -45.5, -0.25), (3.4, 4.2, 2.0), (4.0, 3.0, -26.0)),
-        ("moss_rock_5", (72.0, -56.5, -0.15), (3.2, 4.0, 1.9), (-3.0, -4.0, 45.0)),
-        # SW Meadow & Town Perimeter boulders (clear of roads/houses)
-        ("moss_rock_2", (-74.0, -90.0, 1.7), (3.4, 4.0, 1.8), (2.0, -3.0, 18.0)),
-        ("moss_rock_3", (-62.5, -94.5, 1.5), (3.0, 3.0, 1.6), (-3.0, 2.0, -24.0)),
-        ("moss_rock_6", (-46.0, -96.0, 1.3), (3.2, 3.6, 1.6), (3.0, 3.0, 36.0)),
-        ("boulder_lod", (-26.0, -73.0, 1.4), (2.8, 3.4, 1.5), (-2.0, -4.0, -12.0)),
-        ("moss_rock_4", (-75.5, -42.0, 3.2), (3.2, 3.0, 1.8), (4.0, -2.0, 22.0)),
-        ("moss_rock_1", (-75.5, 38.0, 3.6), (3.4, 4.2, 1.9), (-3.0, 4.0, -30.0)),
-        ("moss_rock_5", (10.5, 65.5, 8.1), (2.8, 3.6, 1.6), (2.0, -3.0, 15.0)),
-        ("moss_rock_3", (43.5, 61.5, 8.0), (3.0, 3.0, 1.7), (-3.0, 2.0, -20.0)),
+        ("q_rock_01", (11.5, -10.5, -0.35), (3.6, 4.4, 2.3), (4.0, -3.0, 24.0)),
+        ("q_rock_02", (17.0, -16.0, -0.30), (3.8, 3.6, 2.5), (-5.0, 4.0, -18.0)),
+        ("q_rock_03", (26.5, -20.5, -0.35), (4.2, 4.6, 2.5), (3.0, 2.0, 35.0)),
+        ("q_slab_01", (33.5, -21.5, -0.35), (3.4, 4.0, 2.1), (-4.0, 5.0, 10.0)),
+        ("q_rock_01", (41.0, -22.0, -0.35), (3.8, 3.8, 2.2), (2.0, -6.0, -32.0)),
+        ("q_rock_02", (50.5, -19.0, -0.35), (3.6, 4.6, 2.3), (-3.0, 3.0, 14.0)),
+        ("q_rock_03", (60.0, -4.5, -0.35), (3.4, 4.2, 2.0), (5.0, -4.0, 52.0)),
+        ("q_rock_01", (60.5, 15.0, -0.35), (3.2, 4.0, 1.9), (-4.0, 2.0, -25.0)),
+        ("q_rock_02", (54.5, 24.5, -0.30), (3.0, 3.0, 1.8), (3.0, -3.0, 18.0)),
+        ("q_slab_01", (5.0, -8.5, -0.65), (2.4, 3.0, 1.3), (6.0, -4.0, 12.0)),
+        ("q_slab_01", (-6.0, -7.5, -0.65), (2.2, 2.8, 1.2), (-5.0, 4.0, -40.0)),
+        ("q_rock_02", (10.5, 13.5, -0.45), (2.6, 3.4, 1.4), (4.0, 3.0, 28.0)),
+        ("q_slab_01", (7.5, 23.5, -0.55), (2.4, 3.0, 1.2), (-4.0, -3.0, -15.0)),
+        ("q_rock_03", (10.5, 31.0, -0.25), (2.8, 3.4, 1.6), (2.0, 4.0, 44.0)),
+        ("q_rock_01", (-15.0, 39.5, -0.20), (3.6, 4.4, 2.1), (-3.0, 4.0, -22.0)),
+        ("q_rock_02", (-37.5, 40.5, -0.15), (3.6, 3.5, 2.2), (4.0, -3.0, 16.0)),
+        ("q_rock_03", (-4.5, 40.2, -0.20), (3.4, 4.0, 1.8), (-4.0, 2.0, -35.0)),
+        ("q_rock_01", (-16.0, 37.5, 0.35), (3.0, 3.0, 1.7), (2.0, -2.0, 8.0)),
+        ("q_rock_02", (-16.0, -38.0, 0.35), (3.2, 3.6, 1.9), (-3.0, 3.0, -18.0)),
+        ("q_rock_03", (-35.5, 65.5, 11.0), (3.2, 3.0, 1.9), (4.0, -4.0, 28.0)),
+        ("q_rock_01", (-20.5, 66.0, 11.0), (3.2, 3.6, 1.8), (-4.0, 3.0, -26.0)),
+        ("q_slab_01", (-22.5, 41.2, -0.25), (2.6, 3.2, 1.4), (5.0, -3.0, 14.0)),
+        ("q_slab_01", (-33.8, 41.5, -0.25), (2.6, 3.2, 1.4), (-5.0, 3.0, -18.0)),
+        ("q_rock_02", (35.5, 37.5, -0.25), (3.0, 3.8, 1.7), (3.0, -4.0, 20.0)),
+        ("q_rock_01", (47.5, 36.0, -0.35), (3.4, 4.2, 1.9), (-4.0, 3.0, -28.0)),
+        ("q_rock_03", (66.0, 34.5, -0.35), (3.6, 4.4, 2.0), (4.0, 2.0, 14.0)),
+        ("q_rock_02", (82.0, 40.0, -0.45), (3.8, 3.6, 2.2), (-5.0, -3.0, -42.0)),
+        ("q_rock_01", (46.0, -45.5, -0.20), (3.2, 3.2, 1.9), (3.0, -3.0, 32.0)),
+        ("q_rock_03", (48.5, -55.0, -0.30), (2.8, 3.4, 1.7), (-4.0, 2.0, -14.0)),
+        ("q_rock_01", (69.0, -45.5, -0.25), (3.4, 4.2, 2.0), (4.0, 3.0, -26.0)),
+        ("q_rock_02", (72.0, -56.5, -0.15), (3.2, 4.0, 1.9), (-3.0, -4.0, 45.0)),
+        ("q_rock_03", (-74.0, -90.0, 1.7), (3.4, 4.0, 1.8), (2.0, -3.0, 18.0)),
+        ("q_rock_01", (-62.5, -94.5, 1.5), (3.0, 3.0, 1.6), (-3.0, 2.0, -24.0)),
+        ("q_rock_02", (-46.0, -96.0, 1.3), (3.2, 3.6, 1.6), (3.0, 3.0, 36.0)),
+        ("q_slab_01", (-26.0, -73.0, 1.4), (2.8, 3.4, 1.5), (-2.0, -4.0, -12.0)),
+        ("q_rock_01", (-75.5, -42.0, 3.2), (3.2, 3.0, 1.8), (4.0, -2.0, 22.0)),
+        ("q_rock_02", (-75.5, 38.0, 3.6), (3.4, 4.2, 1.9), (-3.0, 4.0, -30.0)),
+        ("q_rock_03", (10.5, 65.5, 8.1), (2.8, 3.6, 1.6), (2.0, -3.0, 15.0)),
+        ("q_rock_01", (43.5, 61.5, 8.0), (3.0, 3.0, 1.7), (-3.0, 2.0, -20.0)),
     ]
     for b_idx, (akey, aloc, asz, arot) in enumerate(boulder_specs):
-        _, wmin, wmax = place_downloaded_rock(
-            col, rock_lib, akey, f"Zone01_Small_Boulder_{b_idx+1:02d}",
+        bobj, wmin, wmax = place_stylized_asset(
+            col, stylized_lib, akey, f"Zone01_Small_Boulder_{b_idx+1:02d}",
             aloc, target_size=asz, rot_euler_deg=arot, mat=mats["cliff"],
         )
-        cliff_groups.append((f"Boulder_{b_idx+1:02d}_{akey}", wmin, wmax))
+        cliff_groups.append((f"Boulder_{b_idx+1:02d}_{akey}", wmin, wmax, bobj))
 
-    build_distant_horizon(col, mats, rock_lib)
-    return cliff_groups
+    build_distant_horizon(col, mats, stylized_lib)
+    return obj_terrain, cliff_groups, stylized_lib
 
 
-def build_distant_horizon(col, mats, rock_lib):
+def build_distant_horizon(col, mats, stylized_lib):
     """
-    Build 360-degree distant mountain silhouettes & cliffed sea islands by kitbashing
-    decimated real downloaded Poly Haven coastal/cliff ridges seated firmly underwater
-    (no tilted boxy slabs, zero floating edges, low tri budget for Android).
+    Build 360-degree stylized distant mountain silhouettes & cliffed sea islands
+    using ultra-low-poly stylized peaks/ridges seated underwater.
     """
-    # 1. Mid-Distance Cliffed Sea Islands (165m..265m, grounded firmly below sea level Z=-5..-7m)
     island_specs = [
-        ("distant_ridge", (190.0, 130.0, -5.5), (118.0, 68.0, 26.0), (0.0, 0.0, 32.0)),
-        ("distant_namaqualand_01", (184.0, 136.0, -4.5), (62.0, 44.0, 42.0), (0.0, 0.0, -135.0)),
-        ("distant_ridge", (252.0, 42.0, -5.5), (100.0, 58.0, 22.0), (0.0, 0.0, -18.0)),
-        ("distant_namaqualand_01", (248.0, 46.0, -4.5), (52.0, 38.0, 34.0), (0.0, 0.0, -100.0)),
-        ("distant_ridge", (228.0, -38.0, -5.5), (106.0, 62.0, 24.0), (0.0, 0.0, 28.0)),
-        ("distant_namaqualand_01", (224.0, -34.0, -4.5), (54.0, 40.0, 36.0), (0.0, 0.0, -78.0)),
-        ("distant_ridge", (188.0, -142.0, -5.5), (96.0, 58.0, 24.0), (0.0, 0.0, 118.0)),
-        ("distant_namaqualand_01", (42.0, -222.0, -5.0), (82.0, 56.0, 34.0), (0.0, 0.0, 168.0)),
-        ("distant_ridge", (-125.0, -208.0, -5.5), (98.0, 60.0, 24.0), (0.0, 0.0, 145.0)),
-        ("distant_namaqualand_01", (98.0, 162.0, -5.0), (66.0, 48.0, 34.0), (0.0, 0.0, -32.0)),
-        ("distant_namaqualand_01", (-102.0, 164.0, -5.0), (72.0, 52.0, 38.0), (0.0, 0.0, 32.0)),
+        ("distant_ridge_01", (190.0, 130.0, -5.5), (118.0, 68.0, 28.0), (0.0, 0.0, 32.0)),
+        ("distant_peak_01", (184.0, 136.0, -4.5), (62.0, 44.0, 42.0), (0.0, 0.0, -135.0)),
+        ("distant_ridge_01", (252.0, 42.0, -5.5), (100.0, 58.0, 24.0), (0.0, 0.0, -18.0)),
+        ("distant_peak_01", (248.0, 46.0, -4.5), (52.0, 38.0, 34.0), (0.0, 0.0, -100.0)),
+        ("distant_ridge_01", (228.0, -38.0, -5.5), (106.0, 62.0, 26.0), (0.0, 0.0, 28.0)),
+        ("distant_peak_01", (224.0, -34.0, -4.5), (54.0, 40.0, 36.0), (0.0, 0.0, -78.0)),
+        ("distant_ridge_01", (188.0, -142.0, -5.5), (96.0, 58.0, 24.0), (0.0, 0.0, 118.0)),
+        ("distant_peak_01", (42.0, -222.0, -5.0), (82.0, 56.0, 34.0), (0.0, 0.0, 168.0)),
+        ("distant_ridge_01", (-125.0, -208.0, -5.5), (98.0, 60.0, 24.0), (0.0, 0.0, 145.0)),
+        ("distant_peak_01", (98.0, 162.0, -5.0), (66.0, 48.0, 34.0), (0.0, 0.0, -32.0)),
+        ("distant_peak_01", (-102.0, 164.0, -5.0), (72.0, 52.0, 38.0), (0.0, 0.0, 32.0)),
     ]
     for idx, (akey, aloc, asz, arot) in enumerate(island_specs):
-        place_downloaded_rock(
-            col, rock_lib, akey, f"Zone01_Distant_Island_{idx+1:02d}",
+        place_stylized_asset(
+            col, stylized_lib, akey, f"Zone01_Distant_Island_{idx+1:02d}",
             aloc, target_size=asz, rot_euler_deg=arot, mat=mats["distant_ridge"],
         )
 
-    # 2. Layer-2 Coastal Mountain Range (~330m..380m radius, seated deep underwater Z=-9.0, upright yaw only)
     coastal_ring = [
         (355.0, 35.0, 40.0, 155.0), (330.0, 165.0, 46.0, 165.0), (255.0, 275.0, 42.0, 155.0),
         (130.0, 340.0, 48.0, 165.0), (-20.0, 350.0, 52.0, 170.0), (-165.0, 315.0, 44.0, 160.0),
@@ -540,14 +520,13 @@ def build_distant_horizon(col, mats, rock_lib):
     ]
     for idx, (mx, my, mh, mw) in enumerate(coastal_ring):
         yaw = math.degrees(math.atan2(-mx, my))
-        akey = "distant_ridge" if idx % 2 == 0 else "distant_namaqualand_01"
-        place_downloaded_rock(
-            col, rock_lib, akey, f"Zone01_Distant_Coastal_{idx+1:02d}",
+        akey = "distant_ridge_01" if idx % 2 == 0 else "distant_peak_01"
+        place_stylized_asset(
+            col, stylized_lib, akey, f"Zone01_Distant_Coastal_{idx+1:02d}",
             (mx, my, -9.0), target_size=(mw, mw * 0.56, mh), rot_euler_deg=(0.0, 0.0, yaw),
             mat=mats["distant_ridge"],
         )
 
-    # 3. Layer-3 Dramatic Far Horizon Peaks (~490m..540m radius, upright sweeping mountain ridges)
     far_ring = [
         (510.0, 60.0, 52.0, 195.0), (460.0, 235.0, 58.0, 205.0), (350.0, 380.0, 54.0, 200.0),
         (195.0, 475.0, 62.0, 210.0), (15.0, 515.0, 66.0, 215.0), (-165.0, 490.0, 56.0, 205.0),
@@ -558,9 +537,9 @@ def build_distant_horizon(col, mats, rock_lib):
     ]
     for idx, (mx, my, mh, mw) in enumerate(far_ring):
         yaw = math.degrees(math.atan2(-mx, my))
-        akey = "distant_ridge" if idx % 2 == 0 else "distant_namaqualand_01"
-        place_downloaded_rock(
-            col, rock_lib, akey, f"Zone01_Distant_Horizon_{idx+1:02d}",
+        akey = "distant_ridge_01" if idx % 2 == 0 else "distant_peak_01"
+        place_stylized_asset(
+            col, stylized_lib, akey, f"Zone01_Distant_Horizon_{idx+1:02d}",
             (mx, my, -13.0), target_size=(mw, mw * 0.62, mh), rot_euler_deg=(0.0, 0.0, yaw),
             mat=mats["distant_mountain"],
         )
@@ -792,13 +771,39 @@ def _aabb_overlap_3d(a_min, a_max, b_min, b_max, margin=0.25):
     )
 
 
-def verify_all_clearances(col_world, cliff_groups):
+def _raycast_ground_and_cliffs(x, y, terrain_obj, cliff_objs, z_start=120.0):
+    """Raycast straight down at (x, y) against terrain and stylized cliffs/rocks."""
+    best_z = None
+    best_n = Vector((0.0, 0.0, 1.0))
+    best_obj = None
+    targets = [terrain_obj] + list(cliff_objs)
+    for obj in targets:
+        if obj is None or obj.type != "MESH":
+            continue
+        inv = obj.matrix_world.inverted()
+        orig = inv @ Vector((x, y, z_start))
+        dst = inv @ Vector((x, y, z_start - 1.0))
+        ldir = (dst - orig).normalized()
+        hit, loc, nrm, _ = obj.ray_cast(orig, ldir)
+        if hit:
+            wloc = obj.matrix_world @ loc
+            wnrm = (obj.matrix_world.to_3x3() @ nrm).normalized()
+            if best_z is None or wloc.z > best_z:
+                best_z = wloc.z
+                best_n = wnrm
+                best_obj = obj
+    return best_z, best_n, best_obj
+
+
+def verify_all_clearances(col_world, terrain_obj, cliff_groups):
     """
     Enforce world-space AABB clearances across the entire Zone 01 map:
-      1. Zero Building-vs-Building overlaps (no house-inside-house or retaining-wall overlap)
-      2. Zero Cliff/Rock-vs-Building overlaps (no cliff or rock clipping any roof/wall)
-      3. Zero Cliff/Rock-vs-Road/Stair overlaps (no rock blocking any street/staircase)
-      4. Zero Tree-vs-Building/Road/Stair overlaps
+      1. Zero Building-vs-Building overlaps
+      2. Zero Cliff/Rock-vs-Building overlaps
+      3. Zero Cliff/Rock-vs-Road/Stair overlaps
+      4. Zero Tree-vs-Building/Road/Stair overlaps, ZERO sideways trunk/canopy clipping
+         into cliff walls, and ZERO floating bases (plateau-top trees grounded cleanly on
+         flat mountain plateaus pass!).
     """
     bpy.context.view_layer.update()
     building_prefixes = (
@@ -821,19 +826,15 @@ def verify_all_clearances(col_world, cliff_groups):
     bldg_boxes = []
     bldg_groups = {}
     tree_roots = {}
-    stair_boxes = []
     for obj in col_world.objects:
         if obj.type != "MESH":
             continue
         nm = obj.name
         if "rampcol" in nm.lower():
             continue
-        if nm.startswith(("Sakura_Tree_", "Coastal_Pine_")):
-            root_nm = "_".join(nm.split("_")[:3])
+        if nm.startswith(("Sakura_Tree_", "Green_Tree_", "Coastal_Pine_", "CliffTop_")):
+            root_nm = "_".join(nm.split("_")[:-1])
             tree_roots.setdefault(root_nm, []).append(obj)
-        elif nm == "Zone01_Grand_Stairs":
-            bmin, bmax = _world_aabb(obj)
-            stair_boxes.append((nm, bmin, bmax))
         elif nm.startswith(building_prefixes) or (obj.parent and obj.parent.name.startswith(building_prefixes)):
             bmin, bmax = _world_aabb(obj)
             bldg_boxes.append((nm, bmin, bmax))
@@ -861,7 +862,6 @@ def verify_all_clearances(col_world, cliff_groups):
             if _aabb_overlap_3d(*bldg_groups[k1], *bldg_groups[k2], margin=0.10):
                 errors.append(f"[BLDG OVERLAP] {k1} overlaps {k2}")
 
-    # Mansion retaining walls at (-65.5, 8.0 +- 12.5, 6.0) size (5.5, 16.0, 7.2)
     retaining_walls = [
         ("Mansion_RetainingWall_S", Vector((-68.25, -12.5, 2.4)), Vector((-62.75, 3.5, 9.6))),
         ("Mansion_RetainingWall_N", Vector((-68.25, 12.5, 2.4)), Vector((-62.75, 28.5, 9.6))),
@@ -876,7 +876,7 @@ def verify_all_clearances(col_world, cliff_groups):
                 errors.append(f"[BLDG-VS-WALL/STAIR] {bk} overlaps {rname}")
 
     # 2. Cliff/Rock-vs-Building checks
-    for cname, cmin, cmax in cliff_groups:
+    for cname, cmin, cmax, _cobj in cliff_groups:
         for bk in bkeys:
             if bk.startswith(("Harbour_Pier", "Street_Stall")):
                 continue
@@ -892,13 +892,35 @@ def verify_all_clearances(col_world, cliff_groups):
         ("Road_OverlookPlaza", Vector((16.0, 54.0, 9.5)), Vector((38.0, 67.0, 14.5))),
         ("Road_ShrineToOverlook", Vector((15.0, 24.0, 1.5)), Vector((25.0, 39.0, 6.0))),
     ] + retaining_walls
-    for cname, cmin, cmax in cliff_groups:
+    for cname, cmin, cmax, _cobj in cliff_groups:
         for rname, rmin, rmax in road_corridors:
             if _aabb_overlap_3d(cmin, cmax, rmin, rmax, margin=0.25):
                 errors.append(f"[CLIFF-VS-ROAD/STAIR] {cname} ({cmin.x:.1f}..{cmax.x:.1f}, {cmin.y:.1f}..{cmax.y:.1f}) blocks {rname}")
 
-    # 4. Tree-vs-Building, Tree-vs-Road/Stair, & Strict Tree-vs-Downloaded-Rock AABB + Slope checks
+    # 4. Tree clearances: allow plateau-grounded trees on flat mountain tops, block side wall clipping & floating!
+    cliff_objs = [cobj for _, _, _, cobj in cliff_groups]
+    plateau_count = 0
     for root_nm, meshes in sorted(tree_roots.items()):
+        is_plateau_tree = root_nm.startswith("CliffTop_")
+        bark_m = next((m for m in meshes if m.name.endswith("_Bark")), meshes[0])
+        tx = bark_m.parent.location.x if bark_m.parent else bark_m.location.x
+        ty = bark_m.parent.location.y if bark_m.parent else bark_m.location.y
+        tz = bark_m.parent.location.z if bark_m.parent else bark_m.location.z
+
+        hit_z, hit_n, hit_obj = _raycast_ground_and_cliffs(tx, ty, terrain_obj, cliff_objs, z_start=120.0)
+        if hit_z is None:
+            errors.append(f"[TREE-FLOATING] {root_nm} ({tx:.1f},{ty:.1f}) has no ground beneath it")
+        else:
+            if abs(tz - hit_z) > 0.45:
+                errors.append(f"[TREE-FLOATING] {root_nm} ({tx:.1f},{ty:.1f}) base_z={tz:.2f} vs ground_z={hit_z:.2f}")
+            if hit_n.z < 0.76:
+                errors.append(f"[TREE-STEEP-SLOPE] {root_nm} ({tx:.1f},{ty:.1f}) normal_z={hit_n.z:.2f} < 0.76")
+            if hit_z < 1.1:
+                errors.append(f"[TREE-IN-WATER] {root_nm} ({tx:.1f},{ty:.1f}, z={hit_z:.2f}) in water")
+
+        if is_plateau_tree:
+            plateau_count += 1
+
         for m in meshes:
             tmin, tmax = _world_aabb(m)
             for bname, bmin, bmax in bldg_boxes:
@@ -906,31 +928,150 @@ def verify_all_clearances(col_world, cliff_groups):
                     errors.append(f"[TREE-VS-BLDG] {m.name} overlaps {bname}")
             is_trunk = m.name.endswith("_Bark")
             rock_margin = 0.45 if is_trunk else 0.15
-            for cname, cmin, cmax in cliff_groups:
+            for cname, cmin, cmax, _cobj in cliff_groups:
                 if _aabb_overlap_3d(tmin, tmax, cmin, cmax, margin=rock_margin):
-                    errors.append(f"[TREE-VS-ROCK] {m.name} ({tmin.x:.1f}..{tmax.x:.1f}, {tmin.y:.1f}..{tmax.y:.1f}) clips {cname}")
+                    if is_plateau_tree and tmin.z >= cmax.z - 0.65:
+                        continue
+                    errors.append(f"[TREE-VS-ROCK] {m.name} ({tmin.x:.1f}..{tmax.x:.1f}, {tmin.y:.1f}..{tmax.y:.1f}, z={tmin.z:.1f}) clips {cname} (zmax={cmax.z:.1f})")
             if is_trunk:
-                # Ensure no tree trunk stands on cobblestone road, staircase, water, or steep cliff slope
-                cx = 0.5 * (tmin.x + tmax.x)
-                cy = 0.5 * (tmin.y + tmax.y)
-                cz0, cz1 = tmin.z, tmax.z
                 for rname, rmin, rmax in road_corridors:
-                    if rmin.x - 0.8 <= cx <= rmax.x + 0.8 and rmin.y - 0.8 <= cy <= rmax.y + 0.8 and cz0 <= rmax.z and cz1 >= rmin.z:
-                        errors.append(f"[TREE-VS-ROAD] {m.name} ({cx:.1f},{cy:.1f}) stands on {rname}")
-                tz = terrain_height(cx, cy)
-                if tz < 1.1:
-                    errors.append(f"[TREE-IN-WATER] {m.name} ({cx:.1f},{cy:.1f}, z={tz:.2f}) in water")
-                dzx = (terrain_height(cx + 1.0, cy) - terrain_height(cx - 1.0, cy)) * 0.5
-                dzy = (terrain_height(cx, cy + 1.0) - terrain_height(cx, cy - 1.0)) * 0.5
-                slope = math.hypot(dzx, dzy)
-                if slope > 0.48:
-                    errors.append(f"[TREE-STEEP-SLOPE] {m.name} ({cx:.1f},{cy:.1f}) slope={slope:.2f} > 0.48")
+                    if rmin.x - 0.8 <= tx <= rmax.x + 0.8 and rmin.y - 0.8 <= ty <= rmax.y + 0.8 and tmin.z <= rmax.z and tmax.z >= rmin.z:
+                        errors.append(f"[TREE-VS-ROAD] {m.name} ({tx:.1f},{ty:.1f}) stands on {rname}")
 
     if errors:
         for e in errors:
             print(e)
         raise RuntimeError(f"Detected {len(errors)} layout/clearance collisions! Fix coordinates.")
-    print(f"[CLEARANCE OK] Verified {len(bkeys)} buildings, {len(cliff_groups)} cliffs/boulders, {len(tree_roots)} trees -> 0 collisions!")
+    print(f"[CLEARANCE OK] Verified {len(bkeys)} buildings, {len(cliff_groups)} cliffs/boulders, {len(tree_roots)} trees ({plateau_count} on flat plateaus) -> 0 collisions!")
+
+
+def _bl_local_to_godot(b_loc, b_rot_z_deg, b_scale, lpos, lrot_deg=0.0):
+    """Transform a Blender building-local (x, y, z) point to Godot world Vector3 & Y-rotation."""
+    rad = math.radians(b_rot_z_deg)
+    ca, sa = math.cos(rad), math.sin(rad)
+    sx = lpos[0] * b_scale
+    sy = lpos[1] * b_scale
+    sz = lpos[2] * b_scale
+    wx = b_loc[0] + (sx * ca - sy * sa)
+    wy = b_loc[1] + (sx * sa + sy * ca)
+    wz = b_loc[2] + sz
+    return (wx, wz, -wy), b_rot_z_deg + lrot_deg
+
+
+def write_building_data_gd(shrine_z, tavern_loc, hh_z, wd_z):
+    """Generate godot_project/scripts/zone01_building_data.gd with exact door, window & interior bounds."""
+    def fmt_v3(v):
+        return f"Vector3({v[0]:.3f}, {v[1]:.3f}, {v[2]:.3f})"
+
+    shrine_loc = (28.0, 8.0, shrine_z)
+    mansion_loc = (-86.0, 8.0, 9.50)
+    hh_loc = (-25.0, -10.5, hh_z)
+    wd_loc = (-51.0, 28.0, wd_z)
+
+    defs = [
+        {
+            "id": "Cliff_Shrine",
+            "interior_node": "Interior_Cliff_Shrine",
+            "b_loc": shrine_loc, "b_rot": -48.0, "b_sc": 1.0,
+            "door": ((0.0, 7.30 - 2.92, 5.65), 0.0, 2.55, 2.75, "shoji"),
+            "windows": [
+                ((-2.62, 7.30 - 2.92, 5.65 + 0.82), 0.0, 1.35, 1.46, "shoji"),
+                ((+2.62, 7.30 - 2.92, 5.65 + 0.82), 0.0, 1.35, 1.46, "shoji"),
+                ((-3.88, 7.30, 5.65 + 0.88), -90.0, 3.40, 1.54, "shoji"),
+                ((+3.88, 7.30, 5.65 + 0.88), +90.0, 3.40, 1.54, "shoji"),
+                ((0.0, 7.30 + 2.92, 5.65 + 0.88), 180.0, 3.25, 1.54, "shoji"),
+            ],
+            "boxes": [((0.0, 7.30, 5.65 + 1.8), (7.4, 5.5, 3.8))],
+        },
+        {
+            "id": "Sect_Council_Hall",
+            "interior_node": "Interior_Sect_Council_Hall",
+            "b_loc": mansion_loc, "b_rot": 90.0, "b_sc": 1.0,
+            "door": ((1.5, 6.5 - 5.8, 3.10), 0.0, 2.65, 2.85, "wood"),
+            "windows": [
+                ((1.5 - 4.8, 6.5 - 5.8, 3.10 + 0.76), 0.0, 3.80, 2.08, "shoji"),
+                ((1.5 + 4.8, 6.5 - 5.8, 3.10 + 0.76), 0.0, 3.80, 2.08, "shoji"),
+                ((1.5 + 8.2, 6.5 - 3.1, 3.10 + 0.80), 90.0, 3.40, 2.00, "shoji"),
+                ((1.5 + 8.2, 6.5 + 3.1, 3.10 + 0.80), 90.0, 3.40, 2.00, "shoji"),
+                ((-11.5 - 3.9, 9.0 - 2.4, 2.60 + 0.72), -90.0, 2.80, 1.72, "shoji"),
+                ((-11.5 - 3.9, 9.0 + 2.4, 2.60 + 0.72), -90.0, 2.80, 1.72, "shoji"),
+            ],
+            "boxes": [
+                ((1.5, 6.5, 3.10 + 2.0), (16.0, 11.2, 4.2)),
+                ((-7.15, 8.2, 2.60 + 1.8), (2.2, 3.0, 3.6)),
+                ((-11.5, 9.0, 2.60 + 1.8), (7.6, 11.6, 3.8)),
+            ],
+        },
+        {
+            "id": "Tavern",
+            "interior_node": "Interior_Tavern",
+            "b_loc": tavern_loc, "b_rot": 90.0, "b_sc": 1.0,
+            "door": ((0.0, -4.6, 0.60), 0.0, 2.65, 2.65, "shoji"),
+            "windows": [
+                ((-4.0, -4.6, 0.60 + 0.72), 0.0, 3.00, 2.04, "shoji"),
+                ((+4.0, -4.6, 0.60 + 0.72), 0.0, 3.00, 2.04, "shoji"),
+                ((0.0, +4.6, 0.60 + 0.84), 180.0, 5.20, 2.00, "shoji"),
+                ((-6.6, 0.0, 0.60 + 0.84), -90.0, 5.20, 2.00, "shoji"),
+                ((+6.6, 0.0, 0.60 + 0.84), +90.0, 5.20, 2.00, "shoji"),
+            ],
+            "boxes": [((0.0, 0.0, 0.60 + 2.2), (12.8, 8.8, 4.6))],
+        },
+        {
+            "id": "Hero_Home",
+            "interior_node": "Interior_Hero_Home",
+            "b_loc": hh_loc, "b_rot": 90.0, "b_sc": 1.0,
+            "door": ((-1.2, -3.10, 0.50), 0.0, 2.10, 2.25, "shoji"),
+            "windows": [
+                ((1.80, -3.10, 0.50 + 0.72), 0.0, 1.90, 1.33, "shoji"),
+                ((0.0, +3.10, 0.50 + 0.72), 180.0, 4.40, 1.43, "shoji"),
+                ((-3.65, 0.0, 0.50 + 0.78), -90.0, 2.80, 1.30, "shoji"),
+                ((+3.65, 0.0, 0.50 + 0.78), +90.0, 2.80, 1.30, "shoji"),
+            ],
+            "boxes": [((0.0, 0.0, 0.50 + 1.4), (7.0, 5.9, 3.0))],
+        },
+        {
+            "id": "Warrior_Dormitory",
+            "interior_node": "Interior_Warrior_Dormitory",
+            "b_loc": wd_loc, "b_rot": 0.0, "b_sc": 1.05,
+            "door": ((-1.2, -3.10, 0.50), 0.0, 2.10 * 1.05, 2.25 * 1.05, "shoji"),
+            "windows": [
+                ((1.80, -3.10, 0.50 + 0.72), 0.0, 1.90 * 1.05, 1.33 * 1.05, "shoji"),
+                ((0.0, +3.10, 0.50 + 0.72), 180.0, 4.40 * 1.05, 1.43 * 1.05, "shoji"),
+                ((-3.65, 0.0, 0.50 + 0.78), -90.0, 2.80 * 1.05, 1.30 * 1.05, "shoji"),
+                ((+3.65, 0.0, 0.50 + 0.78), +90.0, 2.80 * 1.05, 1.30 * 1.05, "shoji"),
+            ],
+            "boxes": [((0.0, 0.0, 0.50 + 1.4), (7.0 * 1.05, 5.9 * 1.05, 3.0 * 1.05))],
+        },
+    ]
+
+    lines = [
+        "# Auto-generated by scripts/build_zone01_full.py — exact live interior, door, and window alignment",
+        "extends RefCounted",
+        "class_name Zone01BuildingData",
+        "",
+        "const BUILDINGS := [",
+    ]
+    for b in defs:
+        dpos, drot = _bl_local_to_godot(b["b_loc"], b["b_rot"], b["b_sc"], b["door"][0], b["door"][1])
+        lines.append("\t{")
+        lines.append(f'\t\t"id": "{b["id"]}",')
+        lines.append(f'\t\t"interior_node": "{b["interior_node"]}",')
+        lines.append(f'\t\t"door": {{"pos": {fmt_v3(dpos)}, "rot_y": {drot:.2f}, "w": {b["door"][2]:.3f}, "h": {b["door"][3]:.3f}, "style": "{b["door"][4]}"}},')
+        lines.append('\t\t"windows": [')
+        for wpos_l, wrot_l, ww, wh, wst in b["windows"]:
+            wpos, wrot = _bl_local_to_godot(b["b_loc"], b["b_rot"], b["b_sc"], wpos_l, wrot_l)
+            lines.append(f'\t\t\t{{"pos": {fmt_v3(wpos)}, "rot_y": {wrot:.2f}, "w": {ww:.3f}, "h": {wh:.3f}, "style": "{wst}"}},')
+        lines.append('\t\t],')
+        lines.append('\t\t"boxes": [')
+        for bc_l, bsz_l in b["boxes"]:
+            bpos, brot = _bl_local_to_godot(b["b_loc"], b["b_rot"], b["b_sc"], bc_l, 0.0)
+            lines.append(f'\t\t\t{{"pos": {fmt_v3(bpos)}, "rot_y": {brot:.2f}, "size": Vector3({bsz_l[0]:.3f}, {bsz_l[2]:.3f}, {bsz_l[1]:.3f})}},')
+        lines.append('\t\t],')
+        lines.append("\t},")
+    lines.append("]")
+    with open(BUILDING_DATA_GD, "w") as f:
+        f.write("\n".join(lines) + "\n")
+    print(f"[DATA] Wrote {BUILDING_DATA_GD}")
 
 
 def main():
@@ -944,7 +1085,7 @@ def main():
     col_world = bpy.data.collections.new("Zone01_Full_Exterior")
     bpy.context.scene.collection.children.link(col_world)
 
-    cliff_groups = build_280m_terrain_and_water(col_world, mats)
+    obj_terrain, cliff_groups, stylized_lib = build_280m_terrain_and_water(col_world, mats)
     build_grand_terrain_stairs(col_world, mats)
 
     # Grand Arch Bridge & Waterfront Piers (Z=0 water)
@@ -1016,12 +1157,10 @@ def main():
                 (hx, hy, hz), hrot, hsc, hvar,
             )
 
-    # Print exact Godot world coordinates for all 5 exterior DoorPortals
-    print(f"[PORTAL] Tavern_Interior -> pos=({tavern_loc[0] + 4.6:.2f}, {tavern_loc[2] + 0.60:.2f}, {-tavern_loc[1]:.2f})")
+    # Print exact Godot world coordinates & emit zone01_building_data.gd
     hh_z = terrain_height(-25.0, -10.5)
-    print(f"[PORTAL] Hero_Home_Interior -> pos=({-25.0 + 3.10:.2f}, {hh_z + 0.50:.2f}, {-(-10.5 - 1.20):.2f})")
     wd_z = terrain_height(-51.0, 28.0)
-    print(f"[PORTAL] Warrior_Dormitory -> pos=({-51.0 - 1.2 * 1.05:.2f}, {wd_z + 0.50 * 1.05:.2f}, {-(28.0 - 3.10 * 1.05):.2f})")
+    write_building_data_gd(shrine_z, tavern_loc, hh_z, wd_z)
 
     # Main Street South Terrace Railing (keeping North Plaza completely open in front of Mansion stairs), Stone Lanterns & Stall
     bm_st_wood, bm_st_dark, bm_st_glow, bm_st_green, bm_st_stone = bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new()
@@ -1065,23 +1204,39 @@ def main():
         finish_bmesh(bm_t_shide, f"{tp}_Shide", col_world, mat=mats["shide_white"])
         finish_bmesh(bm_t_glow, f"{tp}_Lanterns", col_world, mat=mats["lantern_glow"])
 
-    # Lush Sakura Tree Forest + Coastal Pines across the 280m x 280m Map (ZERO cliff/rock/building/road/slope overlap!)
+    # Stylized Quaternius Sakura, Green & Coastal Pine Trees (village + plateau tops grounded by raycast!)
+    cliff_objs = [cobj for _, _, _, cobj in cliff_groups]
+    rng = random.Random(2026)
+
     sakura_spots = [
         (-37.0, -93.0, 1.00), (-76.0, -21.0, 1.02), (-26.5, -39.5, 0.96), (-28.0, -48.0, 0.98),
         (-74.0, -28.5, 0.96), (-85.0, -30.0, 1.00), (-97.0, 87.0, 1.02), (-106.0, 87.0, 1.00),
-        (-76.0, -18.0, 1.00), (-88.0, -21.0, 1.02), (-109.0, -90.0, 1.02), (-94.0, 90.0, 1.02),
+        (-76.0, -18.0, 1.00), (-88.0, -21.0, 1.02), (-109.0, -90.0, 1.02), (-96.0, 96.0, 1.02),
         (-73.0, -51.0, 1.00), (-73.0, -60.0, 1.00), (-28.0, -57.0, 1.00), (-50.0, -89.0, 1.02),
         (32.0, 30.0, 0.96), (38.0, 33.0, 0.96), (77.0, 39.0, 0.96), (80.0, 45.0, 0.95),
         (-82.0, -27.0, 1.00), (-79.0, 90.0, 1.00), (35.0, 87.0, 0.96), (39.5, 59.5, 0.98),
         (-109.0, -84.0, 0.98), (77.0, 48.0, 1.00), (-28.0, -66.0, 1.02), (-82.0, -18.0, 1.02),
         (-25.0, -87.0, 1.02), (86.0, 48.0, 1.02), (-73.0, -69.0, 1.02),
     ]
-    rng = random.Random(2026)
     for idx, (sx, sy, ssc) in enumerate(sakura_spots):
-        sz = terrain_height(sx, sy)
+        hz, _, _ = _raycast_ground_and_cliffs(sx, sy, obj_terrain, cliff_objs)
+        sz = (hz if hz is not None else terrain_height(sx, sy)) - 0.06
         build_shared_tree_instance(
-            col_world, mats, "sakura", f"Sakura_Tree_{idx+1:02d}",
-            (sx, sy, sz), rng.uniform(0, 360), ssc, arch_idx=idx % 4,
+            col_world, stylized_lib, "sakura", f"Sakura_Tree_{idx+1:02d}",
+            (sx, sy, sz), rng.uniform(0, 360), ssc, arch_idx=idx % 3,
+        )
+
+    green_spots = [
+        (-70.0, -40.0, 1.04), (-69.0, -56.0, 1.02), (-71.0, -76.0, 1.04),
+        (41.0, 57.0, 0.98), (74.0, 44.0, 1.00), (-84.0, 34.0, 1.02),
+        (-34.0, -90.0, 1.05), (-66.0, -90.0, 1.00),
+    ]
+    for idx, (gx, gy, gsc) in enumerate(green_spots):
+        hz, _, _ = _raycast_ground_and_cliffs(gx, gy, obj_terrain, cliff_objs)
+        gz = (hz if hz is not None else terrain_height(gx, gy)) - 0.06
+        build_shared_tree_instance(
+            col_world, stylized_lib, "green", f"Green_Tree_{idx+1:02d}",
+            (gx, gy, gz), rng.uniform(0, 360), gsc, arch_idx=idx % 2,
         )
 
     pine_spots = [
@@ -1090,14 +1245,54 @@ def main():
         (-88.0, -33.0, 1.12), (-109.0, -99.0, 1.15), (-79.0, -33.0, 1.10), (32.0, 90.0, 1.10), (83.0, 42.0, 1.10),
     ]
     for idx, (px, py, psc) in enumerate(pine_spots):
-        pz = terrain_height(px, py)
+        hz, _, _ = _raycast_ground_and_cliffs(px, py, obj_terrain, cliff_objs)
+        pz = (hz if hz is not None else terrain_height(px, py)) - 0.06
         build_shared_tree_instance(
-            col_world, mats, "pine", f"Coastal_Pine_{idx+1:02d}",
-            (px, py, pz), rng.uniform(0, 360), psc, arch_idx=idx % 3,
+            col_world, stylized_lib, "pine", f"Coastal_Pine_{idx+1:02d}",
+            (px, py, pz), rng.uniform(0, 360), psc, arch_idx=idx % 2,
         )
 
+    # Stylized Trees Grounded Cleanly ON TOP of Flat Grassy Mountain Plateaus (exact top-surface raycast!)
+    plateau_tree_spots = [
+        ("sakura", -53.0, 58.0, 1.35),
+        ("green", -50.0, 56.5, 1.28),
+        ("pine", -58.0, 80.0, 1.42),
+        ("green", -78.0, 70.0, 1.38),
+        ("sakura", 0.0, 101.0, 1.48),
+        ("pine", 2.5, 100.0, 1.40),
+        ("green", -87.0, 53.0, 1.34),
+        ("sakura", 82.0, -90.0, 1.36),
+        ("green", 57.0, 42.5, 1.28),
+        ("pine", 57.0, 59.0, 1.32),
+        ("sakura", 58.0, 85.0, 1.40),
+        ("pine", -124.0, 8.0, 1.44),
+        ("sakura", -124.0, -14.0, 1.35),
+        ("green", -124.0, 32.0, 1.35),
+        ("pine", 79.0, -64.0, 1.36),
+        ("sakura", 56.5, 6.5, 1.22),
+    ]
+    for idx, (tkind, tx, ty, tsc) in enumerate(plateau_tree_spots):
+        hz, hn, _ = _raycast_ground_and_cliffs(tx, ty, obj_terrain, cliff_objs, z_start=120.0)
+        if hz is None:
+            raise RuntimeError(f"Plateau tree raycast failed at ({tx}, {ty})")
+        build_shared_tree_instance(
+            col_world, stylized_lib, tkind, f"CliffTop_{tkind.capitalize()}_{idx+1:02d}",
+            (tx, ty, hz - 0.06), rng.uniform(0, 360), tsc, arch_idx=idx % 3,
+        )
+
+    # Stylized Bushes along village lawns & cliff plateau rims
+    bush_spots = [
+        (-36.5, -18.0, 1.1), (-46.0, -18.0, 1.0), (-26.5, -35.0, 1.1), (-72.0, -16.0, 1.2),
+        (17.5, 22.0, 1.0), (24.0, 19.0, 1.1), (-53.0, 55.5, 1.1), (0.5, 98.5, 1.2),
+        (56.0, 44.0, 1.1), (-86.0, -14.0, 1.15),
+    ]
+    for idx, (bx, by, bsc) in enumerate(bush_spots):
+        hz, _, _ = _raycast_ground_and_cliffs(bx, by, obj_terrain, cliff_objs, z_start=120.0)
+        bz = (hz if hz is not None else terrain_height(bx, by)) - 0.04
+        build_shared_bush_instance(col_world, stylized_lib, f"Stylized_Bush_{idx+1:02d}", (bx, by, bz), rng.uniform(0, 360), bsc)
+
     # Verify ZERO building/cliff/road/stair/tree collisions before exporting!
-    verify_all_clearances(col_world, cliff_groups)
+    verify_all_clearances(col_world, obj_terrain, cliff_groups)
 
     if "--cliff-preview" in sys.argv:
         col_cam = bpy.data.collections.new("Zone01_Cameras")
@@ -1117,6 +1312,7 @@ def main():
         scene.render.engine = "CYCLES"
         scene.cycles.device = "CPU"
         scene.cycles.use_denoising = True
+        scene.cycles.transparent_max_bounces = 24
         scene.render.image_settings.file_format = "PNG"
         scene.render.resolution_x = 1280
         scene.render.resolution_y = 720

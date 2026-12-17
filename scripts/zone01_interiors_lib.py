@@ -622,29 +622,39 @@ def build_hero_home_interior(col, mats):
 # ---------------------------------------------------------------------------
 
 def build_live_interior_hero_home(col, mats, parent, gz=0.50):
-    """Lightweight live interior aligned inside Hero Home (Village_House_01: X[-3.5..3.5], Y[-2.9..2.9])."""
+    """Reference-accurate Hero Home bedroom (ref 11) aligned inside Village_House_01 (X[-3.55..3.55], Y[-3.0..3.0])."""
     bm_wood, bm_dark, bm_plaster = bmesh.new(), bmesh.new(), bmesh.new()
     bm_tatami, bm_futon, bm_gold, bm_glow = bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new()
 
-    _add_tatami_grid(bm_tatami, bm_wood, 0.2, 0.4, gz, 3, 4, 1.8, 0.95, add_subfloor=False)
-    # Folded futon + pillow on back-left
-    add_box(bm_plaster, (-2.2, 1.5, gz + 0.14), (1.8, 1.25, 0.20))
-    add_box(bm_futon, (-2.2, 1.5, gz + 0.30), (1.6, 1.12, 0.14))
-    add_box(bm_plaster, (-2.6, 1.5, gz + 0.42), (0.45, 0.72, 0.12))
-    # Shelves & travel pack
-    add_box(bm_wood, (-3.15, 2.1, gz + 1.50), (0.48, 1.15, 0.08))
-    add_box(bm_dark, (-3.05, -0.3, gz + 0.34), (0.50, 0.60, 0.64))
-    # Low study desk + open book + floor lantern on right
-    add_box(bm_dark, (2.05, 0.85, gz + 0.44), (1.15, 1.85, 0.09))
-    for dx in (1.58, 2.52):
-        for dy in (0.05, 1.65):
+    # Full tatami coverage across bedroom floor (ref 11)
+    _add_tatami_grid(bm_tatami, bm_wood, 0.0, 0.0, gz, 4, 6, 1.72, 0.96, add_subfloor=False)
+
+    # Left (-X): Folded futon + white mattress + pillow + wicker basket + travel backpack + shelves + wooden sword
+    add_box(bm_plaster, (-2.35, 0.35, gz + 0.12), (1.85, 1.35, 0.16))
+    add_box(bm_futon, (-2.35, 0.35, gz + 0.27), (1.72, 1.24, 0.14))
+    add_box(bm_plaster, (-2.85, 0.35, gz + 0.39), (0.48, 0.72, 0.11))
+    add_cylinder(bm_wood, (-2.95, 2.25, gz), (-2.95, 2.25, gz + 0.45), 0.26, 0.30, 8)   # Wicker basket
+    add_box(bm_dark, (-2.25, 2.45, gz + 0.34), (0.50, 0.56, 0.66))                       # Travel pack
+    add_box(bm_wood, (-2.30, 2.90, gz + 1.35), (1.15, 0.40, 0.07))                       # Back-left shelf 1
+    add_box(bm_wood, (-2.30, 2.90, gz + 1.95), (1.15, 0.40, 0.07))                       # Back-left shelf 2
+    add_box(bm_gold, (-2.45, 2.86, gz + 1.50), (0.36, 0.22, 0.22))                       # Books/scrolls
+    add_box(bm_dark, (-3.50, 1.35, gz + 1.48), (0.06, 0.95, 0.06))                       # Hanging wooden sword
+
+    # Right (+X): Low study desk + open book + papers + brush pot + scroll + desk lantern + zabuton + wall katana + basket
+    add_box(bm_dark, (1.95, -0.05, gz + 0.44), (1.15, 1.95, 0.09))
+    for dx in (1.48, 2.42):
+        for dy in (-0.90, 0.80):
             add_box(bm_dark, (dx, dy, gz + 0.22), (0.09, 0.09, 0.42))
-    add_box(bm_plaster, (2.05, 0.80, gz + 0.51), (0.50, 0.68, 0.04))
-    _add_floor_lantern(bm_dark, bm_glow, (2.15, 1.55, gz + 0.49), h=0.42)
-    # Wall-mounted katana on right wall
-    add_box(bm_gold, (3.44, 0.9, gz + 1.55), (0.05, 1.20, 0.05))
-    add_box(bm_dark, (3.38, 0.9, gz + 1.42), (0.12, 0.60, 0.30))
-    add_detailed_hanging_lantern(bm_dark, bm_glow, (0.0, 0.2, gz + 2.20), radius=0.17, height=0.40)
+    add_box(bm_plaster, (1.92, -0.25, gz + 0.51), (0.52, 0.68, 0.04))                    # Open book & papers
+    add_cylinder(bm_dark, (2.15, 0.25, gz + 0.48), (2.15, 0.25, gz + 0.68), 0.06, 0.07, 6)  # Brush holder
+    add_box(bm_plaster, (1.85, 0.48, gz + 0.51), (0.45, 0.14, 0.06))                     # Scroll
+    _add_floor_lantern(bm_dark, bm_glow, (2.05, 0.78, gz + 0.49), h=0.40)
+    add_box(bm_futon, (1.02, -0.05, gz + 0.08), (0.68, 0.68, 0.10))                      # Floor cushion
+    add_box(bm_gold, (3.50, 0.25, gz + 1.55), (0.05, 1.20, 0.05))                        # Wall katana
+    add_box(bm_dark, (3.44, 0.25, gz + 1.42), (0.12, 0.60, 0.30))
+    add_box(bm_wood, (3.30, 2.25, gz + 2.05), (0.45, 1.05, 0.07))                        # High right shelf
+    add_cylinder(bm_wood, (2.95, -2.05, gz), (2.95, -2.05, gz + 0.42), 0.28, 0.34, 8)    # Corner basket
+    add_detailed_hanging_lantern(bm_dark, bm_glow, (0.0, 0.2, gz + 2.22), radius=0.17, height=0.40)
 
     finish_bmesh(bm_wood, "LiveHero_Wood", col, parent=parent, mat=mats["wood"])
     finish_bmesh(bm_dark, "LiveHero_Cedar", col, parent=parent, mat=mats["wood_dark"])
@@ -656,59 +666,80 @@ def build_live_interior_hero_home(col, mats, parent, gz=0.50):
 
 
 def build_live_interior_dormitory(col, mats, parent, gz=0.50):
-    """Lightweight live interior aligned inside Warrior Dormitory (Village_House_04)."""
+    """Reference-accurate Village Inn / Warrior Dormitory (ref 12): wood hallway on right + 2 tatami bays on left."""
     bm_wood, bm_dark, bm_plaster = bmesh.new(), bmesh.new(), bmesh.new()
-    bm_tatami, bm_futon, bm_glow = bmesh.new(), bmesh.new(), bmesh.new()
+    bm_tatami, bm_futon, bm_glow, bm_shoji = bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new()
 
-    _add_tatami_grid(bm_tatami, bm_wood, 0.0, 0.3, gz, 3, 4, 1.8, 0.95, add_subfloor=False)
-    for fx in (-2.0, 0.4):
-        add_box(bm_plaster, (fx, 1.65, gz + 0.12), (1.25, 1.95, 0.16))
-        add_box(bm_futon, (fx, 1.48, gz + 0.24), (1.18, 1.55, 0.14))
-        add_box(bm_plaster, (fx, 2.35, gz + 0.26), (0.72, 0.42, 0.12))
-    # Low tea table + glowing lamp + hanging scroll
-    add_box(bm_dark, (2.15, -0.35, gz + 0.42), (1.10, 1.65, 0.10))
-    add_box(bm_glow, (2.15, -0.35, gz + 0.64), (0.26, 0.26, 0.32))
-    _add_floor_lantern(bm_dark, bm_glow, (2.65, 2.15, gz), h=0.68)
-    add_box(bm_plaster, (-1.2, 2.94, gz + 1.65), (0.85, 0.04, 1.30))
-    add_detailed_hanging_lantern(bm_dark, bm_glow, (0.0, 0.1, gz + 2.20), radius=0.17, height=0.40)
+    # Left sleeping bays (X[-3.45..0.95]) tatami + Right hallway (X[1.0..3.5]) wood planks (ref 12)
+    _add_tatami_grid(bm_tatami, bm_wood, -1.25, 0.0, gz, 2, 6, 2.05, 0.94, add_subfloor=False)
+    # Partition dividing front & back sleeping bays + shoji side frames bordering hallway
+    add_box(bm_plaster, (-1.45, 0.0, gz + 1.25), (3.90, 0.12, 2.50))
+    add_box(bm_dark, (0.78, 0.0, gz + 1.35), (0.14, 0.14, 2.70))
+    for sy in (-2.65, -0.45, 0.45, 2.65):
+        add_box(bm_shoji, (0.78, sy, gz + 1.25), (0.07, 0.72, 2.45))
+
+    # 2 Sleeping bays (futons, pillows, low tea tables, cushions, hanging scroll, backpack)
+    for by in (-1.25, 1.65):
+        add_box(bm_plaster, (-2.45, by, gz + 0.11), (1.75, 1.15, 0.14))
+        add_box(bm_futon, (-2.30, by, gz + 0.22), (1.35, 1.10, 0.12))
+        add_box(bm_plaster, (-3.12, by, gz + 0.24), (0.38, 0.65, 0.10))
+        add_box(bm_dark, (-0.55, by, gz + 0.36), (0.95, 1.35, 0.09))
+        add_box(bm_plaster, (-0.55, by, gz + 0.48), (0.24, 0.24, 0.18))                  # Teapot
+        add_box(bm_plaster, (-3.50, by, gz + 1.55), (0.04, 0.78, 1.25))                  # Hanging scroll
+    add_box(bm_dark, (-3.10, 2.58, gz + 0.32), (0.48, 0.52, 0.62))                       # Backpack
+
+    # Hallway floor lanterns along shoji border + hanging corridor lanterns (ref 12)
+    for fy in (-1.55, 1.55):
+        _add_floor_lantern(bm_dark, bm_glow, (1.08, fy, gz), h=0.68)
+        add_detailed_hanging_lantern(bm_dark, bm_glow, (2.25, fy, gz + 2.22), radius=0.17, height=0.40)
 
     finish_bmesh(bm_wood, "LiveDorm_Wood", col, parent=parent, mat=mats["wood"])
     finish_bmesh(bm_dark, "LiveDorm_Cedar", col, parent=parent, mat=mats["wood_dark"])
     finish_bmesh(bm_plaster, "LiveDorm_Plaster", col, parent=parent, mat=mats["plaster"])
+    finish_bmesh(bm_shoji, "LiveDorm_Shoji", col, parent=parent, mat=mats["shoji"])
     finish_bmesh(bm_tatami, "LiveDorm_Tatami", col, parent=parent, mat=mats["tatami"])
     finish_bmesh(bm_futon, "LiveDorm_Futons", col, parent=parent, mat=mats["futon_blue"])
     finish_bmesh(bm_glow, "LiveDorm_Lanterns", col, parent=parent, mat=mats["lantern_glow"])
 
 
 def build_live_interior_tavern(col, mats, parent, gz=0.60):
-    """Lightweight live interior aligned inside Tea House Tavern (X[-6.4..6.4], Y[-4.4..4.4])."""
+    """Reference-accurate Tea House & Tavern (ref 10): bar+noren+loft stairs left, 3 dining tables+kamidana right."""
     bm_wood, bm_dark, bm_plaster = bmesh.new(), bmesh.new(), bmesh.new()
     bm_glow, bm_blue, bm_red, bm_gold = bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new()
+    bm_ramp = bmesh.new()
 
-    # Left bar counter, stools, back shelves, ceramic jars & noren banners
-    add_box(bm_dark, (-3.9, 0.2, gz + 0.56), (0.95, 6.2, 1.12))
-    add_box(bm_wood, (-3.9, 0.2, gz + 1.16), (1.15, 6.4, 0.10))
-    add_box(bm_dark, (-5.85, 0.2, gz + 1.65), (0.75, 6.2, 3.2))
-    for sy in (-2.0, -0.5, 1.0, 2.5):
-        add_cylinder(bm_wood, (-2.85, sy, gz), (-2.85, sy, gz + 0.70), 0.15, 0.22, 8)
-        add_ceramic_jar(bm_dark, (-5.55, sy, gz + 1.35), scale=0.60)
-    for idx, ny in enumerate((-1.8, 0.2, 2.2)):
+    # Left Bar Counter, 4 round stools, back shelving, jars, steamer baskets & 3 Noren curtains (ref 10)
+    add_box(bm_dark, (-3.85, -0.55, gz + 0.56), (0.95, 6.2, 1.12))
+    add_box(bm_wood, (-3.85, -0.55, gz + 1.16), (1.15, 6.4, 0.10))
+    add_box(bm_dark, (-5.90, -0.55, gz + 1.60), (0.75, 6.2, 3.10))
+    for sy in (-2.5, -1.2, 0.1, 1.4):
+        add_cylinder(bm_wood, (-2.80, sy, gz), (-2.80, sy, gz + 0.68), 0.15, 0.22, 8)
+        add_ceramic_jar(bm_dark, (-5.60, sy, gz + 1.35), scale=0.60)
+    for idx, ny in enumerate((-2.35, -0.55, 1.25)):
         bm_t = bm_blue if idx == 0 else (bm_red if idx == 1 else bm_gold)
-        add_box(bm_t, (-3.9, ny, gz + 2.75), (0.08, 1.85, 0.90))
+        add_box(bm_t, (-3.85, ny, gz + 2.55), (0.08, 1.65, 0.88))
 
-    # Dining tables & benches + glowing lamps on right side
-    for tx, ty in [(3.2, -1.9), (3.2, 1.8)]:
-        add_box(bm_dark, (tx, ty, gz + 0.74), (2.1, 1.20, 0.12))
+    # Back-left Loft Stairs & Upper Mezzanine Balcony Rail (ref 10)
+    add_stairs(bm_wood, (-3.2, 3.15, gz), 1.45, 2.5, 2.55, 9, direction="-X", bm_ramp=bm_ramp)
+    add_box(bm_wood, (-4.9, 0.4, gz + 2.55), (2.9, 8.2, 0.18))
+    add_box(bm_dark, (-3.50, 0.4, gz + 3.25), (0.12, 8.2, 0.10))
+    for py in (-3.2, -1.4, 0.4, 2.2, 4.0):
+        add_box(bm_dark, (-3.50, py, gz + 2.90), (0.11, 0.11, 0.75))
+
+    # 3 Wooden Dining Tables + Benches + Glowing Table Lamps + Teapots (ref 10)
+    for tx, ty in [(0.75, -2.05), (4.15, -2.05), (2.65, 1.85)]:
+        add_box(bm_dark, (tx, ty, gz + 0.74), (2.05, 1.18, 0.12))
         add_box(bm_glow, (tx, ty, gz + 0.96), (0.26, 0.26, 0.32))
-        add_cylinder(bm_plaster, (tx - 0.52, ty, gz + 0.80), (tx - 0.52, ty, gz + 1.00), 0.15, 0.15, 8)
+        add_cylinder(bm_plaster, (tx - 0.50, ty, gz + 0.80), (tx - 0.50, ty, gz + 1.00), 0.15, 0.15, 8)
         for bside in (-1.0, 1.0):
-            add_box(bm_wood, (tx, ty + bside * 0.90, gz + 0.44), (1.9, 0.42, 0.08))
-    # Kamidana shelf & ceiling lanterns
-    add_box(bm_dark, (6.30, 2.8, gz + 2.15), (0.40, 1.05, 0.95))
-    add_box(bm_gold, (6.16, 2.8, gz + 2.15), (0.16, 0.52, 0.58))
-    for lx in (-2.0, 2.2):
-        for ly in (-1.8, 1.8):
-            add_detailed_hanging_lantern(bm_dark, bm_glow, (lx, ly, gz + 2.75), radius=0.18, height=0.42)
+            add_box(bm_wood, (tx, ty + bside * 0.88, gz + 0.44), (1.85, 0.42, 0.08))
+
+    # Back-right Kamidana wall shrine + katana rack + hanging lanterns
+    add_box(bm_dark, (5.2, 4.35, gz + 2.20), (1.10, 0.42, 1.00))
+    add_box(bm_gold, (5.2, 4.20, gz + 2.20), (0.55, 0.14, 0.62))
+    add_box(bm_dark, (5.2, 4.25, gz + 0.55), (1.10, 0.35, 1.10))
+    for lx, ly in [(-2.2, -2.1), (-2.2, 1.2), (1.8, -1.8), (3.8, 1.8)]:
+        add_detailed_hanging_lantern(bm_dark, bm_glow, (lx, ly, gz + 3.45), radius=0.18, height=0.42)
 
     finish_bmesh(bm_wood, "LiveTavern_Wood", col, parent=parent, mat=mats["wood"])
     finish_bmesh(bm_dark, "LiveTavern_Cedar", col, parent=parent, mat=mats["wood_dark"])
@@ -717,29 +748,40 @@ def build_live_interior_tavern(col, mats, parent, gz=0.60):
     finish_bmesh(bm_blue, "LiveTavern_NorenBlue", col, parent=parent, mat=mats["noren_blue"])
     finish_bmesh(bm_red, "LiveTavern_NorenRed", col, parent=parent, mat=mats["noren_red"])
     finish_bmesh(bm_gold, "LiveTavern_Gold", col, parent=parent, mat=mats["gold"])
+    finish_bmesh(bm_ramp, "LiveTavern_RampCol", col, parent=parent, mat=mats["ramp_col"], hide_render=True)
 
 
 def build_live_interior_cliff_shrine(col, mats, parent, sy=7.30, ez=5.65):
-    """Lightweight live interior aligned inside Cliff Shrine (X[-3.7..3.7], Y[4.5..10.0], Z=ez)."""
+    """Reference-accurate Cliff Shrine Interior (ref 06) aligned inside Cliff_Shrine_Building."""
     bm_wood, bm_dark, bm_tatami = bmesh.new(), bmesh.new(), bmesh.new()
     bm_stone, bm_gold, bm_rune, bm_glow = bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new()
     bm_rope, bm_shide = bmesh.new(), bmesh.new()
 
-    for tx in (-2.25, 2.25):
-        add_box(bm_tatami, (tx, sy, ez + 0.02), (1.8, 4.2, 0.04))
-    # Nine-Seals Altar Pedestal & glowing cyan rune cube
-    ay = sy + 1.15
-    add_box(bm_stone, (0.0, ay, ez + 0.16), (2.6, 2.3, 0.32))
+    # Perimeter tatami runner mats around central wooden aisle (ref 06)
+    for tx in (-2.45, 2.45):
+        add_box(bm_tatami, (tx, sy, ez + 0.02), (1.75, 4.6, 0.04))
+    add_box(bm_tatami, (0.0, sy + 2.25, ez + 0.02), (3.1, 0.95, 0.04))
+
+    # Central Nine-Seals Altar Pedestal + glowing cyan/gold rune block + front offering chest + censers
+    ay = sy + 0.65
+    add_box(bm_stone, (0.0, ay, ez + 0.16), (2.7, 2.4, 0.32))
     add_box(bm_stone, (0.0, ay, ez + 0.85), (1.15, 1.15, 1.05))
     add_box(bm_rune, (0.0, ay, ez + 0.90), (1.22, 1.22, 0.52))
     add_box(bm_stone, (0.0, ay, ez + 1.52), (1.45, 1.45, 0.28))
     add_box(bm_rune, (0.0, ay, ez + 1.72), (0.72, 0.72, 0.14))
-    add_box(bm_wood, (0.0, sy - 0.55, ez + 0.32), (1.05, 0.62, 0.62))
-    add_box(bm_gold, (0.0, sy - 0.87, ez + 0.32), (0.30, 0.04, 0.30))
-    for bx in (-1.35, 1.35):
-        add_cylinder(bm_gold, (bx, sy + 0.4, ez + 0.32), (bx, sy + 0.4, ez + 0.75), 0.20, 0.25, 10)
-    add_box(bm_gold, (-2.35, sy + 2.45, ez + 1.05), (1.8, 0.10, 1.9), (0, 0, 0.22))
-    add_shimenawa_rope(bm_rope, bm_shide, (-1.8, sy + 2.3, ez + 2.75), (1.8, sy + 2.3, ez + 2.75), sag=0.18, max_r=0.12)
+    add_box(bm_wood, (0.0, sy - 1.25, ez + 0.32), (1.05, 0.62, 0.62))
+    add_box(bm_gold, (0.0, sy - 1.57, ez + 0.32), (0.30, 0.04, 0.30))
+    for bx in (-1.30, 1.30):
+        add_cylinder(bm_gold, (bx, sy - 0.15, ez + 0.32), (bx, sy - 0.15, ez + 0.75), 0.20, 0.25, 10)
+
+    # Left wall folding screen, side altar shelf & bronze censer; Right wall scroll table (ref 06)
+    add_box(bm_gold, (-3.15, sy + 1.75, ez + 1.05), (1.6, 0.10, 1.85), (0, 0, 0.32))
+    add_box(bm_wood, (-3.40, sy - 0.75, ez + 0.45), (0.65, 2.4, 0.90))
+    add_cylinder(bm_gold, (-2.65, sy + 0.65, ez), (-2.65, sy + 0.65, ez + 0.65), 0.26, 0.32, 10)
+    add_box(bm_wood, (3.35, sy - 1.25, ez + 0.42), (0.65, 1.6, 0.84))
+
+    add_shimenawa_rope(bm_rope, bm_shide, (-1.8, sy + 2.55, ez + 2.75), (1.8, sy + 2.55, ez + 2.75), sag=0.18, max_r=0.12)
+    add_shimenawa_rope(bm_rope, bm_shide, (3.45, sy - 1.6, ez + 2.75), (3.45, sy + 1.6, ez + 2.75), sag=0.18, max_r=0.12)
     for lx in (-1.8, 1.8):
         add_detailed_hanging_lantern(bm_dark, bm_glow, (lx, sy - 0.7, ez + 2.65), radius=0.16, height=0.38)
 
@@ -757,53 +799,72 @@ def build_live_interior_cliff_shrine(col, mats, parent, sy=7.30, ez=5.65):
 def build_live_interior_mansion_and_dojo(
     col, mats, parent, mx=1.5, my=6.5, gz=3.10, dx=-11.5, dy=9.0, dz=2.60
 ):
-    """Lightweight live Council Hall + Study Alcove + Connected West Dojo inside Mansion Compound."""
+    """Reference-accurate Council Hall (ref 08) + Private Study Alcove (ref 09) + Connected Dojo Wing."""
     bm_wood, bm_dark, bm_red = bmesh.new(), bmesh.new(), bmesh.new()
     bm_plaster, bm_tatami, bm_gold, bm_glow = bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new()
     bm_roof, bm_ramp = bmesh.new(), bmesh.new()
 
     # 1. Main Council Hall (X[mx-8..mx+8], Y[my-5.6..my+5.6], Z=gz)
-    _add_tatami_grid(bm_tatami, bm_wood, mx - 0.5, my - 0.6, gz, 5, 7, 1.85, 1.05, add_subfloor=False)
-    # Sect Leader Throne Dais at Back (my + 3.8)
-    add_box(bm_wood, (mx, my + 3.9, gz + 0.25), (7.6, 2.8, 0.50))
-    add_stairs(bm_wood, (mx, my + 1.85, gz), 3.6, 0.70, 0.50, 2, direction="+Y", bm_ramp=bm_ramp)
-    add_box(bm_dark, (mx, my + 4.1, gz + 0.85), (1.2, 1.0, 0.7))
-    add_box(bm_dark, (mx, my + 4.55, gz + 1.65), (1.2, 0.18, 1.5))
-    add_box(bm_gold, (mx, my + 4.50, gz + 2.20), (0.85, 0.12, 0.45))
+    _add_tatami_grid(bm_tatami, bm_wood, mx - 0.5, my - 0.4, gz, 5, 8, 1.85, 1.05, add_subfloor=False)
+    # Sect Leader Throne Dais at Back (my + 3.9) with balustrade, throne, side tables, banners, screens & censers (ref 08)
+    add_box(bm_wood, (mx, my + 3.9, gz + 0.25), (8.0, 2.9, 0.50))
+    add_stairs(bm_wood, (mx, my + 1.80, gz), 3.6, 0.70, 0.50, 2, direction="+Y", bm_ramp=bm_ramp)
+    for side in (-1.0, 1.0):
+        add_box(bm_red, (mx + side * 2.9, my + 2.48, gz + 0.92), (2.2, 0.12, 0.10))
+        add_box(bm_red, (mx + side * 2.9, my + 2.48, gz + 0.70), (0.12, 0.12, 0.45))
+        add_box(bm_dark, (mx + side * 1.15, my + 4.15, gz + 0.85), (0.75, 0.65, 0.68))  # Side tables
+        add_box(bm_red, (mx + side * 1.8, my + 5.35, gz + 2.2), (0.70, 0.06, 1.85))     # Flanking banners
+        add_box(bm_gold, (mx + side * 4.4, my + 4.6, gz + 1.35), (2.0, 0.10, 1.65), (0, 0, side * 0.20))
+        add_cylinder(bm_gold, (mx + side * 2.2, my + 2.8, gz + 0.5), (mx + side * 2.2, my + 2.8, gz + 1.15), 0.30, 0.34, 10)
+        _add_floor_lantern(bm_dark, bm_glow, (mx + side * 4.8, my + 1.5, gz), h=0.92)
+        _add_floor_lantern(bm_dark, bm_glow, (mx + side * 4.6, my - 3.6, gz), h=0.92)
+    add_box(bm_dark, (mx, my + 4.15, gz + 0.85), (1.2, 1.0, 0.7))
+    add_box(bm_dark, (mx, my + 4.60, gz + 1.65), (1.2, 0.18, 1.5))
+    add_box(bm_gold, (mx, my + 4.55, gz + 2.20), (0.85, 0.12, 0.45))
     add_curved_roof_shell(bm_roof, (mx, my + 4.35), gz + 3.10, 4.6, 1.8, 0.85, 0.3, 0.10, 8, 5, 0.20, 0.12)
     add_box(bm_red, (mx, my + 5.35, gz + 2.1), (2.0, 0.08, 2.4))
     add_box(bm_gold, (mx, my + 5.30, gz + 2.1), (1.2, 0.06, 1.7))
-    for side in (-1.0, 1.0):
-        add_box(bm_gold, (mx + side * 4.2, my + 4.6, gz + 1.35), (2.0, 0.10, 1.65), (0, 0, side * 0.20))
-        add_cylinder(bm_gold, (mx + side * 2.2, my + 2.8, gz + 0.5), (mx + side * 2.2, my + 2.8, gz + 1.15), 0.30, 0.34, 10)
-        _add_floor_lantern(bm_dark, bm_glow, (mx + side * 4.8, my + 1.5, gz), h=0.92)
 
-    # Central War Strategy Table + Scroll Map + Zabuton Cushions
+    # Central War Strategy Table + Scroll Map + Brush Rack + 8 Zabuton Cushions (ref 08)
     add_box(bm_dark, (mx - 0.6, my - 1.2, gz + 0.44), (1.9, 4.2, 0.13))
     for tx in (mx - 1.3, mx + 0.1):
         for ty in (my - 2.9, my - 1.2, my + 0.5):
             add_box(bm_dark, (tx, ty, gz + 0.21), (0.14, 0.14, 0.42))
     add_box(bm_plaster, (mx - 0.6, my - 1.2, gz + 0.52), (1.2, 2.6, 0.04))
+    add_box(bm_dark, (mx - 0.1, my - 2.6, gz + 0.72), (0.10, 0.50, 0.44))  # Brush rack
     for side in (-1.0, 1.0):
-        for cy in (my - 2.4, my - 1.2, my):
+        for cy in (my - 2.6, my - 1.6, my - 0.6, my + 0.4):
             add_box(bm_tatami, (mx - 0.6 + side * 1.45, cy, gz + 0.08), (0.72, 0.72, 0.10))
 
-    # East Private Study Alcove (Bookshelf, Desk, Katana Rack)
-    add_box(bm_dark, (mx + 6.4, my + 4.6, gz + 1.45), (2.4, 0.70, 2.9))
-    add_box(bm_dark, (mx + 5.6, my + 0.8, gz + 0.72), (1.35, 2.6, 0.12))
-    add_box(bm_plaster, (mx + 5.6, my + 0.8, gz + 0.80), (0.95, 1.8, 0.04))
-    _add_floor_lantern(bm_dark, bm_glow, (mx + 5.6, my - 0.6, gz + 0.78), h=0.45)
+    # East Private Study Alcove (ref 09: Bookshelves, Credenza, 3-tier Katana Rack, Scrolls, Desk & Tea Table)
+    add_box(bm_dark, (mx + 6.4, my + 4.8, gz + 1.45), (2.4, 0.70, 2.9))
+    add_box(bm_dark, (mx + 6.4, my + 2.2, gz + 0.45), (1.1, 2.8, 0.90))
+    for sz in (1.25, 1.65, 2.05):
+        add_box(bm_gold, (mx + 6.85, my + 2.2, gz + sz), (0.06, 1.55, 0.05))
+    for sy in (my + 1.0, my + 3.4):
+        add_box(bm_plaster, (mx + 6.88, sy, gz + 1.75), (0.04, 0.55, 1.15))
+    add_box(bm_dark, (mx + 4.9, my + 1.6, gz + 0.72), (1.35, 2.4, 0.12))
+    add_box(bm_plaster, (mx + 4.9, my + 1.6, gz + 0.80), (0.95, 1.7, 0.04))
+    add_box(bm_dark, (mx + 5.2, my - 1.8, gz + 0.36), (1.35, 1.0, 0.09))
+    add_box(bm_plaster, (mx + 5.2, my - 1.8, gz + 0.48), (0.24, 0.24, 0.18))
+    _add_floor_lantern(bm_dark, bm_glow, (mx + 6.6, my - 3.6, gz), h=0.78)
 
-    # 2. Connected West Dojo Wing (X[dx-3.7..dx+3.7], Y[dy-5.8..dy+5.8], Z=dz)
+    # 2. Connected West Dojo Wing (X[dx-3.7..dx+3.7], Y[dy-5.8..dy+5.8], Z=dz) (Dojo Props Sheet)
     _add_tatami_grid(bm_tatami, bm_wood, dx, dy - 0.3, dz, 3, 8, 1.8, 1.0, add_subfloor=False)
     add_box(bm_wood, (dx, dy + 4.5, dz + 0.22), (5.2, 1.9, 0.44))
     add_box(bm_dark, (dx, dy + 4.9, dz + 1.55), (1.8, 0.70, 1.9))
     add_box(bm_gold, (dx, dy + 4.52, dz + 1.85), (1.0, 0.08, 1.2))
-    add_box(bm_dark, (dx - 3.3, dy, dz + 0.95), (0.48, 4.8, 1.9))
-    for wy in (-1.8, -0.6, 0.6, 1.8):
-        add_cylinder(bm_wood, (dx - 3.1, dy + wy, dz + 0.2), (dx - 2.95, dy + wy, dz + 2.1), 0.04, 0.03, 6)
+    # Ornate weapon racks along East/West walls
+    for sx in (dx - 3.35, dx + 3.35):
+        add_box(bm_dark, (sx, dy, dz + 0.95), (0.45, 4.6, 1.9))
+        for wy in (-1.6, -0.5, 0.6, 1.7):
+            add_cylinder(bm_wood, (sx, dy + wy, dz + 0.2), (sx, dy + wy, dz + 2.1), 0.04, 0.03, 6)
+    # 2 Wing-Chun wooden training dummies + 2 straw archery targets on tripod stands
     for tx in (dx - 1.9, dx + 1.9):
-        add_cylinder(bm_wood, (tx, dy + 2.2, dz), (tx, dy + 2.2, dz + 1.7), 0.17, 0.15, 8)
+        add_cylinder(bm_wood, (tx, dy + 2.2, dz), (tx, dy + 2.2, dz + 1.75), 0.17, 0.15, 8)
+        add_box(bm_dark, (tx, dy + 2.2, dz + 1.25), (0.85, 0.12, 0.12))
+        add_cylinder(bm_plaster, (tx, dy - 2.3, dz + 1.25), (tx, dy - 2.05, dz + 1.25), 0.52, 0.52, 10)
+        add_box(bm_dark, (tx, dy - 2.2, dz + 0.62), (0.14, 0.45, 1.25))
     for lx, ly, lz in [(mx - 3.2, my - 1.5, gz + 3.0), (mx + 3.2, my - 1.5, gz + 3.0), (dx, dy, dz + 2.65)]:
         add_detailed_hanging_lantern(bm_dark, bm_glow, (lx, ly, lz), radius=0.18, height=0.42)
 

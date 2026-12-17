@@ -1,9 +1,12 @@
 extends Node3D
 class_name DoorPortal
 
+signal proximity_changed(building_id: String, near: bool)
+
 @export var door_width: float = 2.4
 @export var door_height: float = 2.6
 @export var door_style: String = "shoji"  # "shoji" (sliding) or "wood" (hinged swing)
+@export var building_id: String = ""
 
 var _is_open: bool = false
 var _tween: Tween = null
@@ -213,11 +216,13 @@ func _build_trigger_areas() -> void:
 func _on_prox_entered(body: Node3D) -> void:
 	if body is PlayerController:
 		set_open(true)
+		proximity_changed.emit(building_id, true)
 
 
 func _on_prox_exited(body: Node3D) -> void:
 	if body is PlayerController:
 		set_open(false)
+		proximity_changed.emit(building_id, false)
 
 
 func _on_door_tapped(_cam: Node, event: InputEvent, _pos: Vector3, _norm: Vector3, _shape_idx: int) -> void:

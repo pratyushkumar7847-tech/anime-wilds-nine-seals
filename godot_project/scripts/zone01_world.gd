@@ -7,6 +7,13 @@ extends Node3D
 @onready var world_env: WorldEnvironment = $WorldEnvironment
 
 var _ext_doors: Array[DoorPortal] = []
+var _building_doors: Dictionary = {}
+var _building_windows: Dictionary = {}
+var _interior_roots: Dictionary = {}
+var _door_near: Dictionary = {}
+var _inside_counts: Dictionary = {}
+var _windows_open: Dictionary = {}
+var _foliage_mat_cache: Dictionary = {}
 
 var _ocean_shader: Shader = preload("res://shaders/anime_ocean.gdshader")
 var _wf_shader: Shader = preload("res://shaders/waterfall.gdshader")
@@ -18,8 +25,6 @@ var _water_ripple_nor: Texture2D = preload("res://assets/textures/polyhaven/wate
 var _water_caustic_disp: Texture2D = preload("res://assets/textures/polyhaven/water_caustic_disp_1k.jpg")
 var _wf_foam_opacity: Texture2D = preload("res://assets/textures/polyhaven/waterfall_foam_opacity_1k.jpg")
 var _wf_foam_streak: Texture2D = preload("res://assets/textures/zone01/tex_waterfall_streaks.png")
-var _cliff_rock_tex: Texture2D = preload("res://assets/textures/zone01/tex_cliff_rock.png")
-var _cliff_normal_tex: Texture2D = preload("res://assets/textures/zone01/tex_cliff_rock_normal.png")
 var _grass_meadow_tex: Texture2D = preload("res://assets/textures/zone01/tex_grass_meadow.png")
 var _green_foliage_tex: Texture2D = preload("res://assets/textures/zone01/tex_green_foliage.png")
 var _sakura_petal_tex: Texture2D = preload("res://assets/textures/zone01/tex_sakura_petal.png")
@@ -28,9 +33,18 @@ var _sakura_petal_tex: Texture2D = preload("res://assets/textures/zone01/tex_sak
 func _ready() -> void:
 	hud.add_to_group("mobile_hud")
 	hud.set_location_text("Zone 01: Sakura Harbour (280m)")
+	hud.window_toggle_pressed.connect(_on_hud_window_toggle_pressed)
 	_prepare_exterior_collisions_and_shaders()
-	_spawn_walkin_doors()
-	_spawn_live_interior_lights()
+	_spawn_buildings_doors_windows_and_zones()
+
+
+func _is_inside_interior(node: Node, stop_root: Node) -> bool:
+	var cur := node.get_parent()
+	while cur != null and cur != stop_root:
+		if cur.name.begins_with("Interior_"):
+			return true
+		cur = cur.get_parent()
+	return false
 
 
 func _should_disable_shadows(nm: String) -> bool:
@@ -41,6 +55,11 @@ func _should_disable_shadows(nm: String) -> bool:
 		or "waterfall_mist" in nm
 		or "distant" in nm
 		or "small_boulder" in nm
+		or "q_rock" in nm
+		or "q_slab" in nm
+		or "clifftop" in nm
+		or "bush" in nm
+		or "grass" in nm
 		or "lantern" in nm
 		or "shide" in nm
 		or "shimenawa" in nm
@@ -48,6 +67,7 @@ func _should_disable_shadows(nm: String) -> bool:
 		or "planter" in nm
 		or "noren" in nm
 		or "doorrecess" in nm
+		or "portaldoor" in nm
 		or "sail" in nm
 		or "mast" in nm
 		or "runes" in nm
@@ -68,6 +88,8 @@ func _needs_collision(nm: String) -> bool:
 		or "distant" in nm
 		or "canopy" in nm
 		or "needles" in nm
+		or "bush" in nm
+		or "grass" in nm
 		or "lantern" in nm
 		or "shide" in nm
 		or "shimenawa" in nm
@@ -82,16 +104,39 @@ func _needs_collision(nm: String) -> bool:
 	return true
 
 
+func _get_foliage_shader_mat(mi: MeshInstance3D, is_sakura: bool) -> ShaderMaterial:
+	var leaf_tex: Texture2D = _sakura_petal_tex if is_sakura else _green_foliage_tex
+	if mi.mesh != null and mi.mesh.get_surface_count() > 0:
+		var orig_mat := mi.mesh.surface_get_material(0) as BaseMaterial3D
+		if orig_mat != null and orig_mat.albedo_texture != null:
+			leaf_tex = orig_mat.albedo_texture
+	var cache_key := "%s_%d" % ["sakura" if is_sakura else "green", leaf_tex.get_rid().get_id()]
+	if _foliage_mat_cache.has(cache_key):
+		return _foliage_mat_cache[cache_key] as ShaderMaterial
+
+	var fmat := ShaderMaterial.new()
+	fmat.shader = _foliage_shader
+	fmat.set_shader_parameter("leaf_tex", leaf_tex)
+	if is_sakura:
+		fmat.set_shader_parameter("highlight_col", Color(0.985, 0.785, 0.870))
+		fmat.set_shader_parameter("shadow_col", Color(0.765, 0.455, 0.625))
+		fmat.set_shader_parameter("rim_strength", 0.18)
+	else:
+		fmat.set_shader_parameter("highlight_col", Color(0.510, 0.740, 0.275))
+		fmat.set_shader_parameter("shadow_col", Color(0.185, 0.380, 0.225))
+		fmat.set_shader_parameter("rim_strength", 0.14)
+	_foliage_mat_cache[cache_key] = fmat
+	return fmat
+
+
 func _prepare_exterior_collisions_and_shaders() -> void:
 	var ext_model := exterior_root.get_node_or_null("Zone01Map") as Node3D
 	if ext_model == null:
 		return
 
-	# Shared Mobile-safe ShaderMaterials (reused across batches to minimize GPU pipeline switches)
+	# Shared lightweight mobile ShaderMaterials
 	var cliff_mat := ShaderMaterial.new()
 	cliff_mat.shader = _cliff_shader
-	cliff_mat.set_shader_parameter("rock_albedo_tex", _cliff_rock_tex)
-	cliff_mat.set_shader_parameter("rock_normal_tex", _cliff_normal_tex)
 	cliff_mat.set_shader_parameter("grass_albedo_tex", _grass_meadow_tex)
 
 	var distant_coastal_mat := ShaderMaterial.new()
@@ -103,24 +148,10 @@ func _prepare_exterior_collisions_and_shaders() -> void:
 
 	var distant_far_mat := ShaderMaterial.new()
 	distant_far_mat.shader = _distant_mtn_shader
-	distant_far_mat.set_shader_parameter("base_blue", Color(0.541, 0.698, 0.808)) # #8AB2CE
+	distant_far_mat.set_shader_parameter("base_blue", Color(0.541, 0.698, 0.808))
 	distant_far_mat.set_shader_parameter("shadow_blue", Color(0.45, 0.61, 0.74))
 	distant_far_mat.set_shader_parameter("height_ref", 115.0)
 	distant_far_mat.set_shader_parameter("mist_strength", 0.88)
-
-	var green_foliage_mat := ShaderMaterial.new()
-	green_foliage_mat.shader = _foliage_shader
-	green_foliage_mat.set_shader_parameter("leaf_tex", _green_foliage_tex)
-	green_foliage_mat.set_shader_parameter("highlight_col", Color(0.498, 0.722, 0.259)) # #7FB842
-	green_foliage_mat.set_shader_parameter("shadow_col", Color(0.176, 0.369, 0.220))    # #2D5E38
-	green_foliage_mat.set_shader_parameter("rim_strength", 0.14)
-
-	var sakura_foliage_mat := ShaderMaterial.new()
-	sakura_foliage_mat.shader = _foliage_shader
-	sakura_foliage_mat.set_shader_parameter("leaf_tex", _sakura_petal_tex)
-	sakura_foliage_mat.set_shader_parameter("highlight_col", Color(0.973, 0.769, 0.855)) # #F8C4DA
-	sakura_foliage_mat.set_shader_parameter("shadow_col", Color(0.776, 0.471, 0.635))    # #C678A2
-	sakura_foliage_mat.set_shader_parameter("rim_strength", 0.18)
 
 	var ocean_mat := ShaderMaterial.new()
 	ocean_mat.shader = _ocean_shader
@@ -136,6 +167,16 @@ func _prepare_exterior_collisions_and_shaders() -> void:
 	foam_mat.shader = _wf_foam_shader
 	foam_mat.set_shader_parameter("foam_opacity_tex", _wf_foam_opacity)
 
+	# Locate and cull all 5 live interior roots by default (visible = false, processing disabled)
+	for b in Zone01BuildingData.BUILDINGS:
+		var bid: String = b["id"]
+		var inode_name: String = b["interior_node"]
+		var inode := ext_model.find_child(inode_name, true, false) as Node3D
+		if inode != null:
+			_interior_roots[bid] = inode
+			inode.visible = false
+			inode.process_mode = Node.PROCESS_MODE_DISABLED
+
 	var batches: Dictionary = {}
 
 	for node in ext_model.find_children("*", "MeshInstance3D", true, false):
@@ -150,6 +191,13 @@ func _prepare_exterior_collisions_and_shaders() -> void:
 		if "rampcol" in nm:
 			mi.create_trimesh_collision()
 			mi.visible = false
+			continue
+
+		# Keep interior meshes inside their Interior_* root for culling; disable shadows on all interior meshes
+		if _is_inside_interior(mi, ext_model):
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			if _needs_collision(nm):
+				mi.create_trimesh_collision()
 			continue
 
 		# Assign live shaders & Android-friendly shadow settings
@@ -168,11 +216,8 @@ func _prepare_exterior_collisions_and_shaders() -> void:
 		elif "distant" in nm:
 			mi.material_override = distant_far_mat if "horizon" in nm else distant_coastal_mat
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		elif "canopy" in nm or "needles" in nm:
-			if "sakura" in nm:
-				mi.material_override = sakura_foliage_mat
-			elif "pine" in nm or "needles" in nm:
-				mi.material_override = green_foliage_mat
+		elif "canopy" in nm or "needles" in nm or "stylized_bush" in nm:
+			mi.material_override = _get_foliage_shader_mat(mi, "sakura" in nm)
 		elif "cliff_massif" in nm or "seacave_cliffarch" in nm or "small_boulder" in nm:
 			mi.material_override = cliff_mat
 		elif "terrain_280m" in nm and mi.mesh != null:
@@ -201,7 +246,7 @@ func _prepare_exterior_collisions_and_shaders() -> void:
 			batches[bkey] = []
 		batches[bkey].append({"mi": mi, "needs_col": wants_col})
 
-	# Convert every repeated mesh group (>= 2 instances) into a single MultiMeshInstance3D to slash draw calls!
+	# Convert every repeated mesh group (>= 2 instances) into a single MultiMeshInstance3D to slash draw calls
 	var ext_inv: Transform3D = ext_model.global_transform.affine_inverse()
 	var mm_root := Node3D.new()
 	mm_root.name = "BatchedMultiMeshes"
@@ -259,46 +304,172 @@ func _prepare_exterior_collisions_and_shaders() -> void:
 		mm_root.add_child(mmi)
 
 
-func _spawn_walkin_doors() -> void:
-	# 5 seamless walk-in physical doors aligned with live exterior building openings (no teleport!)
-	var door_defs := [
-		[Vector3(31.25, 7.80, -10.93), -48.0, 2.55, 2.75, "shoji"],
-		[Vector3(-86.70, 12.60, -9.50), 90.0, 2.65, 2.85, "wood"],
-		[Vector3(-20.40, 2.25, -16.50), 90.0, 2.65, 2.65, "shoji"],
-		[Vector3(-52.26, 3.02, -24.75), 0.0, 2.10, 2.25, "shoji"],
-		[Vector3(-21.90, 2.15, 11.70), 90.0, 2.10, 2.25, "shoji"],
-	]
+func _spawn_buildings_doors_windows_and_zones() -> void:
 	_ext_doors.clear()
-	for ddef in door_defs:
+	_building_doors.clear()
+	_building_windows.clear()
+	_door_near.clear()
+	_inside_counts.clear()
+	_windows_open.clear()
+
+	for b in Zone01BuildingData.BUILDINGS:
+		var bid: String = b["id"]
+		_door_near[bid] = false
+		_inside_counts[bid] = 0
+		_windows_open[bid] = false
+
+		# 1. Proximity physical 3D Door
+		var dspec: Dictionary = b["door"]
 		var door := DoorPortal.new()
-		door.position = ddef[0]
-		door.rotation_degrees.y = ddef[1]
-		door.door_width = ddef[2]
-		door.door_height = ddef[3]
-		door.door_style = ddef[4]
+		door.name = "DoorPortal_" + bid
+		door.building_id = bid
+		door.position = dspec["pos"]
+		door.rotation_degrees.y = dspec["rot_y"]
+		door.door_width = dspec["w"]
+		door.door_height = dspec["h"]
+		door.door_style = dspec["style"]
+		door.proximity_changed.connect(_on_door_proximity_changed)
 		exterior_root.add_child(door)
 		_ext_doors.append(door)
+		_building_doors[bid] = door
+
+		# 2. Movable opaque WindowShutters (closed by default, openable ONLY inside)
+		var wins: Array = []
+		var wlist: Array = b["windows"]
+		for wi in range(wlist.size()):
+			var wspec: Dictionary = wlist[wi]
+			var win := WindowShutter.new()
+			win.name = "WindowShutter_%s_%02d" % [bid, wi + 1]
+			win.building_id = bid
+			win.position = wspec["pos"]
+			win.rotation_degrees.y = wspec["rot_y"]
+			win.window_width = wspec["w"]
+			win.window_height = wspec["h"]
+			win.window_style = wspec["style"]
+			win.window_tapped.connect(_on_window_tapped)
+			exterior_root.add_child(win)
+			wins.append(win)
+		_building_windows[bid] = wins
+
+		# 3. Inside-building Area3D footprint so interior stays visible & windows unlock while inside
+		var area := Area3D.new()
+		area.name = "InsideZone_" + bid
+		area.monitoring = true
+		area.monitorable = false
+		var boxes: Array = b["boxes"]
+		for box_spec in boxes:
+			var cs := CollisionShape3D.new()
+			var bshape := BoxShape3D.new()
+			bshape.size = box_spec["size"]
+			cs.shape = bshape
+			cs.position = box_spec["pos"]
+			cs.rotation_degrees.y = box_spec["rot_y"]
+			area.add_child(cs)
+		area.body_entered.connect(_on_inside_zone_body_entered.bind(bid))
+		area.body_exited.connect(_on_inside_zone_body_exited.bind(bid))
+		exterior_root.add_child(area)
 
 
-func _spawn_live_interior_lights() -> void:
-	# Distance-faded unshadowed warm fill lights inside each live interior so approaching/entering feels cozy at 0 far cost
-	var light_positions := [
-		Vector3(33.42, 10.60, -12.88),  # Cliff Shrine
-		Vector3(-92.50, 15.80, -9.50),  # Sect Council Hall
-		Vector3(-95.00, 14.90, 3.50),   # Sect Dojo Wing
-		Vector3(-25.00, 5.15, -16.50),  # Tea House Tavern
-		Vector3(-25.00, 4.35, 10.50),   # Hero Home
-		Vector3(-51.00, 5.34, -28.00),  # Warrior Dormitory
-	]
-	for pos in light_positions:
-		var ilight := OmniLight3D.new()
-		ilight.light_color = Color(1.0, 0.90, 0.72)
-		ilight.light_energy = 1.45
-		ilight.omni_range = 12.0
-		ilight.omni_attenuation = 1.15
-		ilight.shadow_enabled = false
-		ilight.distance_fade_enabled = true
-		ilight.distance_fade_begin = 22.0
-		ilight.distance_fade_length = 8.0
-		ilight.position = pos
-		exterior_root.add_child(ilight)
+func _on_door_proximity_changed(bid: String, near: bool) -> void:
+	if bid.is_empty():
+		return
+	_door_near[bid] = near
+	_sync_building_state(bid)
+
+
+func _on_inside_zone_body_entered(body: Node3D, bid: String) -> void:
+	if body is PlayerController:
+		_inside_counts[bid] = int(_inside_counts.get(bid, 0)) + 1
+		_sync_building_state(bid)
+
+
+func _on_inside_zone_body_exited(body: Node3D, bid: String) -> void:
+	if body is PlayerController:
+		_inside_counts[bid] = maxi(0, int(_inside_counts.get(bid, 0)) - 1)
+		_sync_building_state(bid)
+
+
+func _on_window_tapped(bid: String) -> void:
+	if int(_inside_counts.get(bid, 0)) <= 0:
+		return
+	set_building_windows_open(bid, not bool(_windows_open.get(bid, false)))
+
+
+func _on_hud_window_toggle_pressed() -> void:
+	var active_bid := get_active_inside_building_id()
+	if active_bid.is_empty():
+		return
+	set_building_windows_open(active_bid, not bool(_windows_open.get(active_bid, false)))
+
+
+func set_building_windows_open(bid: String, open_flag: bool) -> void:
+	# Windows can ONLY be opened while inside that building; closing is always allowed
+	if open_flag and int(_inside_counts.get(bid, 0)) <= 0:
+		return
+	_windows_open[bid] = open_flag
+	var wins: Array = _building_windows.get(bid, [])
+	for w in wins:
+		(w as WindowShutter).set_open(open_flag)
+	_refresh_hud_window_button()
+
+
+func set_building_inside_state(bid: String, inside: bool) -> void:
+	_inside_counts[bid] = 1 if inside else 0
+	_sync_building_state(bid)
+
+
+func get_active_inside_building_id() -> String:
+	for bid in _inside_counts:
+		if int(_inside_counts[bid]) > 0:
+			return bid
+	return ""
+
+
+func _refresh_hud_window_button() -> void:
+	var active_bid := get_active_inside_building_id()
+	if active_bid.is_empty():
+		hud.set_window_toggle_visible(false, false)
+	else:
+		hud.set_window_toggle_visible(true, bool(_windows_open.get(active_bid, false)))
+
+
+func _sync_building_state(bid: String) -> void:
+	var near_door: bool = bool(_door_near.get(bid, false))
+	var is_inside: bool = int(_inside_counts.get(bid, 0)) > 0
+	var show_interior: bool = near_door or is_inside
+
+	var inode := _interior_roots.get(bid, null) as Node3D
+	if inode != null:
+		inode.visible = show_interior
+		inode.process_mode = Node.PROCESS_MODE_INHERIT if show_interior else Node.PROCESS_MODE_DISABLED
+
+	var wins: Array = _building_windows.get(bid, [])
+	for w in wins:
+		var ws := w as WindowShutter
+		ws.set_inside_interactive(is_inside)
+		if not show_interior and ws.is_open():
+			ws.set_open(false)
+
+	if not show_interior:
+		_windows_open[bid] = false
+		var door := _building_doors.get(bid, null) as DoorPortal
+		if door != null and door.is_open():
+			door.set_open(false)
+
+	_refresh_hud_window_button()
+
+
+func get_building_ids() -> Array:
+	return _building_doors.keys()
+
+
+func get_interior_root(bid: String) -> Node3D:
+	return _interior_roots.get(bid, null) as Node3D
+
+
+func get_building_door(bid: String) -> DoorPortal:
+	return _building_doors.get(bid, null) as DoorPortal
+
+
+func get_building_windows(bid: String) -> Array:
+	return _building_windows.get(bid, [])
