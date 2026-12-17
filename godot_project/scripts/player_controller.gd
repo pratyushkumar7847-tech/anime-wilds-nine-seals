@@ -434,7 +434,7 @@ func _process_stair_climb_mode(delta: float, input_vec: Vector2) -> void:
 		if not is_on_floor():
 			velocity.y -= gravity * 0.35 * delta
 		else:
-			velocity.y = -0.25
+			velocity.y = -0.85
 		visual_root.rotation.y = lerp_angle(visual_root.rotation.y, up_yaw - rotation.y, minf(1.0, align_rate * delta))
 		_try_step_up(_stair_up_dir, climb_spd, delta)
 		move_and_slide()
@@ -451,7 +451,7 @@ func _process_stair_climb_mode(delta: float, input_vec: Vector2) -> void:
 		if not is_on_floor():
 			velocity.y -= gravity * 0.50 * delta
 		else:
-			velocity.y = -0.40
+			velocity.y = -0.85
 		visual_root.rotation.y = lerp_angle(visual_root.rotation.y, down_yaw - rotation.y, minf(1.0, align_rate * delta))
 		move_and_slide()
 		_play_anim("ClimbDown", -1.0, false, clampf(desc_spd / 1.95, 0.80, 1.25))
