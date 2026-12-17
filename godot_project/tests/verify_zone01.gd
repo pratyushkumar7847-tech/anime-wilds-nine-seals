@@ -387,9 +387,9 @@ func _initialize() -> void:
 		return
 	var saved_pos := player.global_position
 	var saved_vel := player.velocity
-	player.global_position = Vector3(-54.5, 3.30, -8.0)
+	player.global_position = Vector3(-54.5, 3.55, -8.0)
 	player.velocity = Vector3.ZERO
-	for _f in 6:
+	for _f in 10:
 		await physics_frame
 	if not player.is_near_stair() or not climb_btn.visible:
 		push_error("ClimbStairsButton did not appear when near/on Grand Mansion Stairs (near=%s vis=%s)" % [player.is_near_stair(), climb_btn.visible])
