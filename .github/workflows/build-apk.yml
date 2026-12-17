@@ -100,9 +100,9 @@ jobs:
           echo "=== aapt dump xmltree (AndroidManifest.xml) ==="
           "$BUILD_TOOLS/aapt" dump xmltree "$APK" AndroidManifest.xml | grep -E "application|appCategory|isGame" || true
 
-          echo "=== Decoded <application> tag verification (apktool -r -s) ==="
+          echo "=== Decoded <application> tag verification (apktool -s) ==="
           curl -fsSL --retry 3 "https://github.com/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.1.jar" -o /tmp/apktool.jar
-          java -jar /tmp/apktool.jar d -s -r -f "$APK" -o /tmp/apk_verify
+          java -jar /tmp/apktool.jar d -s -f "$APK" -o /tmp/apk_verify
           grep "<application" /tmp/apk_verify/AndroidManifest.xml
           grep -q 'android:appCategory="game"' /tmp/apk_verify/AndroidManifest.xml
           grep -q 'android:isGame="true"' /tmp/apk_verify/AndroidManifest.xml
