@@ -87,6 +87,8 @@ var _ui_hidden: bool = false
 var _nav_buttons: Dictionary = {}
 var _ui_tween: Tween = null
 var _angle_tween: Tween = null
+var _roster_slots: Array[LobbyRosterSlot] = []
+var _selected_hero_idx: int = 0
 
 @onready var hero_pivot: Node3D = $HeroStage/HeroRotatePivot
 @onready var lobby_bgm: AudioStreamPlayer = $LobbyBGM
@@ -151,13 +153,18 @@ class GoldAccentControl extends Control:
 
 
 class SakuraBadgeControl extends Control:
+	var petal_tint: Color = Color(0.84, 0.76, 1.0, 1.0):
+		set(v):
+			petal_tint = v
+			queue_redraw()
+
 	func _draw() -> void:
 		var c := size * 0.5
 		var r := minf(size.x, size.y) * 0.5 - 1.5
-		# Clean circular Electro/Sakura emblem (NO purple square box)
+		# Clean circular Element emblem (NO square box)
 		draw_circle(c, r, Color(0.078, 0.106, 0.196, 0.52))
 		draw_arc(c, r, 0.0, TAU, 40, Color(0.86, 0.91, 1.0, 0.55), 1.3, true)
-		draw_arc(c, r - 3.2, 0.0, TAU, 36, Color(0.84, 0.78, 1.0, 0.30), 0.9, true)
+		draw_arc(c, r - 3.2, 0.0, TAU, 36, Color(petal_tint.r, petal_tint.g, petal_tint.b, 0.35), 0.9, true)
 		var r_outer := r * 0.62
 		for i in range(5):
 			var ang := -PI * 0.5 + float(i) * (TAU / 5.0)
@@ -171,7 +178,7 @@ class SakuraBadgeControl extends Control:
 				PackedVector2Array([base, left, tip, right]),
 				Color(0.94, 0.93, 1.0, 0.92)
 			)
-		draw_circle(c, r_outer * 0.20, Color(0.84, 0.76, 1.0, 1.0))
+		draw_circle(c, r_outer * 0.20, petal_tint)
 		draw_circle(c, r_outer * 0.09, Color(1.0, 1.0, 1.0, 1.0))
 
 
@@ -473,7 +480,10 @@ class GearIconButton extends Button:
 class LobbyRosterSlot extends Button:
 	var slot_index: String = "01"
 	var portrait_tex: Texture2D = null
-	var active_slot: bool = false
+	var active_slot: bool = false:
+		set(v):
+			active_slot = v
+			queue_redraw()
 	var upcoming_male: bool = false
 
 	func _ready() -> void:
@@ -614,11 +624,15 @@ class SparkGlyphControl extends Control:
 
 
 func _ready() -> void:
+	var gs := get_node_or_null("/root/GameState")
+	if gs != null:
+		_selected_hero_idx = int(gs.get("selected_hero_id"))
 	_setup_hero_showcase()
 	_setup_custom_widgets()
 	_style_lobby_ui()
 	_setup_left_nav_rail()
 	_setup_right_rail()
+	_update_hero_header()
 	_populate_stats("Overview")
 	_populate_roles()
 	_load_ai_config()
@@ -646,19 +660,56 @@ func _ready() -> void:
 		lobby_bgm.play()
 
 
+func _get_active_hero_data() -> Dictionary:
+	var gs := get_node_or_null("/root/GameState")
+	if gs != null:
+		return gs.call("get_hero_data", _selected_hero_idx)
+	return {
+		"id": 0,
+		"slot": "01",
+		"name": HERO_NAME,
+		"subtitle": HERO_SUBTITLE,
+		"node_name": "HeroSakura",
+		"model_path": HERO_MODEL_PATH,
+		"portrait_path": HERO_PORTRAIT_PATH,
+		"ripple_amp": 0.036,
+		"accent": Color(0.84, 0.76, 1.0, 1.0),
+		"stats": TAB_ROWS,
+	}
+
+
 func _setup_hero_showcase() -> void:
+	_spawn_hero_on_stage(_selected_hero_idx)
+
+
+func _spawn_hero_on_stage(hero_idx: int) -> void:
 	if hero_pivot == null:
 		return
-	if hero_pivot.get_child_count() == 0:
-		var packed := load(HERO_MODEL_PATH) as PackedScene
+	var gs := get_node_or_null("/root/GameState")
+	var hdata: Dictionary = gs.call("get_hero_data", hero_idx) if gs != null else _get_active_hero_data()
+	var model_path := str(hdata.get("model_path", HERO_MODEL_PATH))
+	var node_name := str(hdata.get("node_name", "HeroSakura"))
+	var ripple_amp := float(hdata.get("ripple_amp", 0.036))
+
+	var needs_swap := (hero_pivot.get_child_count() == 0)
+	if not needs_swap and hero_pivot.get_child(0).name != node_name:
+		for ch in hero_pivot.get_children():
+			hero_pivot.remove_child(ch)
+			ch.queue_free()
+		needs_swap = true
+
+	if needs_swap:
+		var packed := load(model_path) as PackedScene
 		if packed:
 			var inst := packed.instantiate()
-			inst.name = "HeroSakura"
+			inst.name = node_name
+			inst.rotation.y = PI
 			hero_pivot.add_child(inst)
 
 	var cloth_sh := load(CLOTH_SHADER_PATH) as Shader
-	HeroClothPhysics.attach_to_hero(hero_pivot, hero_pivot, cloth_sh)
+	HeroClothPhysics.attach_to_hero(hero_pivot, hero_pivot, cloth_sh, ripple_amp)
 
+	_hero_anim = null
 	var anim_nodes := hero_pivot.find_children("*", "AnimationPlayer", true, false)
 	if not anim_nodes.is_empty():
 		_hero_anim = anim_nodes[0] as AnimationPlayer
@@ -669,6 +720,33 @@ func _setup_hero_showcase() -> void:
 				if clip:
 					clip.loop_mode = Animation.LOOP_LINEAR
 				_hero_anim.play(target_clip)
+
+
+func _update_hero_header() -> void:
+	var hdata := _get_active_hero_data()
+	if hero_name_lbl:
+		hero_name_lbl.text = str(hdata.get("name", HERO_NAME))
+	if hero_sub_lbl:
+		hero_sub_lbl.text = str(hdata.get("subtitle", HERO_SUBTITLE))
+	if element_badge and element_badge.get_script() == SakuraBadgeControl:
+		element_badge.set("petal_tint", hdata.get("accent", Color(0.84, 0.76, 1.0, 1.0)))
+
+
+func select_hero(hero_idx: int) -> void:
+	var clamped := clampi(hero_idx, 0, 2)
+	var gs := get_node_or_null("/root/GameState")
+	if gs != null:
+		gs.call("set_selected_hero_id", clamped)
+	_selected_hero_idx = clamped
+	for i in range(_roster_slots.size()):
+		_roster_slots[i].active_slot = (i == clamped)
+	_spawn_hero_on_stage(clamped)
+	_update_hero_header()
+	_populate_stats(_active_tab)
+
+
+func get_selected_hero_id() -> int:
+	return _selected_hero_idx
 
 
 func _setup_custom_widgets() -> void:
@@ -838,7 +916,9 @@ func _populate_stats(tab_name: String) -> void:
 	for ch in stats_box.get_children():
 		ch.queue_free()
 
-	var rows: Array = TAB_ROWS.get(tab_name, TAB_ROWS["Overview"])
+	var hdata := _get_active_hero_data()
+	var stats_map: Dictionary = hdata.get("stats", TAB_ROWS)
+	var rows: Array = stats_map.get(tab_name, stats_map.get("Overview", TAB_ROWS["Overview"]))
 	for idx in range(rows.size()):
 		var entry: Array = rows[idx]
 		var row_panel := PanelContainer.new()
@@ -901,27 +981,34 @@ func _setup_right_rail() -> void:
 		return
 	for ch in right_rail.get_children():
 		ch.queue_free()
+	_roster_slots.clear()
 
-	var portrait_tex := load(HERO_PORTRAIT_PATH) as Texture2D
+	var p01 := load("res://assets/ui/hero_sakura_portrait.png") as Texture2D
+	var p02 := load("res://assets/ui/hero_slot02_portrait.png") as Texture2D
+	var p03 := load("res://assets/ui/hero_slot03_portrait.png") as Texture2D
 	var slots := [
-		{"name": "HeroSlot01", "idx": "01", "active": true, "disabled": false, "male": false, "tex": portrait_tex},
-		{"name": "HeroSlot02", "idx": "02", "active": false, "disabled": true, "male": true, "tex": null},
-		{"name": "HeroSlot03", "idx": "03", "active": false, "disabled": true, "male": false, "tex": null},
-		{"name": "HeroSlot04", "idx": "04", "active": false, "disabled": true, "male": false, "tex": null},
-		{"name": "HeroSlot05", "idx": "05", "active": false, "disabled": true, "male": false, "tex": null},
+		{"name": "HeroSlot01", "idx": "01", "hero_id": 0, "disabled": false, "male": false, "tex": p01, "tip": "Raiden • Electro"},
+		{"name": "HeroSlot02", "idx": "02", "hero_id": 1, "disabled": false, "male": false, "tex": p02, "tip": "Kael • Fusion"},
+		{"name": "HeroSlot03", "idx": "03", "hero_id": 2, "disabled": false, "male": true, "tex": p03, "tip": "Ren • Havoc"},
+		{"name": "HeroSlot04", "idx": "04", "hero_id": -1, "disabled": true, "male": false, "tex": null, "tip": ""},
+		{"name": "HeroSlot05", "idx": "05", "hero_id": -1, "disabled": true, "male": false, "tex": null, "tip": ""},
 	]
 	for s in slots:
 		var slot := LobbyRosterSlot.new()
 		slot.name = s["name"]
 		slot.slot_index = s["idx"]
-		slot.active_slot = bool(s["active"])
+		var hid := int(s["hero_id"])
+		slot.active_slot = (hid == _selected_hero_idx)
 		slot.upcoming_male = bool(s["male"])
 		slot.portrait_tex = s["tex"]
 		slot.custom_minimum_size = Vector2(68.0, 52.0)
 		slot.disabled = bool(s["disabled"])
-		if bool(s["male"]):
-			slot.tooltip_text = "Upcoming Male Resonator"
+		if not str(s["tip"]).is_empty():
+			slot.tooltip_text = str(s["tip"])
+		if not slot.disabled and hid >= 0:
+			slot.pressed.connect(select_hero.bind(hid))
 		right_rail.add_child(slot)
+		_roster_slots.append(slot)
 
 
 func _process(delta: float) -> void:

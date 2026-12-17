@@ -163,6 +163,11 @@ var _smooth_yaw_vel: float = 0.0
 var _landing_impulse: float = 0.0
 var _prev_hips_y: float = 0.0
 var _step_bounce: float = 0.0
+var _is_stair_climbing: bool = false
+
+
+func set_stair_climbing(climbing: bool) -> void:
+	_is_stair_climbing = climbing
 
 
 func _ready() -> void:
@@ -296,7 +301,7 @@ func get_secondary_bone_count() -> int:
 	return total
 
 
-static func attach_to_hero(hero_root: Node3D, track_node: Node3D, cloth_shader: Shader) -> Skeleton3D:
+static func attach_to_hero(hero_root: Node3D, track_node: Node3D, cloth_shader: Shader, ripple_amp: float = 0.036) -> Skeleton3D:
 	var mats: Array[ShaderMaterial] = []
 	for node in hero_root.find_children("*", "MeshInstance3D", true, false):
 		var mi := node as MeshInstance3D
@@ -307,11 +312,14 @@ static func attach_to_hero(hero_root: Node3D, track_node: Node3D, cloth_shader: 
 			for s_idx in range(mi.mesh.get_surface_count()):
 				var src_mat := mi.get_active_material(s_idx)
 				if src_mat is ShaderMaterial and (src_mat as ShaderMaterial).shader == cloth_shader:
-					mats.append(src_mat as ShaderMaterial)
+					var existing_sm := src_mat as ShaderMaterial
+					existing_sm.set_shader_parameter("u_ripple_amp", ripple_amp)
+					mats.append(existing_sm)
 				elif src_mat is BaseMaterial3D:
 					var bmat := src_mat as BaseMaterial3D
 					var smat := ShaderMaterial.new()
 					smat.shader = cloth_shader
+					smat.set_shader_parameter("u_ripple_amp", ripple_amp)
 					smat.set_shader_parameter("albedo_color", bmat.albedo_color)
 					smat.set_shader_parameter("has_albedo_tex", bmat.albedo_texture != null)
 					if bmat.albedo_texture:
@@ -391,6 +399,12 @@ func _process(delta: float) -> void:
 	var raw_yaw_vel := clampf(dyaw / dt, -18.0, 18.0)
 	_smooth_yaw_vel = lerpf(_smooth_yaw_vel, raw_yaw_vel, minf(1.0, dt * 12.0))
 
+	# Calm royal stair-climb silhouette: attenuate vertical pelvis bob & cloth step-bounce on stairs
+	if _is_stair_climbing and _hips_idx >= 0:
+		var hp := get_bone_pose_position(_hips_idx)
+		var hr := get_bone_rest(_hips_idx).origin
+		set_bone_pose_position(_hips_idx, Vector3(hp.x, lerpf(hr.y, hp.y, 0.25), hp.z))
+
 	# Skeleton core transforms for pelvis bounce & anti-clipping capsule checks
 	var hips_world := skel_world * get_bone_global_pose(_hips_idx) if _hips_idx >= 0 else skel_world
 	var spine_world := skel_world * get_bone_global_pose(_spine_idx) if _spine_idx >= 0 else hips_world
@@ -400,7 +414,10 @@ func _process(delta: float) -> void:
 	var torso_b := chest_world.origin + Vector3(0.0, 0.16, 0.0)
 	var hips_dy := (hips_world.origin.y - _prev_hips_y) / dt
 	_prev_hips_y = hips_world.origin.y
-	_step_bounce = lerpf(_step_bounce, clampf(-hips_dy * 1.4, -3.5, 3.5), minf(1.0, dt * 16.0))
+	var raw_bounce := clampf(-hips_dy * 1.4, -3.5, 3.5)
+	if _is_stair_climbing:
+		raw_bounce *= 0.20
+	_step_bounce = lerpf(_step_bounce, raw_bounce, minf(1.0, dt * 16.0))
 
 	# Build thigh/shin capsules in world space for leg anti-clipping
 	var th_l_a := Vector3.ZERO

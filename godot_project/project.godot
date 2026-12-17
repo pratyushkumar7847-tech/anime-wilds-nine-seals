@@ -11,6 +11,10 @@ config/features=PackedStringArray("4.8", "Mobile")
 boot_splash/show_image=false
 boot_splash/bg_color=Color(0.05, 0.06, 0.09, 1)
 
+[autoload]
+
+GameState="*res://scripts/game_state.gd"
+
 [display]
 
 window/size/viewport_width=1280

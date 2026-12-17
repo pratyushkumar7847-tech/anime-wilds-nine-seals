@@ -145,10 +145,28 @@ func _initialize() -> void:
 		push_error("HeroLobby RightRail must have 5 slots (01-05), got " + str(right_rail.get_child_count()))
 		quit(1)
 		return
-	var slot_01 := right_rail.get_child(0)
+	var slot_01 := right_rail.get_child(0) as Button
+	var slot_02 := right_rail.get_child(1) as Button
+	var slot_03 := right_rail.get_child(2) as Button
+	var slot_04 := right_rail.get_child(3) as Button
+	var slot_05 := right_rail.get_child(4) as Button
 	var portrait_tex := slot_01.call("get_portrait_texture") as Texture2D
+	var p02_tex := slot_02.call("get_portrait_texture") as Texture2D
+	var p03_tex := slot_03.call("get_portrait_texture") as Texture2D
 	if portrait_tex == null or not ("hero_sakura_portrait.png" in portrait_tex.resource_path):
 		push_error("RightRail slot 01 missing hero_sakura_portrait.png texture")
+		quit(1)
+		return
+	if p02_tex == null or not ("hero_slot02_portrait.png" in p02_tex.resource_path) or slot_02.disabled:
+		push_error("RightRail slot 02 must be unlocked with hero_slot02_portrait.png")
+		quit(1)
+		return
+	if p03_tex == null or not ("hero_slot03_portrait.png" in p03_tex.resource_path) or slot_03.disabled:
+		push_error("RightRail slot 03 must be unlocked with hero_slot03_portrait.png")
+		quit(1)
+		return
+	if not slot_04.disabled or not slot_05.disabled:
+		push_error("RightRail slots 04-05 must stay locked")
 		quit(1)
 		return
 	for s_i in range(5):
@@ -212,14 +230,53 @@ func _initialize() -> void:
 					push_error("HeroLobby hero mesh missing hero_dynamic_cloth.gdshader")
 					quit(1)
 					return
-	# Spin lobby hero briefly and verify Verlet cloth physics runs smoothly
+	# Spin lobby hero briefly and verify Verlet cloth physics & live 01-03 hero switching
 	hero_stage.rotation.y += 0.9
 	for _s in 6:
 		await process_frame
 		hero_stage.rotation.y += 0.25
+	var saved_yaw: float = hero_stage.rotation.y
+
+	# Switch to Slot 02 (Kael) preserving 360 drag rotation & LobbyPose
+	slot_02.pressed.emit()
+	await process_frame
+	if int(GameState.get("selected_hero_id")) != 1 or not bool(slot_02.get("active_slot")) or bool(slot_01.get("active_slot")):
+		push_error("Slot 02 click failed to update GameState & active gold ring")
+		quit(1)
+		return
+	if hero_name_lbl.text != "Kael" or hero_sub_lbl.text != "Fusion" or absf(hero_stage.rotation.y - saved_yaw) > 0.01:
+		push_error("Slot 02 switch failed header/rotation check: name=%s rot=%.3f" % [hero_name_lbl.text, hero_stage.rotation.y])
+		quit(1)
+		return
+	var anim_02 := lobby.get_hero_animation_player()
+	if anim_02 == null or anim_02.current_animation != "LobbyPose" or hero_stage.get_node_or_null("HeroSlot02") == null:
+		push_error("Slot 02 switch missing HeroSlot02 model or LobbyPose")
+		quit(1)
+		return
+
+	# Switch to Slot 03 (Ren) preserving 360 drag rotation & LobbyPose
+	slot_03.pressed.emit()
+	await process_frame
+	if int(GameState.get("selected_hero_id")) != 2 or not bool(slot_03.get("active_slot")) or bool(slot_02.get("active_slot")):
+		push_error("Slot 03 click failed to update GameState & active gold ring")
+		quit(1)
+		return
+	if hero_name_lbl.text != "Ren" or hero_sub_lbl.text != "Havoc" or absf(hero_stage.rotation.y - saved_yaw) > 0.01:
+		push_error("Slot 03 switch failed header/rotation check: name=%s rot=%.3f" % [hero_name_lbl.text, hero_stage.rotation.y])
+		quit(1)
+		return
+	var anim_03 := lobby.get_hero_animation_player()
+	if anim_03 == null or anim_03.current_animation != "LobbyPose" or hero_stage.get_node_or_null("HeroSlot03") == null:
+		push_error("Slot 03 switch missing HeroSlot03 model or LobbyPose")
+		quit(1)
+		return
+
+	# Switch back to Slot 02 before PLAY to verify selected hero spawns live in Zone01_Full
+	slot_02.pressed.emit()
+	await process_frame
 	lobby.call("_on_reset_angle_pressed")
 	await process_frame
-	print("[LOBBY OK] hero=", hero_name_lbl.text, " anim=", lobby_anim.current_animation, " cloth_chains=11 cloth_bones=29 portrait=", portrait_tex.resource_path, " nav=6 rail_slots=5 hide_ui=verified settings_modal=verified")
+	print("[LOBBY OK] hero_01_to_03_switch=verified active=", hero_name_lbl.text, " anim=", lobby.get_hero_animation_player().current_animation, " cloth_chains=11 cloth_bones=29 portraits=3/3 nav=6 rail_slots=5")
 
 	# Click PLAY and verify transition into Zone01_Full.tscn
 	play_btn.pressed.emit()
@@ -348,6 +405,43 @@ func _initialize() -> void:
 
 	print("[HERO OK] meshes=", hero_meshes.size(), " min_y=", snappedf(hero_min_y, 0.001), " height=", snappedf(hero_height, 0.001), " chains=11 bones=48 max_inf<=4 anims=", anim_player.get_animation_list())
 
+	# Verify all 3 hero GLBs (01 Raiden, 02 Kael, 03 Ren) spawn cleanly on PlayerController
+	for test_hid in [2, 0, 1]:
+		GameState.call("set_selected_hero_id", test_hid)
+		player.call("_setup_character_visual")
+		await process_frame
+		var hdata: Dictionary = GameState.call("get_selected_hero_data")
+		var expected_node := str(hdata["node_name"])
+		if visual_root.get_node_or_null(expected_node) == null:
+			push_error("PlayerController failed to spawn hero id=%d node=%s" % [test_hid, expected_node])
+			quit(1)
+			return
+		var h_skel := player.get_cloth_physics()
+		var h_anim := player.get_animation_player()
+		if h_skel == null or int(h_skel.call("get_chain_count")) != 11 or int(h_skel.call("get_secondary_bone_count")) != 29:
+			push_error("Hero id=%d missing HeroClothPhysics 11 chains / 29 bones" % test_hid)
+			quit(1)
+			return
+		for req_an in required_anims:
+			if h_anim == null or not h_anim.has_animation(req_an):
+				push_error("Hero id=%d missing animation %s" % [test_hid, req_an])
+				quit(1)
+				return
+		for hnode in visual_root.find_children("*", "MeshInstance3D", true, false):
+			var hmi := hnode as MeshInstance3D
+			if hmi and hmi.mesh:
+				if hmi.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+					push_error("Hero id=%d mesh cast_shadow must be OFF" % test_hid)
+					quit(1)
+					return
+				for hsi in range(hmi.mesh.get_surface_count()):
+					if (hmi.mesh.surface_get_format(hsi) & Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS) != 0:
+						push_error("Hero id=%d mesh exceeds 4 bone weights/vertex" % test_hid)
+						quit(1)
+						return
+	anim_player = player.get_animation_player()
+	print("[ALL 3 HEROES OK] hero_sakura_player.glb + hero_slot02.glb + hero_slot03.glb verified on PlayerController")
+
 	# Verify WuWa glass HUD buttons & SitButton toggle & LobbyButton
 	if hud.get_node_or_null("TouchLayer/InteractButton") != null:
 		push_error("Legacy InteractButton ENTER prompt still exists on MobileHUD")
@@ -402,14 +496,35 @@ func _initialize() -> void:
 		quit(1)
 		return
 	var climb_start_y := player.global_position.y
+	var cam_pivot := player.get_node_or_null("CameraPivot") as Node3D
+	var prev_cam_y := cam_pivot.global_position.y
+	var max_cam_dy_jump := 0.0
 	player.set_touch_move(Vector2(0.0, -0.95))
 	for _f in 20:
 		await physics_frame
+		var cam_dy := absf(cam_pivot.global_position.y - prev_cam_y)
+		if cam_dy > max_cam_dy_jump:
+			max_cam_dy_jump = cam_dy
+		prev_cam_y = cam_pivot.global_position.y
 	await process_frame
 	if player.global_position.y <= climb_start_y + 0.05 or anim_player.current_animation != "Climb":
 		push_error("Stair ascent failed: dy=%.3f anim=%s" % [player.global_position.y - climb_start_y, anim_player.current_animation])
 		quit(1)
 		return
+	if max_cam_dy_jump > 0.08:
+		push_error("Camera Y jittered excessively during stair climb: max_cam_dy=%.4f" % max_cam_dy_jump)
+		quit(1)
+		return
+	# Verify _visual_y_offset smooth damping logic
+	player.set("_visual_y_offset", -0.20)
+	player.call("_apply_visual_glide", 0.05)
+	var decayed_y: float = float(player.call("get_visual_y_offset"))
+	if decayed_y >= 0.0 or decayed_y <= -0.19 or absf(visual_root.position.y - decayed_y) > 0.001:
+		push_error("_visual_y_offset exponential decay check failed: val=%.4f vis_y=%.4f" % [decayed_y, visual_root.position.y])
+		quit(1)
+		return
+	player.set("_visual_y_offset", 0.0)
+	visual_root.position.y = 0.0
 	player.set_touch_move(Vector2.ZERO)
 	for _f in 6:
 		await physics_frame
