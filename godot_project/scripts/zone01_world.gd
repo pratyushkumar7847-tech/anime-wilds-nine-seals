@@ -83,7 +83,7 @@ func _needs_collision(nm: String) -> bool:
 
 
 func _prepare_exterior_collisions_and_shaders() -> void:
-	var ext_model := exterior_root.get_node_or_null("Zone01Map")
+	var ext_model := exterior_root.get_node_or_null("Zone01Map") as Node3D
 	if ext_model == null:
 		return
 
@@ -195,14 +195,14 @@ func _prepare_exterior_collisions_and_shaders() -> void:
 				mi.create_trimesh_collision()
 			continue
 
-		var mat_id := mi.material_override.get_rid().get_id() if mi.material_override != null else 0
-		var bkey := "%d_%d_%d" % [mi.mesh.get_rid().get_id(), mat_id, int(mi.cast_shadow)]
+		var mat_id: int = mi.material_override.get_rid().get_id() if mi.material_override != null else 0
+		var bkey: String = "%d_%d_%d" % [mi.mesh.get_rid().get_id(), mat_id, int(mi.cast_shadow)]
 		if not batches.has(bkey):
 			batches[bkey] = []
 		batches[bkey].append({"mi": mi, "needs_col": wants_col})
 
 	# Convert every repeated mesh group (>= 2 instances) into a single MultiMeshInstance3D to slash draw calls!
-	var ext_inv := ext_model.global_transform.affine_inverse()
+	var ext_inv: Transform3D = ext_model.global_transform.affine_inverse()
 	var mm_root := Node3D.new()
 	mm_root.name = "BatchedMultiMeshes"
 	ext_model.add_child(mm_root)
@@ -221,8 +221,8 @@ func _prepare_exterior_collisions_and_shaders() -> void:
 			continue
 
 		var sample_mi := items[0]["mi"] as MeshInstance3D
-		var mesh_res := sample_mi.mesh
-		var mesh_id := mesh_res.get_rid().get_id()
+		var mesh_res: Mesh = sample_mi.mesh
+		var mesh_id: int = mesh_res.get_rid().get_id()
 
 		var mmi := MultiMeshInstance3D.new()
 		mmi.name = "MM_" + sample_mi.name
