@@ -11,12 +11,15 @@ class_name PlayerController
 @onready var spring_arm: SpringArm3D = $CameraPivot/SpringArm3D
 @onready var visual_root: Node3D = $VisualRoot
 
+const HERO_MODEL_PATH := "res://assets/characters/hero_sakura_player.glb"
+
 var touch_move_vec: Vector2 = Vector2.ZERO
 var touch_sprint: bool = false
 var _cam_touch_idx: int = -1
 var _yaw: float = 0.0
 var _pitch: float = -0.32
 var _run_phase: float = 0.0
+var _idle_time: float = 0.0
 var _last_safe_pos: Vector3 = Vector3(-24.0, 2.25, 0.0)
 
 
@@ -26,119 +29,25 @@ func _ready() -> void:
 	floor_stop_on_slope = true
 	floor_constant_speed = true
 	_yaw = rotation.y
+	rotation.y = 0.0
 	visual_root.rotation.y = _yaw
 	cam_pivot.top_level = true
 	cam_pivot.global_position = global_position + Vector3(0, 1.5, 0)
 	spring_arm.add_excluded_object(get_rid())
-	_build_anime_character_mesh()
+	_setup_character_visual()
 
 
-func _build_anime_character_mesh() -> void:
-	if visual_root.get_child_count() > 0:
-		return
-	var mats := {
-		"skin": _make_mat(Color(0.98, 0.84, 0.75), 0.75),
-		"hair": _make_mat(Color(0.11, 0.12, 0.17), 0.55),
-		"coat": _make_mat(Color(0.55, 0.16, 0.14), 0.78),
-		"cream": _make_mat(Color(0.92, 0.89, 0.82), 0.82),
-		"dark": _make_mat(Color(0.14, 0.14, 0.18), 0.80),
-		"gold": _make_mat(Color(0.86, 0.68, 0.25), 0.35, 0.7),
-		"scarf": _make_mat(Color(0.22, 0.62, 0.74), 0.75),
-	}
-
-	# Legs
-	for side in [-0.14, 0.14]:
-		var leg := MeshInstance3D.new()
-		var lm := CapsuleMesh.new()
-		lm.radius = 0.095
-		lm.height = 0.78
-		leg.mesh = lm
-		leg.material_override = mats["dark"]
-		leg.position = Vector3(side, 0.40, 0)
-		visual_root.add_child(leg)
-
-	# Torso Coat
-	var torso := MeshInstance3D.new()
-	var tm := CylinderMesh.new()
-	tm.top_radius = 0.20
-	tm.bottom_radius = 0.27
-	tm.height = 0.72
-	torso.mesh = tm
-	torso.material_override = mats["cream"]
-	torso.position = Vector3(0, 1.06, 0)
-	visual_root.add_child(torso)
-
-	# Coat Haori Shoulder Mantel
-	var haori := MeshInstance3D.new()
-	var hm := CylinderMesh.new()
-	hm.top_radius = 0.24
-	hm.bottom_radius = 0.32
-	hm.height = 0.55
-	haori.mesh = hm
-	haori.material_override = mats["coat"]
-	haori.position = Vector3(0, 1.12, 0.02)
-	visual_root.add_child(haori)
-
-	# Arms
-	for side in [-0.28, 0.28]:
-		var arm := MeshInstance3D.new()
-		var am := CapsuleMesh.new()
-		am.radius = 0.075
-		am.height = 0.60
-		arm.mesh = am
-		arm.material_override = mats["coat"]
-		arm.position = Vector3(side, 1.04, 0)
-		arm.rotation_degrees.z = -12.0 if side > 0 else 12.0
-		visual_root.add_child(arm)
-
-	# Flowing Scarf / Cape
-	var scarf := MeshInstance3D.new()
-	var sm := BoxMesh.new()
-	sm.size = Vector3(0.32, 0.52, 0.06)
-	scarf.mesh = sm
-	scarf.material_override = mats["scarf"]
-	scarf.position = Vector3(0.0, 1.15, 0.24)
-	scarf.rotation_degrees.x = 16.0
-	visual_root.add_child(scarf)
-
-	# Head & Anime Hair
-	var head := MeshInstance3D.new()
-	var hdm := SphereMesh.new()
-	hdm.radius = 0.175
-	hdm.height = 0.35
-	head.mesh = hdm
-	head.material_override = mats["skin"]
-	head.position = Vector3(0, 1.58, 0)
-	visual_root.add_child(head)
-
-	var hair := MeshInstance3D.new()
-	var hrm := SphereMesh.new()
-	hrm.radius = 0.19
-	hrm.height = 0.36
-	hair.mesh = hrm
-	hair.material_override = mats["hair"]
-	hair.position = Vector3(0, 1.62, 0.03)
-	visual_root.add_child(hair)
-
-	# Katana Scabbard on Back
-	var sword := MeshInstance3D.new()
-	var swm := CylinderMesh.new()
-	swm.top_radius = 0.032
-	swm.bottom_radius = 0.025
-	swm.height = 1.15
-	sword.mesh = swm
-	sword.material_override = mats["gold"]
-	sword.position = Vector3(0.06, 1.18, 0.22)
-	sword.rotation_degrees = Vector3(12.0, 0.0, -34.0)
-	visual_root.add_child(sword)
-
-
-func _make_mat(col: Color, rough: float, metal: float = 0.0) -> StandardMaterial3D:
-	var m := StandardMaterial3D.new()
-	m.albedo_color = col
-	m.roughness = rough
-	m.metallic = metal
-	return m
+func _setup_character_visual() -> void:
+	if visual_root.get_child_count() == 0:
+		var packed := load(HERO_MODEL_PATH) as PackedScene
+		if packed:
+			var inst := packed.instantiate()
+			inst.name = "HeroSakura"
+			visual_root.add_child(inst)
+	for node in visual_root.find_children("*", "MeshInstance3D", true, false):
+		var mi := node as MeshInstance3D
+		if mi:
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -171,7 +80,7 @@ func set_sprint(active: bool) -> void:
 func set_facing_yaw(yaw_rad: float) -> void:
 	_yaw = yaw_rad
 	if visual_root:
-		visual_root.rotation.y = yaw_rad
+		visual_root.rotation.y = yaw_rad - rotation.y
 	if cam_pivot:
 		cam_pivot.global_position = global_position + Vector3(0.0, 1.55, 0.0)
 		cam_pivot.rotation = Vector3(_pitch, _yaw, 0.0)
@@ -214,15 +123,26 @@ func _physics_process(delta: float) -> void:
 		velocity.x = lerpf(velocity.x, move_dir.x * target_speed, 12.0 * delta)
 		velocity.z = lerpf(velocity.z, move_dir.z * target_speed, 12.0 * delta)
 		var target_yaw := atan2(-move_dir.x, -move_dir.z)
-		visual_root.rotation.y = lerp_angle(visual_root.rotation.y, target_yaw, 12.0 * delta)
+		visual_root.rotation.y = lerp_angle(visual_root.rotation.y, target_yaw - rotation.y, 12.0 * delta)
 		_run_phase += delta * (13.0 if is_sprinting else 8.5)
-		visual_root.position.y = abs(sin(_run_phase)) * 0.06
-		visual_root.rotation.x = lerpf(visual_root.rotation.x, 0.08 if is_sprinting else 0.04, 10.0 * delta)
+		var grounded := is_on_floor()
+		var bob := absf(sin(_run_phase)) * (0.065 if is_sprinting else 0.038) if grounded else 0.0
+		var target_lean := (-0.09 if is_sprinting else -0.045) if grounded else -0.03
+		var target_sway := cos(_run_phase) * (0.030 if is_sprinting else 0.016) if grounded else 0.0
+		visual_root.position.y = lerpf(visual_root.position.y, bob, 14.0 * delta)
+		visual_root.rotation.x = lerpf(visual_root.rotation.x, target_lean, 10.0 * delta)
+		visual_root.rotation.z = lerpf(visual_root.rotation.z, target_sway, 10.0 * delta)
+		visual_root.scale = visual_root.scale.lerp(Vector3.ONE, 10.0 * delta)
 	else:
 		velocity.x = lerpf(velocity.x, 0.0, 14.0 * delta)
 		velocity.z = lerpf(velocity.z, 0.0, 14.0 * delta)
+		_idle_time += delta
+		var breath := sin(_idle_time * 2.1)
+		var idle_scale := Vector3(1.0 - breath * 0.005, 1.0 + breath * 0.010, 1.0 - breath * 0.005)
 		visual_root.position.y = lerpf(visual_root.position.y, 0.0, 10.0 * delta)
 		visual_root.rotation.x = lerpf(visual_root.rotation.x, 0.0, 10.0 * delta)
+		visual_root.rotation.z = lerpf(visual_root.rotation.z, sin(_idle_time * 1.05) * 0.010, 6.0 * delta)
+		visual_root.scale = visual_root.scale.lerp(idle_scale, 8.0 * delta)
 
 	move_and_slide()
 

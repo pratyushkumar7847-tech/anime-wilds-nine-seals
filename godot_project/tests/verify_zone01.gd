@@ -51,6 +51,41 @@ func _initialize() -> void:
 		quit(1)
 		return
 
+	# 2a. Verify playable hero_sakura_player.glb visual mesh, height (~1.68m), ground alignment, and shadow off
+	var visual_root := player.get_node_or_null("VisualRoot") as Node3D
+	if visual_root == null or visual_root.get_child_count() == 0:
+		push_error("Player/VisualRoot missing hero character model")
+		quit(1)
+		return
+	var hero_meshes := visual_root.find_children("*", "MeshInstance3D", true, false)
+	if hero_meshes.is_empty():
+		push_error("No MeshInstance3D found under Player/VisualRoot")
+		quit(1)
+		return
+	var hero_min_y := INF
+	var hero_max_y := -INF
+	var vr_inv: Transform3D = visual_root.global_transform.affine_inverse()
+	for node in hero_meshes:
+		var mi := node as MeshInstance3D
+		if mi.mesh == null:
+			push_error("Hero MeshInstance3D has null mesh: " + mi.name)
+			quit(1)
+			return
+		if mi.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+			push_error("Hero MeshInstance3D should disable shadow casting for mobile FPS: " + mi.name)
+			quit(1)
+			return
+		var local_xform: Transform3D = vr_inv * mi.global_transform
+		var aabb: AABB = local_xform * mi.mesh.get_aabb()
+		hero_min_y = minf(hero_min_y, aabb.position.y)
+		hero_max_y = maxf(hero_max_y, aabb.position.y + aabb.size.y)
+	var hero_height := hero_max_y - hero_min_y
+	if hero_height < 1.4 or hero_height > 1.95 or absf(hero_min_y) > 0.08:
+		push_error("Unexpected hero dimensions in VisualRoot: min_y=" + str(hero_min_y) + " height=" + str(hero_height))
+		quit(1)
+		return
+	print("[HERO OK] meshes=", hero_meshes.size(), " min_y=", snappedf(hero_min_y, 0.001), " height=", snappedf(hero_height, 0.001))
+
 	# Verify no "ENTER" prompt button exists on HUD
 	if hud.get_node_or_null("TouchLayer/InteractButton") != null:
 		push_error("Legacy InteractButton ENTER prompt still exists on MobileHUD")

@@ -1,4 +1,4 @@
-[gd_scene load_steps=21 format=3]
+[gd_scene load_steps=22 format=3]
 
 [ext_resource type="Script" path="res://scripts/zone01_world.gd" id="1_world"]
 [ext_resource type="PackedScene" path="res://assets/zone01/Zone01_Terrain_And_Props.glb" id="2_map"]
@@ -7,6 +7,7 @@
 [ext_resource type="Script" path="res://scripts/joystick_pad.gd" id="5_joy"]
 [ext_resource type="Texture2D" path="res://assets/textures/polyhaven/kloofendal_48d_partly_cloudy_puresky_2k.jpg" id="6_sky_jpg"]
 [ext_resource type="Texture2D" path="res://assets/textures/zone01/tex_mist_puff.png" id="7_mist_png"]
+[ext_resource type="PackedScene" path="res://assets/characters/hero_sakura_player.glb" id="8_hero"]
 
 [sub_resource type="PanoramaSkyMaterial" id="PanoramaSkyMaterial_day"]
 panorama = ExtResource("6_sky_jpg")
@@ -170,6 +171,8 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.88, 0)
 shape = SubResource("CapsuleShape3D_player")
 
 [node name="VisualRoot" type="Node3D" parent="Player"]
+
+[node name="HeroSakura" parent="Player/VisualRoot" instance=ExtResource("8_hero")]
 
 [node name="CameraPivot" type="Node3D" parent="Player"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.55, 0)
