@@ -403,7 +403,7 @@ func _initialize() -> void:
 		return
 	var climb_start_y := player.global_position.y
 	player.set_touch_move(Vector2(0.0, -0.95))
-	for _f in 14:
+	for _f in 20:
 		await physics_frame
 	await process_frame
 	if player.global_position.y <= climb_start_y + 0.05 or anim_player.current_animation != "Climb":
