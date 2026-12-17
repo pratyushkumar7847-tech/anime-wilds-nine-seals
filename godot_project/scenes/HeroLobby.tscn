@@ -14,10 +14,10 @@ sky_material = SubResource("ShaderMaterial_cosmic")
 background_mode = 2
 sky = SubResource("Sky_cosmic")
 ambient_light_source = 2
-ambient_light_color = Color(0.14902, 0.164706, 0.266667, 1)
-ambient_light_energy = 0.45
+ambient_light_color = Color(0.11, 0.14, 0.24, 1)
+ambient_light_energy = 0.38
 tonemap_mode = 3
-tonemap_exposure = 0.98
+tonemap_exposure = 0.96
 tonemap_white = 6.0
 glow_enabled = false
 
@@ -28,21 +28,21 @@ script = ExtResource("1_lobby")
 environment = SubResource("Environment_cosmic")
 
 [node name="KeyLight" type="DirectionalLight3D" parent="."]
-transform = Transform3D(0.819152, 0.148452, -0.554032, 0, 0.965926, 0.258819, 0.573576, -0.212012, 0.79124, -1.6, 2.5, 2.4)
-light_color = Color(1, 0.956863, 0.909804, 1)
-light_energy = 0.95
+transform = Transform3D(0.819152, 0, 0.573576, 0.184636, 0.946773, -0.263687, -0.543047, 0.321903, 0.775551, -1.5, 2.2, 2.3)
+light_color = Color(1, 0.94902, 0.901961, 1)
+light_energy = 0.85
 shadow_enabled = false
 
 [node name="FillLight" type="DirectionalLight3D" parent="."]
-transform = Transform3D(0.707107, -0.122788, 0.696364, 0, 0.984808, 0.173648, -0.707107, -0.122788, 0.696364, 2.0, 2.0, 2.0)
-light_color = Color(0.607843, 0.705882, 1, 1)
-light_energy = 0.42
+transform = Transform3D(0.742268, 0, -0.670103, -0.160945, 0.970728, -0.178278, 0.650488, 0.24018, 0.720541, 1.9, 1.8, 2.1)
+light_color = Color(0.560784, 0.698039, 1, 1)
+light_energy = 0.38
 shadow_enabled = false
 
 [node name="RimLight" type="DirectionalLight3D" parent="."]
-transform = Transform3D(-0.743145, -0.206773, 0.636381, 0, 0.951057, 0.309017, -0.669131, 0.229644, -0.706773, 1.5, 2.1, -1.8)
-light_color = Color(0.780392, 0.701961, 1, 1)
-light_energy = 0.55
+transform = Transform3D(-0.753234, 0, -0.657753, -0.223179, 0.940676, 0.255576, 0.618733, 0.339305, -0.708549, 1.5, 2.1, -1.8)
+light_color = Color(0.737255, 0.878431, 1, 1)
+light_energy = 0.75
 shadow_enabled = false
 
 [node name="HeroStage" type="Node3D" parent="."]
@@ -52,9 +52,9 @@ shadow_enabled = false
 [node name="HeroSakura" parent="HeroStage/HeroRotatePivot" instance=ExtResource("3_hero")]
 
 [node name="LobbyCamera" type="Camera3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 0.9995, 0.03167, 0, -0.03167, 0.9995, -0.08, 1.4, 2.84)
+transform = Transform3D(1, 0, 0, 0, 0.999975, 0.00709, 0, -0.00709, 0.999975, -0.045, 1.41, 2.82)
 current = true
-fov = 34.0
+fov = 30.0
 
 [node name="LobbyBGM" type="AudioStreamPlayer" parent="."]
 
@@ -81,83 +81,100 @@ mouse_filter = 2
 
 [node name="TopLeftBar" type="HBoxContainer" parent="LobbyUI/Root/HudGroup"]
 layout_mode = 1
-offset_left = 28.0
-offset_top = 24.0
-offset_right = 248.0
-offset_bottom = 60.0
+anchor_left = 0.05
+anchor_top = 0.04
+anchor_right = 0.05
+anchor_bottom = 0.04
+offset_left = -12.0
+offset_top = -12.0
+offset_right = 200.0
+offset_bottom = 20.0
 mouse_filter = 2
 theme_override_constants/separation = 8
 alignment = 0
 
-[node name="BackChevron" type="Button" parent="LobbyUI/Root/HudGroup/TopLeftBar"]
-custom_minimum_size = Vector2(24, 36)
+[node name="OverviewIcon" type="Control" parent="LobbyUI/Root/HudGroup/TopLeftBar"]
+custom_minimum_size = Vector2(22, 24)
 layout_mode = 2
-flat = true
+mouse_filter = 2
 
 [node name="OverviewTitle" type="Label" parent="LobbyUI/Root/HudGroup/TopLeftBar"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.94902, 0.956863, 0.972549, 1)
-theme_override_font_sizes/font_size = 17
+theme_override_font_sizes/font_size = 16
 text = "Overview"
 vertical_alignment = 1
 
 [node name="LeftNavRail" type="VBoxContainer" parent="LobbyUI/Root/HudGroup"]
 layout_mode = 1
-anchors_preset = 4
-anchor_top = 0.5
-anchor_bottom = 0.5
-offset_left = 18.0
-offset_top = -108.0
-offset_right = 56.0
-offset_bottom = 108.0
+anchor_left = 0.045
+anchor_top = 0.18
+anchor_right = 0.045
+anchor_bottom = 0.82
+offset_left = -21.0
+offset_top = 0.0
+offset_right = 21.0
+offset_bottom = 0.0
 grow_vertical = 2
 mouse_filter = 2
-theme_override_constants/separation = 12
+theme_override_constants/separation = 16
 alignment = 1
+
+[node name="GoldAccentLine" type="Control" parent="LobbyUI/Root/HudGroup"]
+layout_mode = 1
+anchor_left = 0.098
+anchor_top = 0.11
+anchor_right = 0.098
+anchor_bottom = 0.24
+offset_left = -3.0
+offset_top = 0.0
+offset_right = 5.0
+offset_bottom = 0.0
+mouse_filter = 2
 
 [node name="LeftInfoBlock" type="VBoxContainer" parent="LobbyUI/Root/HudGroup"]
 layout_mode = 1
-anchors_preset = 4
-anchor_top = 0.5
-anchor_bottom = 0.5
-offset_left = 88.0
-offset_top = -226.0
-offset_right = 408.0
-offset_bottom = 226.0
-grow_vertical = 2
+anchor_left = 0.11
+anchor_top = 0.11
+anchor_right = 0.32
+anchor_bottom = 0.82
+offset_left = 0.0
+offset_top = 0.0
+offset_right = 0.0
+offset_bottom = 0.0
 mouse_filter = 2
-theme_override_constants/separation = 9
+theme_override_constants/separation = 6
 
 [node name="HeaderRow" type="HBoxContainer" parent="LobbyUI/Root/HudGroup/LeftInfoBlock"]
 layout_mode = 2
 mouse_filter = 2
-theme_override_constants/separation = 12
+theme_override_constants/separation = 10
 
 [node name="ElementBadge" type="Control" parent="LobbyUI/Root/HudGroup/LeftInfoBlock/HeaderRow"]
-custom_minimum_size = Vector2(44, 44)
+custom_minimum_size = Vector2(40, 40)
 layout_mode = 2
 mouse_filter = 2
 
 [node name="TitleCol" type="VBoxContainer" parent="LobbyUI/Root/HudGroup/LeftInfoBlock/HeaderRow"]
 layout_mode = 2
 mouse_filter = 2
-theme_override_constants/separation = 1
+theme_override_constants/separation = 0
 alignment = 1
 
 [node name="HeroName" type="Label" parent="LobbyUI/Root/HudGroup/LeftInfoBlock/HeaderRow/TitleCol"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.94902, 0.956863, 0.972549, 1)
-theme_override_font_sizes/font_size = 30
+theme_override_colors/font_color = Color(0.956863, 0.964706, 0.984314, 1)
+theme_override_font_sizes/font_size = 26
 text = "Raiden"
 
 [node name="HeroSubtitle" type="Label" parent="LobbyUI/Root/HudGroup/LeftInfoBlock/HeaderRow/TitleCol"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.713726, 0.745098, 0.819608, 1)
+theme_override_colors/font_color = Color(0.745098, 0.776471, 0.847059, 1)
 theme_override_font_sizes/font_size = 14
-text = "Sakura • Electro"
+text = "Electro"
 
 [node name="RarityStars" type="Control" parent="LobbyUI/Root/HudGroup/LeftInfoBlock"]
-custom_minimum_size = Vector2(120, 18)
+custom_minimum_size = Vector2(120, 16)
 layout_mode = 2
 mouse_filter = 2
 
@@ -168,152 +185,154 @@ theme_override_constants/separation = 0
 
 [node name="LevelValue" type="Label" parent="LobbyUI/Root/HudGroup/LeftInfoBlock/LevelRow"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.94902, 0.956863, 0.972549, 1)
-theme_override_font_sizes/font_size = 15
-text = "Lv. 90 "
+theme_override_colors/font_color = Color(0.956863, 0.964706, 0.984314, 1)
+theme_override_font_sizes/font_size = 16
+text = "Lv. 90"
 
 [node name="LevelMax" type="Label" parent="LobbyUI/Root/HudGroup/LeftInfoBlock/LevelRow"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.556863, 0.592157, 0.67451, 1)
-theme_override_font_sizes/font_size = 15
-text = "/ 90"
+theme_override_font_sizes/font_size = 14
+text = "/90"
 
-[node name="DividerTop" type="ColorRect" parent="LobbyUI/Root/HudGroup/LeftInfoBlock"]
-custom_minimum_size = Vector2(0, 1)
-layout_mode = 2
-mouse_filter = 2
-color = Color(1, 1, 1, 0.18)
-
-[node name="StatsBox" type="VBoxContainer" parent="LobbyUI/Root/HudGroup/LeftInfoBlock"]
-layout_mode = 2
-mouse_filter = 2
-theme_override_constants/separation = 2
-
-[node name="DividerBottom" type="ColorRect" parent="LobbyUI/Root/HudGroup/LeftInfoBlock"]
-custom_minimum_size = Vector2(0, 1)
-layout_mode = 2
-mouse_filter = 2
-color = Color(1, 1, 1, 0.18)
-
-[node name="RolesSection" type="VBoxContainer" parent="LobbyUI/Root/HudGroup/LeftInfoBlock"]
-layout_mode = 2
-mouse_filter = 2
-theme_override_constants/separation = 6
-
-[node name="RolesLabel" type="Label" parent="LobbyUI/Root/HudGroup/LeftInfoBlock/RolesSection"]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.713726, 0.745098, 0.819608, 1)
-theme_override_font_sizes/font_size = 13
-text = "Combat Roles"
-
-[node name="RolesRow" type="HBoxContainer" parent="LobbyUI/Root/HudGroup/LeftInfoBlock/RolesSection"]
-layout_mode = 2
-mouse_filter = 2
-theme_override_constants/separation = 8
-
-[node name="Spacer" type="Control" parent="LobbyUI/Root/HudGroup/LeftInfoBlock"]
+[node name="GoldLevelBar" type="Control" parent="LobbyUI/Root/HudGroup/LeftInfoBlock"]
 custom_minimum_size = Vector2(0, 6)
 layout_mode = 2
 mouse_filter = 2
 
-[node name="ActionRow" type="HBoxContainer" parent="LobbyUI/Root/HudGroup/LeftInfoBlock"]
+[node name="StatsBox" type="VBoxContainer" parent="LobbyUI/Root/HudGroup/LeftInfoBlock"]
 layout_mode = 2
 mouse_filter = 2
-theme_override_constants/separation = 12
+theme_override_constants/separation = 1
 
-[node name="PlayButton" type="Button" parent="LobbyUI/Root/HudGroup/LeftInfoBlock/ActionRow"]
-custom_minimum_size = Vector2(156, 42)
+[node name="StatsMorePill" type="Button" parent="LobbyUI/Root/HudGroup/LeftInfoBlock"]
+custom_minimum_size = Vector2(0, 20)
 layout_mode = 2
+flat = true
+
+[node name="RolesSpacer" type="Control" parent="LobbyUI/Root/HudGroup/LeftInfoBlock"]
+custom_minimum_size = Vector2(0, 4)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="RolesSection" type="VBoxContainer" parent="LobbyUI/Root/HudGroup/LeftInfoBlock"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 8
+
+[node name="RolesHeader" type="HBoxContainer" parent="LobbyUI/Root/HudGroup/LeftInfoBlock/RolesSection"]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="RolesLabel" type="Label" parent="LobbyUI/Root/HudGroup/LeftInfoBlock/RolesSection/RolesHeader"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.862745, 0.886275, 0.941176, 1)
+theme_override_font_sizes/font_size = 13
+text = "Combat Roles"
+
+[node name="RolesMoreButton" type="Button" parent="LobbyUI/Root/HudGroup/LeftInfoBlock/RolesSection/RolesHeader"]
+custom_minimum_size = Vector2(22, 22)
+layout_mode = 2
+flat = true
+
+[node name="RolesRow" type="HBoxContainer" parent="LobbyUI/Root/HudGroup/LeftInfoBlock/RolesSection"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 14
+
+[node name="ActionRow" type="HBoxContainer" parent="LobbyUI/Root/HudGroup"]
+layout_mode = 1
+anchor_left = 0.11
+anchor_top = 0.87
+anchor_right = 0.32
+anchor_bottom = 0.87
+offset_left = 0.0
+offset_top = -20.0
+offset_right = 0.0
+offset_bottom = 20.0
+mouse_filter = 2
+theme_override_constants/separation = 8
+
+[node name="PlayButton" type="Button" parent="LobbyUI/Root/HudGroup/ActionRow"]
+custom_minimum_size = Vector2(0, 40)
+layout_mode = 2
+size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 15
 text = "PLAY"
 
-[node name="SettingsButton" type="Button" parent="LobbyUI/Root/HudGroup/LeftInfoBlock/ActionRow"]
-custom_minimum_size = Vector2(118, 42)
+[node name="SettingsButton" type="Button" parent="LobbyUI/Root/HudGroup/ActionRow"]
+custom_minimum_size = Vector2(40, 40)
 layout_mode = 2
-theme_override_font_sizes/font_size = 14
-text = "Settings"
+flat = true
 
 [node name="RightRail" type="VBoxContainer" parent="LobbyUI/Root/HudGroup"]
 layout_mode = 1
-anchors_preset = 6
-anchor_left = 1.0
-anchor_top = 0.5
-anchor_right = 1.0
-anchor_bottom = 0.5
-offset_left = -74.0
-offset_top = -125.0
-offset_right = -22.0
-offset_bottom = 125.0
+anchor_left = 0.925
+anchor_top = 0.16
+anchor_right = 0.925
+anchor_bottom = 0.82
+offset_left = -38.0
+offset_top = 0.0
+offset_right = 28.0
+offset_bottom = 0.0
 grow_horizontal = 0
 grow_vertical = 2
 mouse_filter = 2
 theme_override_constants/separation = 14
+alignment = 1
 
-[node name="TopRightControls" type="HBoxContainer" parent="LobbyUI/Root/HudGroup"]
+[node name="TopRightSpark" type="Control" parent="LobbyUI/Root/HudGroup"]
 layout_mode = 1
-anchors_preset = 1
-anchor_left = 1.0
-anchor_right = 1.0
-offset_left = -104.0
-offset_top = 22.0
-offset_right = -24.0
-offset_bottom = 58.0
-grow_horizontal = 0
+anchor_left = 0.93
+anchor_top = 0.04
+anchor_right = 0.93
+anchor_bottom = 0.04
+offset_left = -14.0
+offset_top = -14.0
+offset_right = 14.0
+offset_bottom = 14.0
 mouse_filter = 2
-theme_override_constants/separation = 8
-alignment = 2
-
-[node name="SparkIcon" type="Control" parent="LobbyUI/Root/HudGroup/TopRightControls"]
-custom_minimum_size = Vector2(28, 32)
-layout_mode = 2
-mouse_filter = 2
-
-[node name="AudioButton" type="Button" parent="LobbyUI/Root/HudGroup/TopRightControls"]
-custom_minimum_size = Vector2(32, 32)
-layout_mode = 2
-flat = true
 
 [node name="VersionTag" type="Label" parent="LobbyUI/Root/HudGroup"]
 layout_mode = 1
-anchors_preset = 3
-anchor_left = 1.0
-anchor_top = 1.0
-anchor_right = 1.0
-anchor_bottom = 1.0
-offset_left = -220.0
-offset_top = -28.0
-offset_right = -24.0
-offset_bottom = -10.0
+anchor_left = 0.74
+anchor_top = 0.935
+anchor_right = 0.95
+anchor_bottom = 0.975
+offset_left = 0.0
+offset_top = 0.0
+offset_right = 0.0
+offset_bottom = 0.0
 grow_horizontal = 0
 grow_vertical = 0
-theme_override_colors/font_color = Color(0.84, 0.88, 0.96, 0.45)
+theme_override_colors/font_color = Color(0.84, 0.88, 0.96, 0.50)
 theme_override_font_sizes/font_size = 11
-text = "Sakura Harbour • Zone 01"
+text = "Zone 01 • Sakura Harbour"
 horizontal_alignment = 2
 
 [node name="BottomRightControls" type="HBoxContainer" parent="LobbyUI/Root"]
 layout_mode = 1
-anchors_preset = 3
-anchor_left = 1.0
-anchor_top = 1.0
-anchor_right = 1.0
-anchor_bottom = 1.0
-offset_left = -112.0
-offset_top = -72.0
-offset_right = -24.0
-offset_bottom = -34.0
+anchor_left = 0.87
+anchor_top = 0.88
+anchor_right = 0.95
+anchor_bottom = 0.88
+offset_left = 0.0
+offset_top = -18.0
+offset_right = 0.0
+offset_bottom = 18.0
 grow_horizontal = 0
 grow_vertical = 0
 mouse_filter = 2
-theme_override_constants/separation = 10
+theme_override_constants/separation = 12
 alignment = 2
 
-[node name="ResetAngleButton" type="Button" parent="LobbyUI/Root/BottomRightControls"]
+[node name="HideUIButton" type="Button" parent="LobbyUI/Root/BottomRightControls"]
 custom_minimum_size = Vector2(36, 36)
 layout_mode = 2
 flat = true
 
-[node name="HideUIButton" type="Button" parent="LobbyUI/Root/BottomRightControls"]
+[node name="ResetAngleButton" type="Button" parent="LobbyUI/Root/BottomRightControls"]
 custom_minimum_size = Vector2(36, 36)
 layout_mode = 2
 flat = true

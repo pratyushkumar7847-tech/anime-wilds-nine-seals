@@ -16,9 +16,9 @@ uniform float metallic_scale : hint_range(0.0, 2.0) = 1.0;
 
 uniform float wind_strength : hint_range(0.0, 0.03) = 0.0085;
 uniform float wind_speed : hint_range(0.1, 4.0) = 1.55;
-uniform float cel_softness : hint_range(0.05, 1.0) = 0.48;
-uniform vec3 rim_tint : source_color = vec3(0.78, 0.70, 1.0);
-uniform float rim_strength : hint_range(0.0, 1.0) = 0.22;
+uniform float cel_softness : hint_range(0.05, 1.0) = 0.52;
+uniform vec3 rim_tint : source_color = vec3(0.737, 0.878, 1.0);
+uniform float rim_strength : hint_range(0.0, 1.0) = 0.26;
 
 void vertex() {
 	// Hero height is ~1.98m (feet Y=0.0, crown Y=1.98).
@@ -26,16 +26,17 @@ void vertex() {
 	float y = VERTEX.y;
 	float x_abs = abs(VERTEX.x);
 
-	// 1. Hanging kimono sleeves (wide laterally in mid-torso/waist band)
-	float sleeve_mask = smoothstep(0.20, 0.29, x_abs)
-		* smoothstep(1.24, 1.02, y)
+	// 1. Hanging kimono sleeves (wide laterally in mid-torso/waist band, works at any 360 rotation)
+	float radial_arm = length(VERTEX.xz);
+	float sleeve_mask = smoothstep(0.18, 0.28, radial_arm)
+		* smoothstep(1.26, 1.00, y)
 		* smoothstep(0.42, 0.64, y);
 
-	// 2. Long back hair tips & back coat/ribbon tails (trailing behind -Z/+Z back plane)
-	float back_mask = smoothstep(0.06, 0.16, abs(VERTEX.z)) * step(0.04, -VERTEX.z);
+	// 2. Long back hair tips & back coat/ribbon tails (trailing behind torso/legs)
+	float back_mask = smoothstep(0.06, 0.16, radial_arm) * step(0.02, -VERTEX.z);
 	float hair_tip_mask = back_mask
 		* smoothstep(1.36, 1.15, y)
-		* smoothstep(0.78, 0.95, y);
+		* smoothstep(0.76, 0.94, y);
 	float ribbon_tail_mask = back_mask
 		* smoothstep(0.74, 0.48, y)
 		* smoothstep(0.24, 0.40, y);
@@ -43,7 +44,7 @@ void vertex() {
 	// 3. Subtle skirt hem micro-flutter (stays anchored near waist)
 	float skirt_hem_mask = smoothstep(0.78, 0.56, y)
 		* smoothstep(0.46, 0.54, y)
-		* smoothstep(0.08, 0.16, x_abs);
+		* smoothstep(0.08, 0.16, max(x_abs, radial_arm * 0.85));
 
 	float flutter_weight = clamp(
 		sleeve_mask * 0.95 + hair_tip_mask * 0.85 + ribbon_tail_mask * 1.0 + skirt_hem_mask * 0.40,

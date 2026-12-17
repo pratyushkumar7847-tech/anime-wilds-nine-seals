@@ -84,6 +84,82 @@ jobs:
           godot --headless --path godot_project --export-debug "Android" build/AnimeWilds_Zone01_Full.apk
           ls -lh godot_project/build/AnimeWilds_Zone01_Full.apk
 
+      - name: Patch AndroidManifest.xml for Android Game Space and re-sign APK
+        run: |
+          BUILD_TOOLS="${ANDROID_HOME}/build-tools/35.0.0"
+          APK="godot_project/build/AnimeWilds_Zone01_Full.apk"
+
+          echo "=== Manifest BEFORE patch ==="
+          "$BUILD_TOOLS/aapt2" dump xmltree --file AndroidManifest.xml "$APK" | grep -E "application|appCategory|isGame" || true
+
+          curl -fsSL --retry 3 "https://github.com/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.1.jar" -o /tmp/apktool.jar
+          java -jar /tmp/apktool.jar d -s -f "$APK" -o /tmp/apk_unpacked
+
+          python3 - <<'PYEOF'
+          import xml.etree.ElementTree as ET
+
+          ANDROID_NS = "http://schemas.android.com/apk/res/android"
+          ET.register_namespace("android", ANDROID_NS)
+          manifest_path = "/tmp/apk_unpacked/AndroidManifest.xml"
+          tree = ET.parse(manifest_path)
+          root = tree.getroot()
+          app = root.find("application")
+          if app is None:
+              raise RuntimeError("Missing <application> in AndroidManifest.xml")
+          app.set(f"{{{ANDROID_NS}}}appCategory", "game")
+          app.set(f"{{{ANDROID_NS}}}isGame", "true")
+          tree.write(manifest_path, encoding="utf-8", xml_declaration=True)
+          print("Patched AndroidManifest.xml:", app.attrib.get(f"{{{ANDROID_NS}}}appCategory"), app.attrib.get(f"{{{ANDROID_NS}}}isGame"))
+          PYEOF
+
+          java -jar /tmp/apktool.jar b /tmp/apk_unpacked -o /tmp/apk_rebuilt.apk
+
+          # Inject ONLY the freshly compiled AndroidManifest.xml into Godot's original APK
+          # so all .so libs, resources.arsc, and assets/main.pck keep exact original storage/compression.
+          python3 - <<'PYEOF'
+          import zipfile
+
+          src_apk = "godot_project/build/AnimeWilds_Zone01_Full.apk"
+          rebuilt_apk = "/tmp/apk_rebuilt.apk"
+          merged_apk = "/tmp/apk_merged.apk"
+
+          with zipfile.ZipFile(rebuilt_apk, "r") as zr:
+              new_manifest = zr.read("AndroidManifest.xml")
+
+          with zipfile.ZipFile(src_apk, "r") as zin, zipfile.ZipFile(merged_apk, "w") as zout:
+              for info in zin.infolist():
+                  if info.filename.startswith("META-INF/"):
+                      continue
+                  if info.filename == "AndroidManifest.xml":
+                      new_info = zipfile.ZipInfo("AndroidManifest.xml", date_time=info.date_time)
+                      new_info.compress_type = zipfile.ZIP_DEFLATED
+                      zout.writestr(new_info, new_manifest)
+                  else:
+                      data = zin.read(info.filename)
+                      new_info = zipfile.ZipInfo(info.filename, date_time=info.date_time)
+                      new_info.compress_type = info.compress_type
+                      new_info.external_attr = info.external_attr
+                      zout.writestr(new_info, data)
+          PYEOF
+
+          "$BUILD_TOOLS/zipalign" -p -f 4 /tmp/apk_merged.apk "$APK"
+          "$BUILD_TOOLS/apksigner" sign \
+            --ks "$HOME/.android/debug.keystore" \
+            --ks-key-alias androiddebugkey \
+            --ks-pass pass:android \
+            --key-pass pass:android \
+            "$APK"
+          "$BUILD_TOOLS/apksigner" verify --verbose "$APK"
+
+          echo "=== Manifest AFTER patch (aapt2 + aapt + apktool check) ==="
+          "$BUILD_TOOLS/aapt2" dump xmltree --file AndroidManifest.xml "$APK" | grep -E "application|appCategory|isGame"
+          "$BUILD_TOOLS/aapt" dump xmltree "$APK" AndroidManifest.xml | grep -E "application|appCategory|isGame" || true
+          java -jar /tmp/apktool.jar d -s -r -f "$APK" -o /tmp/apk_verify
+          grep -E 'appCategory|isGame' /tmp/apk_verify/AndroidManifest.xml
+          grep -q 'android:appCategory="game"' /tmp/apk_verify/AndroidManifest.xml
+          grep -q 'android:isGame="true"' /tmp/apk_verify/AndroidManifest.xml
+          rm -rf /tmp/apktool.jar /tmp/apk_unpacked /tmp/apk_rebuilt.apk /tmp/apk_merged.apk /tmp/apk_verify
+
       - name: Upload AnimeWilds APK artifact
         uses: actions/upload-artifact@v4
         with:

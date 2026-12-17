@@ -637,55 +637,64 @@ def author_animations(arm_obj: bpy.types.Object) -> None:
             set_bone_pose(pb, f"upper_arm.{side}", (arm_x, 0.0, sgn * (-2.0)))
             set_bone_pose(pb, f"forearm.{side}", (elbow_x, 0.0, 0.0))
 
-    # 7. LobbyPose (120 frames = 4.0s living contrapposto showcase + gentle breeze)
+    # 7. LobbyPose (120 frames = 4.0s exact 3/4 Changli contrapposto + gentle breeze)
     def pose_lobby(pb, u: float):
         a = 2.0 * math.pi * u
         b = math.sin(a)                  # 4.0s chest breathing
-        w0 = math.sin(a + 0.45)          # lower body / skirt / hip breeze wave
+        w0 = math.sin(a + 0.45)          # lower body / hip breeze wave
         w1 = math.sin(a - 0.35)          # torso wave
         w2 = math.sin(a - 0.95)          # shoulder / chest wave
         w3 = math.sin(a - 1.55)          # forearm / sleeve / head wave
-        w4 = math.sin(2.0 * a - 0.60)    # subtle secondary silk/hair shimmer
+        w4 = math.sin(2.0 * a - 0.60)    # subtle secondary shimmer
 
-        # Relaxed contrapposto: hips shifted +X 0.03m, subtle ~3 deg roll, tiny breath sway
+        # Root/Pelvis: turn body so right side (.R, viewer's left) is closer to camera
+        # and left side (.L, viewer's right) is angled back (+28 deg in Blender hips Y),
+        # shift pelvis +0.035m toward viewer's left (+X), subtle pelvis roll -3.5 deg
+        # (weight on viewer-left leg .R -> +X hip slightly raised).
         set_bone_pose(
             pb,
             "hips",
-            (-1.2 + 0.4 * b, -3.5 + 0.6 * w0, 3.0 + 0.6 * w0),
-            (0.030 + 0.004 * w0, -0.008 + 0.003 * b, 0.002 * w1),
+            (-0.8 + 0.3 * b, 28.0 + 0.5 * w0, 3.5 + 0.5 * w0),
+            (0.035 + 0.003 * w0, -0.005 + 0.003 * b, 0.0),
         )
-        # Counter-tilted spine & chest with 4.0s breathing
-        set_bone_pose(pb, "spine", (0.8 + 1.1 * b, 2.0 + 0.5 * w1, -2.2 + 0.5 * w1))
-        set_bone_pose(pb, "chest", (1.2 + 1.5 * b, 1.8 + 0.7 * w2, -1.8 + 0.6 * w2))
-        set_bone_pose(pb, "neck", (-0.6 - 0.6 * b, 1.2 + 0.4 * w2, 0.8 + 0.4 * w3))
-        # Calm regal head tilt (~4 deg yaw, ~2 deg tilt) + gentle breeze wave
+        # Spine / Chest: counter-twist -6 deg back toward camera, proud chest lift (+3 deg pitch),
+        # subtle S-curve sway (+-0.8 deg breathing cycle)
+        set_bone_pose(pb, "spine", (1.2 + 0.8 * b, -3.0 + 0.3 * w1, -1.5 + 0.4 * w1))
+        set_bone_pose(pb, "chest", (3.0 + 0.8 * b, -3.0 + 0.4 * w2, -1.2 + 0.4 * w2))
+        # Neck & Head: counter-rotate +22 deg back toward camera (28 - 6 - 22 = 0 deg facing player),
+        # chin tucked down (+4.5 deg -> -4.5 in Blender X), delicate head tilt (-3 deg roll)
+        set_bone_pose(pb, "neck", (-1.5 - 0.3 * b, -5.0 + 0.3 * w2, 0.8 + 0.3 * w3))
         set_bone_pose(
             pb,
             "head",
-            (-1.0 - 0.9 * b + 0.7 * w3, 4.0 + 1.1 * w3, 2.0 + 0.8 * math.cos(a - 1.2) + 0.35 * w4),
+            (-4.5 - 0.6 * b + 0.4 * w3, -17.0 + 0.7 * w3, -3.0 + 0.5 * math.cos(a - 1.2) + 0.25 * w4),
         )
 
-        # Planted screen-left leg (R, +X) bearing weight
-        set_bone_pose(pb, "thigh.R", (-1.5 + 0.4 * w0, -1.5, -2.2))
-        set_bone_pose(pb, "shin.R", (-3.0, 0.0, 0.0))
-        set_bone_pose(pb, "foot.R", (4.5, 0.0, 0.0))
+        # Legs: weight-bearing right leg (.R, viewer's left) straight & grounded;
+        # left leg (.L, viewer's right) relaxed with knee softly bent 8 deg and foot angled slightly outward
+        set_bone_pose(pb, "thigh.R", (-0.5, 2.0, -2.5))
+        set_bone_pose(pb, "shin.R", (-1.0, 0.0, 0.0))
+        set_bone_pose(pb, "foot.R", (1.5, -2.0, 0.0))
 
-        # Relaxed right knee (L, -X, viewer's right / anatomical right) slightly forward
-        set_bone_pose(pb, "thigh.L", (11.5 + 0.6 * w0, 2.5, -3.5))
-        set_bone_pose(pb, "shin.L", (-16.5 - 0.5 * w0, 0.0, 0.0))
-        set_bone_pose(pb, "foot.L", (5.0, 0.0, 0.0))
+        set_bone_pose(pb, "thigh.L", (5.5 + 0.4 * w0, -10.0, 3.0))
+        set_bone_pose(pb, "shin.L", (-8.0 - 0.4 * w0, 0.0, 0.0))
+        set_bone_pose(pb, "foot.L", (2.5, -6.0, 0.0))
 
-        # Poised asymmetric arm R (+X, screen-left): elbow gently out to clear skirt, hand poised near waist/obi
-        set_bone_pose(pb, "shoulder.R", (0.5 + 0.7 * b, 0.0, 2.5 + 0.6 * w2))
-        set_bone_pose(pb, "upper_arm.R", (9.0 + 1.3 * b, -3.5, -10.5 - 0.9 * w2))
-        set_bone_pose(pb, "forearm.R", (46.0 + 1.8 * b + 1.1 * w3, -5.0, 25.0 + 1.0 * w3))
-        set_bone_pose(pb, "hand.R", (9.0 + 1.6 * w3 + 0.6 * w4, 5.0, 8.0 + 0.9 * w3))
+        # Right Arm (.R, viewer's left): natural poised drop along thigh — NEVER crosses torso/obi!
+        # Upper arm abducted 10 deg outward (-10 rz) and 4 deg back (-4 rx),
+        # elbow very softly bent 12 deg (+12 rx), wrist gracefully relaxed outward 8 deg (-8 rz)
+        set_bone_pose(pb, "shoulder.R", (0.5 + 0.5 * b, 0.0, -2.0 + 0.4 * w2))
+        set_bone_pose(pb, "upper_arm.R", (-4.0 + 0.9 * b, 2.0, -10.0 - 0.7 * w2))
+        set_bone_pose(pb, "forearm.R", (12.0 + 1.1 * b + 0.8 * w3, -2.0, -2.5 + 0.6 * w3))
+        set_bone_pose(pb, "hand.R", (4.0 + 1.2 * w3 + 0.4 * w4, -4.0, -8.0 + 0.7 * w3))
 
-        # Opposite arm L (-X, screen-right): relaxed slightly outward with gently curved wrist/hand + breeze sway
-        set_bone_pose(pb, "shoulder.L", (-0.8 + 0.7 * b, 0.0, -2.2 + 0.6 * w2))
-        set_bone_pose(pb, "upper_arm.L", (3.5 + 1.2 * b + 1.0 * w2, 2.5, 6.5 + 1.5 * w2))
-        set_bone_pose(pb, "forearm.L", (14.0 + 1.5 * b + 1.4 * w3, 4.0, -3.5 + 1.1 * w3))
-        set_bone_pose(pb, "hand.L", (8.0 + 1.9 * w3 + 0.7 * w4, -4.5, -5.5 + 1.2 * w3))
+        # Left Arm (.L, viewer's right — signature sweeping diagonal Changli silhouette):
+        # Upper arm angled 24 deg outward (+24 rz) and 18 deg backward (-18 rx),
+        # elbow softly bent 22 deg (+22 rx), forearm sweeping out-and-back with 12 deg outward wrist extension
+        set_bone_pose(pb, "shoulder.L", (-1.0 + 0.5 * b, 0.0, 3.5 + 0.5 * w2))
+        set_bone_pose(pb, "upper_arm.L", (-18.0 + 1.0 * b + 0.8 * w2, -6.0, 24.0 + 1.1 * w2))
+        set_bone_pose(pb, "forearm.L", (22.0 + 1.2 * b + 1.1 * w3, 8.0, 6.0 + 0.9 * w3))
+        set_bone_pose(pb, "hand.L", (-6.0 + 1.4 * w3 + 0.5 * w4, 6.0, 12.0 + 1.0 * w3))
 
     make_action(arm_obj, "Idle", 60, pose_idle)
     make_action(arm_obj, "Walk", 32, pose_walk)
@@ -816,8 +825,8 @@ def render_lobby_studio_shot(
     res_y: int,
     cam_loc: Vector,
     target: Vector,
-    lens: float,
-    bg_hex: str = "#14182B",
+    fov_deg: float,
+    bg_hex: str = "#091124",
 ) -> None:
     scene = bpy.context.scene
     act = bpy.data.actions[action_name]
@@ -834,40 +843,42 @@ def render_lobby_studio_shot(
     bg = world.node_tree.nodes.get("Background")
     if bg:
         bg.inputs["Color"].default_value = _srgb_hex_to_linear(bg_hex)
-        bg.inputs["Strength"].default_value = 1.0
+        bg.inputs["Strength"].default_value = 0.85
 
-    # 1. Soft front-left key light (smooth face lighting, no harsh shadow ridge or blow-out)
+    # 1. Soft front-left 35 deg key light (#FFF2E6, no harsh washout on face)
     key_data = bpy.data.lights.new("StudioKey", type="AREA")
-    key_data.energy = 72.0
-    key_data.size = 3.2
-    key_data.color = (1.0, 0.957, 0.910)  # #FFF4E8
+    key_data.energy = 64.0
+    key_data.size = 3.4
+    key_data.color = (1.0, 0.949, 0.902)  # #FFF2E6
     key = bpy.data.objects.new("StudioKey", key_data)
-    key.location = Vector((-1.05, 2.60, 2.25))
-    key.rotation_euler = (Vector((0.0, 0.0, 1.50)) - key.location).to_track_quat("-Z", "Y").to_euler()
+    key.location = Vector((1.55, 2.25, 2.15))  # front-left (viewer's left = +X in Blender)
+    key.rotation_euler = (Vector((0.0, 0.0, 1.45)) - key.location).to_track_quat("-Z", "Y").to_euler()
     bpy.context.collection.objects.link(key)
 
-    # 2. Cool fill light from right
+    # 2. Soft cool shadow fill light (#8FB2FF) from front-right
     fill_data = bpy.data.lights.new("StudioFill", type="AREA")
-    fill_data.energy = 44.0
-    fill_data.size = 3.5
-    fill_data.color = (0.608, 0.706, 1.0)  # #9BB4FF
+    fill_data.energy = 36.0
+    fill_data.size = 3.6
+    fill_data.color = (0.561, 0.698, 1.0)  # #8FB2FF
     fill = bpy.data.objects.new("StudioFill", fill_data)
-    fill.location = Vector((1.75, 2.35, 1.80))
-    fill.rotation_euler = (Vector((0.0, 0.0, 1.42)) - fill.location).to_track_quat("-Z", "Y").to_euler()
+    fill.location = Vector((-1.80, 2.15, 1.65))
+    fill.rotation_euler = (Vector((0.0, 0.0, 1.38)) - fill.location).to_track_quat("-Z", "Y").to_euler()
     bpy.context.collection.objects.link(fill)
 
-    # 3. Gentle violet rim light behind shoulders
+    # 3. Crisp icy-blue rim light (#BCE0FF) from back-right separating hair & shoulders
     rim_data = bpy.data.lights.new("StudioRim", type="AREA")
-    rim_data.energy = 90.0
-    rim_data.size = 2.0
-    rim_data.color = (0.780, 0.702, 1.0)  # #C7B3FF
+    rim_data.energy = 115.0
+    rim_data.size = 1.8
+    rim_data.color = (0.737, 0.878, 1.0)  # #BCE0FF
     rim = bpy.data.objects.new("StudioRim", rim_data)
-    rim.location = Vector((1.25, -1.75, 2.15))
-    rim.rotation_euler = (Vector((0.0, 0.0, 1.55)) - rim.location).to_track_quat("-Z", "Y").to_euler()
+    rim.location = Vector((-1.40, -1.65, 2.05))  # back-right (viewer's right = -X, back = -Y)
+    rim.rotation_euler = (Vector((0.0, 0.0, 1.48)) - rim.location).to_track_quat("-Z", "Y").to_euler()
     bpy.context.collection.objects.link(rim)
 
     cam_data = bpy.data.cameras.new("StudioCam")
-    cam_data.lens = lens
+    cam_data.sensor_fit = "VERTICAL"
+    cam_data.lens_unit = "FOV"
+    cam_data.angle = math.radians(fov_deg)
     cam = bpy.data.objects.new("StudioCam", cam_data)
     bpy.context.collection.objects.link(cam)
     cam.location = cam_loc
@@ -913,7 +924,9 @@ def main():
 
     if args.render_previews:
         os.makedirs("previews", exist_ok=True)
-        # 1. LobbyPose 16:9 studio preview (no ground disc, framed from mid-thigh/boots to headroom above hairpin)
+        # 1. Exact LobbyCamera framing: vertical FOV 30 deg, mid-thighs to ~10% headroom above crescent hairpin,
+        #    hero centered at screen x = 0.51 (camera shifted slightly to viewer's left = +0.055 in Blender X
+        #    to account for +0.035 pelvis shift + 1% right-of-center framing).
         render_lobby_studio_shot(
             arm_obj=arm_obj,
             action_name="LobbyPose",
@@ -921,10 +934,10 @@ def main():
             out_png="previews/hero_lobby_pose.png",
             res_x=1280,
             res_y=720,
-            cam_loc=Vector((0.12, 3.05, 1.38)),
-            target=Vector((0.12, 0.0, 1.29)),
-            lens=36.0,
-            bg_hex="#14182B",
+            cam_loc=Vector((0.045, 2.82, 1.41)),
+            target=Vector((0.045, 0.0, 1.39)),
+            fov_deg=30.0,
+            bg_hex="#091124",
         )
         # 2. Crisp 256x256 character portrait thumbnail (collarbone/shoulders to above crescent hairpin)
         render_lobby_studio_shot(
@@ -934,10 +947,10 @@ def main():
             out_png="godot_project/assets/ui/hero_sakura_portrait.png",
             res_x=256,
             res_y=256,
-            cam_loc=Vector((0.02, 1.18, 1.72)),
-            target=Vector((0.02, 0.02, 1.66)),
-            lens=66.0,
-            bg_hex="#14182B",
+            cam_loc=Vector((0.03, 1.26, 1.70)),
+            target=Vector((0.03, 0.02, 1.67)),
+            fov_deg=30.5,
+            bg_hex="#091124",
         )
         print("[PREVIEWS OK] rendered previews/hero_lobby_pose.png and godot_project/assets/ui/hero_sakura_portrait.png")
 

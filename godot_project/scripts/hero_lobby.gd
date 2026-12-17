@@ -2,64 +2,88 @@ extends Node3D
 class_name HeroLobby
 
 const HERO_NAME := "Raiden"
-const HERO_SUBTITLE := "Sakura • Electro"
+const HERO_SUBTITLE := "Electro"
 const HERO_MODEL_PATH := "res://assets/characters/hero_sakura_player.glb"
 const HERO_PORTRAIT_PATH := "res://assets/ui/hero_sakura_portrait.png"
 const BREEZE_SHADER_PATH := "res://shaders/lobby_hero_breeze.gdshader"
 const ZONE01_SCENE_PATH := "res://scenes/Zone01_Full.tscn"
 const AI_CONFIG_PATH := "user://ai_config.cfg"
 
-const COL_PRIMARY := Color(0.949, 0.957, 0.973, 1.0)     # #F2F4F8
-const COL_MUTED := Color(0.714, 0.745, 0.820, 1.0)       # #B6BED1
-const COL_SILVER := Color(0.616, 0.651, 0.729, 1.0)      # #9DA6BA
-const COL_DIM := Color(0.557, 0.592, 0.675, 1.0)         # #8E97AC
-const COL_HIGHLIGHT := Color(0.863, 0.894, 1.0, 1.0)     # #DCE4FF
-const COL_ACCENT := Color(0.902, 0.722, 1.0, 1.0)        # #E6B8FF
-const COL_PEARL_STAR := Color(0.969, 0.945, 0.875, 1.0)  # #F7F1DF
+const COL_PRIMARY := Color(0.957, 0.965, 0.984, 1.0)      # #F4F6FB
+const COL_MUTED := Color(0.745, 0.776, 0.847, 1.0)        # #BEC6D8
+const COL_DIM := Color(0.557, 0.592, 0.675, 1.0)          # #8E97AC
+const COL_GOLD := Color(0.910, 0.788, 0.478, 1.0)         # #E8C97A
+const COL_GOLD_LINE := Color(0.875, 0.757, 0.471, 1.0)    # #DFC178
+const COL_GOLD_RING := Color(0.949, 0.827, 0.490, 1.0)    # #F2D37D
+const COL_PEARL_STAR := Color(0.969, 0.945, 0.875, 1.0)   # #F7F1DF
+
+const NAV_TABS := [
+	"Overview",
+	"Weapon",
+	"Echo",
+	"Resonance Chain",
+	"Forte",
+	"Archive",
+]
 
 const TAB_ROWS := {
 	"Overview": [
-		["HP", "16,505"],
-		["ATK", "2,177"],
-		["DEF", "1,399"],
-		["Energy Regen", "100.0%"],
-		["Crit. Rate", "79.7%"],
-		["Crit. DMG", "283.2%"],
+		["hp", "HP", "16505"],
+		["atk", "ATK", "2177"],
+		["def", "DEF", "1399"],
+		["er", "Energy Regen", "100.0%"],
+		["cr", "Crit. Rate", "79.7%"],
+		["cd", "Crit. DMG", "283.2%"],
 	],
 	"Weapon": [
-		["Weapon", "Engulfing Sakura"],
-		["Level", "Lv. 90 / 90"],
-		["Base ATK", "587"],
-		["Energy Regen", "55.1%"],
-		["Syntonize", "Rank 1"],
-		["Passive", "Nine Seals Edge"],
-	],
-	"Skills": [
-		["Normal ATK", "Sakura Iaido"],
-		["Resonance Skill", "Thunder Petals"],
-		["Liberation", "Nine Seals Slash"],
-		["Forte Circuit", "Crescent Bloom"],
-		["Intro Skill", "Violet Flash"],
-		["Outro Skill", "Storm Gale"],
+		["atk", "Weapon", "Engulfing Sakura"],
+		["cd", "Level", "Lv. 90/90"],
+		["atk", "Base ATK", "587"],
+		["er", "Energy Regen", "55.1%"],
+		["cr", "Syntonize", "Rank 1"],
+		["hp", "Passive", "Nine Seals Edge"],
 	],
 	"Echo": [
-		["Main Echo", "Crownless Sakura"],
-		["Sonata Effect", "Void Thunder 5pc"],
-		["Cost", "4 • Electro"],
-		["Main Stat", "Crit. DMG +44.0%"],
-		["Bonus", "Electro DMG +30.0%"],
-		["Substats", "CR / CD / ER"],
+		["cd", "Main Echo", "Crownless Sakura"],
+		["def", "Sonata Effect", "Void Thunder 5pc"],
+		["er", "Cost", "4 • Electro"],
+		["cd", "Main Stat", "Crit. DMG 44.0%"],
+		["atk", "Bonus", "Electro DMG 30.0%"],
+		["cr", "Substats", "CR / CD / ER"],
+	],
+	"Resonance Chain": [
+		["cr", "S1", "Petal Reflection"],
+		["atk", "S2", "Thunder Covenant"],
+		["er", "S3", "Ninefold Seal"],
+		["def", "S4", "Moonlit Guard"],
+		["cd", "S5", "Storm Blossom"],
+		["hp", "S6", "Eternal Horizon"],
+	],
+	"Forte": [
+		["atk", "Normal ATK", "Sakura Iaido Lv.10"],
+		["er", "Resonance Skill", "Thunder Petals Lv.10"],
+		["cd", "Liberation", "Nine Seals Slash Lv.10"],
+		["cr", "Forte Circuit", "Crescent Bloom Lv.10"],
+		["hp", "Intro Skill", "Violet Flash Lv.10"],
+		["def", "Outro Skill", "Storm Gale"],
+	],
+	"Archive": [
+		["hp", "Affiliation", "Sakura Harbour"],
+		["er", "Resonance", "Electro • Blade"],
+		["cr", "Birthplace", "Nine Seals Coast"],
+		["cd", "Voice", "Archive Unlocked"],
+		["atk", "Story", "6 / 6 Chapters"],
+		["def", "Intimacy", "Rank 5"],
 	],
 }
 
 var _drag_touch_idx: int = -1
 var _mouse_dragging: bool = false
 var _press_drag_dist: float = 0.0
-var _spin_velocity: float = 0.0
+var _angular_velocity: float = 0.0
 var _hero_anim: AnimationPlayer = null
 var _active_tab: String = "Overview"
 var _ui_hidden: bool = false
-var _audio_muted: bool = false
 var _nav_buttons: Dictionary = {}
 var _ui_tween: Tween = null
 var _angle_tween: Tween = null
@@ -68,22 +92,25 @@ var _angle_tween: Tween = null
 @onready var lobby_bgm: AudioStreamPlayer = $LobbyBGM
 @onready var ui_layer: CanvasLayer = $LobbyUI
 @onready var hud_group: Control = $LobbyUI/Root/HudGroup
-@onready var back_chevron_btn: Button = $LobbyUI/Root/HudGroup/TopLeftBar/BackChevron
+@onready var overview_icon: Control = $LobbyUI/Root/HudGroup/TopLeftBar/OverviewIcon
 @onready var overview_title_lbl: Label = $LobbyUI/Root/HudGroup/TopLeftBar/OverviewTitle
 @onready var left_nav_rail: VBoxContainer = $LobbyUI/Root/HudGroup/LeftNavRail
+@onready var gold_accent_line: Control = $LobbyUI/Root/HudGroup/GoldAccentLine
 @onready var element_badge: Control = $LobbyUI/Root/HudGroup/LeftInfoBlock/HeaderRow/ElementBadge
 @onready var hero_name_lbl: Label = $LobbyUI/Root/HudGroup/LeftInfoBlock/HeaderRow/TitleCol/HeroName
 @onready var hero_sub_lbl: Label = $LobbyUI/Root/HudGroup/LeftInfoBlock/HeaderRow/TitleCol/HeroSubtitle
 @onready var rarity_stars: Control = $LobbyUI/Root/HudGroup/LeftInfoBlock/RarityStars
+@onready var gold_level_bar: Control = $LobbyUI/Root/HudGroup/LeftInfoBlock/GoldLevelBar
 @onready var stats_box: VBoxContainer = $LobbyUI/Root/HudGroup/LeftInfoBlock/StatsBox
+@onready var stats_more_pill: Button = $LobbyUI/Root/HudGroup/LeftInfoBlock/StatsMorePill
+@onready var roles_more_btn: Button = $LobbyUI/Root/HudGroup/LeftInfoBlock/RolesSection/RolesHeader/RolesMoreButton
 @onready var roles_row: HBoxContainer = $LobbyUI/Root/HudGroup/LeftInfoBlock/RolesSection/RolesRow
-@onready var play_btn: Button = $LobbyUI/Root/HudGroup/LeftInfoBlock/ActionRow/PlayButton
-@onready var settings_btn: Button = $LobbyUI/Root/HudGroup/LeftInfoBlock/ActionRow/SettingsButton
+@onready var play_btn: Button = $LobbyUI/Root/HudGroup/ActionRow/PlayButton
+@onready var settings_btn: Button = $LobbyUI/Root/HudGroup/ActionRow/SettingsButton
 @onready var right_rail: VBoxContainer = $LobbyUI/Root/HudGroup/RightRail
-@onready var spark_icon: Control = $LobbyUI/Root/HudGroup/TopRightControls/SparkIcon
-@onready var audio_btn: Button = $LobbyUI/Root/HudGroup/TopRightControls/AudioButton
-@onready var reset_angle_btn: Button = $LobbyUI/Root/BottomRightControls/ResetAngleButton
+@onready var top_right_spark: Control = $LobbyUI/Root/HudGroup/TopRightSpark
 @onready var hide_ui_btn: Button = $LobbyUI/Root/BottomRightControls/HideUIButton
+@onready var reset_angle_btn: Button = $LobbyUI/Root/BottomRightControls/ResetAngleButton
 @onready var settings_modal: PanelContainer = $LobbyUI/Root/SettingsModal
 @onready var api_key_1: LineEdit = $LobbyUI/Root/SettingsModal/VBox/Key1Input
 @onready var api_key_2: LineEdit = $LobbyUI/Root/SettingsModal/VBox/Key2Input
@@ -92,36 +119,68 @@ var _angle_tween: Tween = null
 @onready var settings_status_lbl: Label = $LobbyUI/Root/SettingsModal/VBox/StatusLabel
 
 
+class OverviewSilhouetteControl extends Control:
+	func _draw() -> void:
+		var c := size * 0.5
+		var col := Color(0.957, 0.965, 0.984, 0.92)
+		# Minimalist monochrome human-silhouette icon
+		draw_circle(c + Vector2(0.0, -4.5), 3.4, col)
+		var shoulders := PackedVector2Array([
+			c + Vector2(-6.8, 6.8),
+			c + Vector2(-5.4, 1.8),
+			c + Vector2(-2.2, 0.2),
+			c + Vector2(2.2, 0.2),
+			c + Vector2(5.4, 1.8),
+			c + Vector2(6.8, 6.8),
+		])
+		draw_colored_polygon(shoulders, col)
+
+
+class GoldAccentControl extends Control:
+	var vertical_mode: bool = true
+	func _draw() -> void:
+		if vertical_mode:
+			var x := size.x * 0.5
+			draw_line(Vector2(x, 0.0), Vector2(x, size.y), Color(0.875, 0.757, 0.471, 0.22), 5.5, true)
+			draw_line(Vector2(x, 0.0), Vector2(x, size.y), Color(0.875, 0.757, 0.471, 0.96), 2.0, true)
+		else:
+			var y := size.y * 0.5
+			draw_line(Vector2(0.0, y), Vector2(size.x, y), Color(0.902, 0.784, 0.478, 0.24), 5.0, true)
+			draw_line(Vector2(0.0, y), Vector2(size.x, y), Color(0.902, 0.784, 0.478, 0.96), 2.0, true)
+
+
 class SakuraBadgeControl extends Control:
 	func _draw() -> void:
-		var rect := Rect2(Vector2(1.0, 1.0), size - Vector2(2.0, 2.0))
-		draw_rect(rect, Color(0.11, 0.086, 0.21, 0.62), true)
-		draw_rect(rect, Color(0.902, 0.722, 1.0, 0.48), false, 1.2)
 		var c := size * 0.5
-		var r_outer := minf(size.x, size.y) * 0.31
+		var r := minf(size.x, size.y) * 0.5 - 1.5
+		# Clean circular Electro/Sakura emblem (NO purple square box)
+		draw_circle(c, r, Color(0.078, 0.106, 0.196, 0.52))
+		draw_arc(c, r, 0.0, TAU, 40, Color(0.86, 0.91, 1.0, 0.55), 1.3, true)
+		draw_arc(c, r - 3.2, 0.0, TAU, 36, Color(0.84, 0.78, 1.0, 0.30), 0.9, true)
+		var r_outer := r * 0.62
 		for i in range(5):
 			var ang := -PI * 0.5 + float(i) * (TAU / 5.0)
 			var dir := Vector2(cos(ang), sin(ang))
 			var ortho := Vector2(-dir.y, dir.x)
 			var tip := c + dir * r_outer
 			var base := c + dir * (r_outer * 0.24)
-			var left := c + dir * (r_outer * 0.68) - ortho * (r_outer * 0.28)
-			var right := c + dir * (r_outer * 0.68) + ortho * (r_outer * 0.28)
+			var left := c + dir * (r_outer * 0.66) - ortho * (r_outer * 0.26)
+			var right := c + dir * (r_outer * 0.66) + ortho * (r_outer * 0.26)
 			draw_colored_polygon(
 				PackedVector2Array([base, left, tip, right]),
-				Color(0.949, 0.920, 1.0, 0.92)
+				Color(0.94, 0.93, 1.0, 0.92)
 			)
-		draw_circle(c, r_outer * 0.22, Color(0.902, 0.722, 1.0, 1.0))
-		draw_circle(c, r_outer * 0.10, Color(1.0, 1.0, 1.0, 1.0))
+		draw_circle(c, r_outer * 0.20, Color(0.84, 0.76, 1.0, 1.0))
+		draw_circle(c, r_outer * 0.09, Color(1.0, 1.0, 1.0, 1.0))
 
 
 class DiamondStarsControl extends Control:
 	func _draw() -> void:
 		var cy := size.y * 0.5
-		var r := 6.0
-		var inner := 2.0
+		var r := 5.6
+		var inner := 1.8
 		for i in range(5):
-			var cx := 8.0 + float(i) * 19.0
+			var cx := 7.0 + float(i) * 18.0
 			var c := Vector2(cx, cy)
 			var pts := PackedVector2Array([
 				c + Vector2(0.0, -r),
@@ -133,7 +192,64 @@ class DiamondStarsControl extends Control:
 				c + Vector2(-r, 0.0),
 				c + Vector2(-inner, -inner),
 			])
-			draw_colored_polygon(pts, Color(0.969, 0.945, 0.875, 0.96))
+			draw_colored_polygon(pts, Color(0.969, 0.945, 0.875, 0.98))
+
+
+class StatIconControl extends Control:
+	var icon_key: String = "hp"
+	func _draw() -> void:
+		var c := size * 0.5
+		var col := Color(0.92, 0.94, 0.98, 0.86)
+		var s := minf(size.x, size.y) * 0.36
+		match icon_key:
+			"hp":
+				# Clean cross / heart crest
+				draw_line(c + Vector2(-s * 0.7, 0.0), c + Vector2(s * 0.7, 0.0), col, 1.6, true)
+				draw_line(c + Vector2(0.0, -s * 0.7), c + Vector2(0.0, s * 0.7), col, 1.6, true)
+				draw_arc(c, s * 0.92, 0.0, TAU, 20, Color(col.r, col.g, col.b, 0.45), 1.1, true)
+			"atk":
+				# Crisp diagonal blade
+				draw_line(c + Vector2(-s * 0.75, s * 0.75), c + Vector2(s * 0.82, -s * 0.82), col, 1.7, true)
+				draw_line(c + Vector2(-s * 0.52, s * 0.14), c + Vector2(-s * 0.14, s * 0.52), col, 1.5, true)
+			"def":
+				# Clean shield outline
+				draw_polyline(PackedVector2Array([
+					c + Vector2(-s * 0.72, -s * 0.68),
+					c + Vector2(s * 0.72, -s * 0.68),
+					c + Vector2(s * 0.66, s * 0.18),
+					c + Vector2(0.0, s * 0.84),
+					c + Vector2(-s * 0.66, s * 0.18),
+					c + Vector2(-s * 0.72, -s * 0.68),
+				]), col, 1.4, true)
+			"er":
+				# Energy cycle ring + bolt
+				draw_arc(c, s * 0.76, -PI * 0.65, PI * 0.85, 18, col, 1.4, true)
+				draw_polyline(PackedVector2Array([
+					c + Vector2(s * 0.14, -s * 0.42),
+					c + Vector2(-s * 0.22, s * 0.05),
+					c + Vector2(s * 0.16, s * 0.05),
+					c + Vector2(-s * 0.14, s * 0.48),
+				]), col, 1.3, true)
+			"cr":
+				# Diamond reticle
+				draw_polyline(PackedVector2Array([
+					c + Vector2(0.0, -s * 0.78),
+					c + Vector2(s * 0.78, 0.0),
+					c + Vector2(0.0, s * 0.78),
+					c + Vector2(-s * 0.78, 0.0),
+					c + Vector2(0.0, -s * 0.78),
+				]), col, 1.4, true)
+				draw_circle(c, 1.6, col)
+			_:
+				# Crit DMG 4-point spark
+				var ir := s * 0.32
+				var r := s * 0.90
+				draw_colored_polygon(PackedVector2Array([
+					c + Vector2(0.0, -r), c + Vector2(ir, -ir),
+					c + Vector2(r, 0.0), c + Vector2(ir, ir),
+					c + Vector2(0.0, r), c + Vector2(-ir, ir),
+					c + Vector2(-r, 0.0), c + Vector2(-ir, -ir),
+				]), col)
 
 
 class NavRailButton extends Button:
@@ -154,19 +270,24 @@ class NavRailButton extends Button:
 		mouse_exited.connect(queue_redraw)
 
 	func _draw() -> void:
-		var c := size * 0.5 + Vector2(2.0, 0.0)
-		var alpha := 0.98 if active else (0.76 if is_hovered() else 0.50)
-		var col := Color(0.949, 0.957, 0.973, alpha)
-		var s := 9.0
+		var c := size * 0.5
+		var r := minf(size.x, size.y) * 0.5 - 2.0
+		var hover := is_hovered()
 
 		if active:
-			# Crisp left pill indicator dot
-			draw_circle(Vector2(4.0, c.y), 2.5, Color(0.949, 0.957, 0.973, 0.95))
-			draw_line(Vector2(4.0, c.y - 6.0), Vector2(4.0, c.y + 6.0), Color(0.863, 0.894, 1.0, 0.85), 2.2, true)
+			# Glowing warm-gold #E8C97A circular ring + soft fill highlight
+			draw_circle(c, r + 2.5, Color(0.910, 0.788, 0.478, 0.14))
+			draw_circle(c, r, Color(0.910, 0.788, 0.478, 0.22))
+			draw_arc(c, r, 0.0, TAU, 36, Color(0.910, 0.788, 0.478, 0.96), 1.7, true)
+		elif hover:
+			draw_circle(c, r, Color(1.0, 1.0, 1.0, 0.08))
+
+		var col := Color(0.98, 0.93, 0.78, 0.98) if active else Color(0.949, 0.957, 0.973, 0.80 if hover else 0.56)
+		var s := 8.5
 
 		match nav_key:
 			"Overview":
-				# Minimalist 4-point resonator emblem
+				# Resonator 4-point emblem
 				draw_polyline(PackedVector2Array([
 					c + Vector2(0, -s),
 					c + Vector2(s * 0.34, -s * 0.34),
@@ -178,32 +299,160 @@ class NavRailButton extends Button:
 					c + Vector2(-s * 0.34, -s * 0.34),
 					c + Vector2(0, -s),
 				]), col, 1.6, true)
-				draw_circle(c, 2.0, col)
+				draw_circle(c, 1.9, col)
 			"Weapon":
-				# Minimalist katana blade + guard
-				draw_line(c + Vector2(-s * 0.72, s * 0.72), c + Vector2(s * 0.78, -s * 0.78), col, 1.7, true)
-				draw_line(c + Vector2(-s * 0.52, s * 0.14), c + Vector2(-s * 0.14, s * 0.52), col, 1.8, true)
-			"Skills":
-				# Minimalist triple resonance arc / sakura wave
-				draw_arc(c + Vector2(0.0, 2.0), s * 0.78, PI * 1.15, PI * 1.85, 20, col, 1.6, true)
-				draw_arc(c + Vector2(0.0, 3.0), s * 0.48, PI * 1.10, PI * 1.90, 16, col, 1.6, true)
-				draw_circle(c + Vector2(0.0, 3.0), 2.0, col)
+				# Katana blade + tsuba guard
+				draw_line(c + Vector2(-s * 0.74, s * 0.74), c + Vector2(s * 0.78, -s * 0.78), col, 1.8, true)
+				draw_line(c + Vector2(-s * 0.54, s * 0.14), c + Vector2(-s * 0.14, s * 0.54), col, 1.8, true)
 			"Echo":
-				# Minimalist concentric echo diamond
-				draw_arc(c, s * 0.78, 0.0, TAU, 24, col, 1.5, true)
+				# Cube / Echo octahedron outline
+				var hs := s * 0.78
+				var dy := s * 0.42
 				draw_polyline(PackedVector2Array([
-					c + Vector2(0, -s * 0.42),
-					c + Vector2(s * 0.42, 0),
-					c + Vector2(0, s * 0.42),
-					c + Vector2(-s * 0.42, 0),
-					c + Vector2(0, -s * 0.42),
+					c + Vector2(0, -s * 0.90),
+					c + Vector2(hs, -dy),
+					c + Vector2(hs, dy),
+					c + Vector2(0, s * 0.90),
+					c + Vector2(-hs, dy),
+					c + Vector2(-hs, -dy),
+					c + Vector2(0, -s * 0.90),
 				]), col, 1.5, true)
+				draw_line(c + Vector2(0, 0), c + Vector2(0, s * 0.90), col, 1.3, true)
+				draw_line(c + Vector2(0, 0), c + Vector2(-hs, -dy), col, 1.3, true)
+				draw_line(c + Vector2(0, 0), c + Vector2(hs, -dy), col, 1.3, true)
+			"Resonance Chain":
+				# Interlocked resonance chain nodes
+				draw_arc(c + Vector2(-s * 0.28, s * 0.22), s * 0.46, 0.0, TAU, 20, col, 1.5, true)
+				draw_arc(c + Vector2(s * 0.28, -s * 0.22), s * 0.46, 0.0, TAU, 20, col, 1.5, true)
+			"Forte":
+				# Forte Star inside circle
+				draw_arc(c, s * 0.86, 0.0, TAU, 24, col, 1.4, true)
+				var ir := s * 0.22
+				var orr := s * 0.64
+				draw_colored_polygon(PackedVector2Array([
+					c + Vector2(0, -orr), c + Vector2(ir, -ir),
+					c + Vector2(orr, 0), c + Vector2(ir, ir),
+					c + Vector2(0, orr), c + Vector2(-ir, ir),
+					c + Vector2(-orr, 0), c + Vector2(-ir, -ir),
+				]), col)
+			"Archive":
+				# Profile / Archive card
+				var rect := Rect2(c + Vector2(-s * 0.68, -s * 0.78), Vector2(s * 1.36, s * 1.56))
+				draw_rect(rect, col, false, 1.4)
+				draw_circle(c + Vector2(0.0, -s * 0.22), s * 0.26, col)
+				draw_line(c + Vector2(-s * 0.42, s * 0.36), c + Vector2(s * 0.42, s * 0.36), col, 1.5, true)
+
+
+class DotsMorePill extends Button:
+	func _ready() -> void:
+		flat = true
+		text = ""
+		focus_mode = Control.FOCUS_NONE
+		var empty := StyleBoxEmpty.new()
+		for st in ["normal", "hover", "pressed", "disabled", "focus"]:
+			add_theme_stylebox_override(st, empty)
+		mouse_entered.connect(queue_redraw)
+		mouse_exited.connect(queue_redraw)
+
+	func _draw() -> void:
+		var r := Rect2(Vector2.ZERO, size)
+		var hover := is_hovered()
+		var bg := Color(0.055, 0.078, 0.145, 0.58 if hover else 0.44)
+		draw_rect(r, bg, true)
+		draw_rect(r, Color(1.0, 1.0, 1.0, 0.18), false, 1.0)
+		var c := size * 0.5
+		var dot_col := Color(0.95, 0.96, 1.0, 0.92 if hover else 0.76)
+		for dx in [-6.0, 0.0, 6.0]:
+			draw_circle(c + Vector2(dx, 0.0), 1.6, dot_col)
+
+
+class SolidWhiteDotsButton extends Button:
+	func _ready() -> void:
+		flat = true
+		text = ""
+		focus_mode = Control.FOCUS_NONE
+		var empty := StyleBoxEmpty.new()
+		for st in ["normal", "hover", "pressed", "disabled", "focus"]:
+			add_theme_stylebox_override(st, empty)
+		mouse_entered.connect(queue_redraw)
+		mouse_exited.connect(queue_redraw)
+
+	func _draw() -> void:
+		var c := size * 0.5
+		var r := minf(size.x, size.y) * 0.5 - 1.5
+		var hover := is_hovered()
+		draw_circle(c, r, Color(0.96, 0.97, 1.0, 1.0 if hover else 0.92))
+		var dot_col := Color(0.07, 0.09, 0.15, 0.95)
+		for dx in [-4.0, 0.0, 4.0]:
+			draw_circle(c + Vector2(dx, 0.0), 1.35, dot_col)
+
+
+class RoleIconControl extends Control:
+	var role_kind: String = "dps"
+	func _draw() -> void:
+		var c := size * 0.5
+		var col := Color(0.957, 0.965, 0.984, 0.90)
+		var s := minf(size.x, size.y) * 0.42
+		draw_circle(c, s * 1.08, Color(0.08, 0.11, 0.20, 0.35))
+		draw_arc(c, s * 1.08, 0.0, TAU, 24, Color(1.0, 1.0, 1.0, 0.22), 1.0, true)
+		match role_kind:
+			"dps":
+				draw_line(c + Vector2(-s * 0.55, s * 0.55), c + Vector2(s * 0.60, -s * 0.60), col, 1.8, true)
+				draw_line(c + Vector2(-s * 0.38, s * 0.08), c + Vector2(-s * 0.08, s * 0.38), col, 1.7, true)
+			"lib":
+				var ir := s * 0.20
+				var r := s * 0.64
+				draw_colored_polygon(PackedVector2Array([
+					c + Vector2(0, -r), c + Vector2(ir, -ir),
+					c + Vector2(r, 0), c + Vector2(ir, ir),
+					c + Vector2(0, r), c + Vector2(-ir, ir),
+					c + Vector2(-r, 0), c + Vector2(-ir, -ir),
+				]), col)
+			"swap":
+				draw_arc(c, s * 0.56, -PI * 0.85, -PI * 0.08, 14, col, 1.6, true)
+				draw_arc(c, s * 0.56, PI * 0.15, PI * 0.92, 14, col, 1.6, true)
+				draw_circle(c, 1.8, col)
+			"amp":
+				draw_polyline(PackedVector2Array([
+					c + Vector2(s * 0.16, -s * 0.58),
+					c + Vector2(-s * 0.28, s * 0.04),
+					c + Vector2(s * 0.18, s * 0.04),
+					c + Vector2(-s * 0.16, s * 0.58),
+				]), col, 1.7, true)
+
+
+class GearIconButton extends Button:
+	func _ready() -> void:
+		flat = true
+		text = ""
+		tooltip_text = "Settings"
+		focus_mode = Control.FOCUS_NONE
+		var empty := StyleBoxEmpty.new()
+		for st in ["normal", "hover", "pressed", "disabled", "focus"]:
+			add_theme_stylebox_override(st, empty)
+		mouse_entered.connect(queue_redraw)
+		mouse_exited.connect(queue_redraw)
+
+	func _draw() -> void:
+		var rect := Rect2(Vector2.ZERO, size)
+		var hover := is_hovered()
+		var fill := Color(210.0 / 255.0, 220.0 / 255.0, 235.0 / 255.0, 0.40 if hover else 0.26)
+		draw_rect(rect, fill, true)
+		draw_rect(rect, Color(1.0, 1.0, 1.0, 0.55 if hover else 0.36), false, 1.2)
+		var c := size * 0.5
+		var col := Color(0.98, 0.99, 1.0, 0.96)
+		draw_arc(c, 5.4, 0.0, TAU, 20, col, 1.8, true)
+		for i in range(8):
+			var ang := float(i) * (TAU / 8.0)
+			var dir := Vector2(cos(ang), sin(ang))
+			draw_line(c + dir * 6.2, c + dir * 8.8, col, 2.0, true)
 
 
 class LobbyRosterSlot extends Button:
 	var slot_index: String = "01"
 	var portrait_tex: Texture2D = null
 	var active_slot: bool = false
+	var upcoming_male: bool = false
 
 	func _ready() -> void:
 		flat = true
@@ -219,18 +468,15 @@ class LobbyRosterSlot extends Button:
 		return portrait_tex
 
 	func _draw() -> void:
-		var c := size * 0.5
-		var r := minf(size.x, size.y) * 0.5 - 3.0
-		if r <= 4.0:
-			return
+		# 48px diameter circle aligned to right side; faint index number tucked on left
+		var r := 24.0
+		var c := Vector2(size.x - r - 3.0, size.y * 0.5)
 
 		if active_slot:
-			draw_arc(c, r + 2.4, 0.0, TAU, 48, Color(0.863, 0.894, 1.0, 0.34), 2.8, true)
-			# Tiny active side pip on left edge
-			draw_circle(Vector2(1.5, c.y), 2.0, Color(0.969, 0.945, 0.875, 0.95))
+			# Glowing warm-gold #F2D37D active ring + soft outer bloom
+			draw_arc(c, r + 2.5, 0.0, TAU, 48, Color(0.949, 0.827, 0.490, 0.34), 3.6, true)
 
 		if portrait_tex != null:
-			# Clip portrait image cleanly inside a 48-segment anti-aliased circle
 			var pts := PackedVector2Array()
 			var cols := PackedColorArray()
 			var uvs := PackedVector2Array()
@@ -243,23 +489,37 @@ class LobbyRosterSlot extends Button:
 				uvs.append(Vector2(0.5 + 0.5 * dir.x, 0.5 + 0.5 * dir.y))
 			draw_polygon(pts, cols, uvs, portrait_tex)
 		else:
-			draw_circle(c, r, Color(0.05, 0.07, 0.13, 0.42))
-			# Subtle minimalist lock/plus icon
-			var dcol := Color(0.714, 0.745, 0.820, 0.46)
-			var s := r * 0.38
-			var body := Rect2(c + Vector2(-s * 0.65, -s * 0.08), Vector2(s * 1.30, s * 0.98))
-			draw_rect(body, dcol, false, 1.4)
-			draw_arc(c + Vector2(0.0, -s * 0.10), s * 0.42, PI, TAU, 16, dcol, 1.4, true)
+			draw_circle(c, r, Color(0.043, 0.067, 0.133, 0.54))
+			var dcol := Color(0.745, 0.788, 0.878, 0.48)
+			if upcoming_male:
+				# Upcoming male hero bust silhouette + subtle lock pip
+				draw_circle(c + Vector2(0.0, -5.0), 4.8, dcol)
+				draw_colored_polygon(PackedVector2Array([
+					c + Vector2(-9.2, 10.5),
+					c + Vector2(-7.0, 2.2),
+					c + Vector2(7.0, 2.2),
+					c + Vector2(9.2, 10.5),
+				]), dcol)
+			else:
+				var s := r * 0.34
+				var body := Rect2(c + Vector2(-s * 0.65, -s * 0.05), Vector2(s * 1.30, s * 0.96))
+				draw_rect(body, dcol, false, 1.4)
+				draw_arc(c + Vector2(0.0, -s * 0.08), s * 0.42, PI, TAU, 16, dcol, 1.4, true)
 
-		var ring_col := Color(0.95, 0.96, 1.0, 0.94) if active_slot else Color(1.0, 1.0, 1.0, 0.28)
-		draw_arc(c, r, 0.0, TAU, 48, ring_col, 1.8 if active_slot else 1.2, true)
+		var ring_col := Color(0.949, 0.827, 0.490, 0.98) if active_slot else Color(1.0, 1.0, 1.0, 0.24)
+		draw_arc(c, r, 0.0, TAU, 48, ring_col, 2.0 if active_slot else 1.1, true)
 
-		# Tiny crisp slot index label ("01" .. "04") at top-left
+		if active_slot:
+			# Tiny glowing cyan/gold dot at top-right of active portrait
+			var dot_pos := c + Vector2(r * 0.70, -r * 0.70)
+			draw_circle(dot_pos, 4.8, Color(0.55, 0.88, 1.0, 0.35))
+			draw_circle(dot_pos, 2.6, Color(0.96, 0.92, 0.74, 1.0))
+
+		# Faint vertical-tucked index number ("01" .. "05") left of circle
 		var font := ThemeDB.fallback_font
 		if font:
-			var label_pos := Vector2(1.0, 10.0)
-			var idx_col := Color(0.969, 0.945, 0.875, 0.96) if active_slot else Color(0.714, 0.745, 0.820, 0.68)
-			draw_string(font, label_pos + Vector2(1.0, 1.0), slot_index, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(0.04, 0.05, 0.10, 0.85))
+			var label_pos := Vector2(1.0, c.y + 3.5)
+			var idx_col := Color(0.949, 0.827, 0.490, 0.95) if active_slot else Color(0.745, 0.776, 0.847, 0.46)
 			draw_string(font, label_pos, slot_index, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, idx_col)
 
 
@@ -269,7 +529,7 @@ class LobbyGlyphButton extends Button:
 		set(v):
 			toggled_state = v
 			queue_redraw()
-	var glass_circle: bool = true
+	var solid_white_circle: bool = false
 
 	func _ready() -> void:
 		flat = true
@@ -285,57 +545,32 @@ class LobbyGlyphButton extends Button:
 		var c := size * 0.5
 		var r := minf(size.x, size.y) * 0.5 - 2.0
 		var hover := is_hovered()
-		if glass_circle:
-			draw_circle(c, r, Color(0.05, 0.07, 0.13, 0.52 if hover else 0.36))
-			draw_arc(c, r, 0.0, TAU, 36, Color(1.0, 1.0, 1.0, 0.55 if hover else 0.32), 1.2, true)
+		if solid_white_circle:
+			draw_circle(c, r, Color(0.96, 0.97, 1.0, 1.0 if hover else 0.94))
+		else:
+			draw_circle(c, r, Color(0.05, 0.07, 0.13, 0.54 if hover else 0.38))
+			draw_arc(c, r, 0.0, TAU, 36, Color(1.0, 1.0, 1.0, 0.58 if hover else 0.34), 1.2, true)
 
-		var col := Color(0.949, 0.957, 0.973, 0.95 if hover else 0.78)
+		var col := Color(0.08, 0.10, 0.18, 0.95) if solid_white_circle else Color(0.957, 0.965, 0.984, 0.95 if hover else 0.84)
 		var s := r * 0.48
 		match glyph:
-			"chevron":
-				draw_polyline(PackedVector2Array([
-					c + Vector2(3.5, -6.5),
-					c + Vector2(-3.0, 0.0),
-					c + Vector2(3.5, 6.5),
-				]), col, 1.8, true)
-			"audio":
-				# Minimal speaker + sound waves
-				draw_colored_polygon(PackedVector2Array([
-					c + Vector2(-6.0, -3.0),
-					c + Vector2(-2.5, -3.0),
-					c + Vector2(1.5, -6.5),
-					c + Vector2(1.5, 6.5),
-					c + Vector2(-2.5, 3.0),
-					c + Vector2(-6.0, 3.0),
-				]), col)
-				if toggled_state:
-					draw_line(c + Vector2(4.0, -3.5), c + Vector2(8.0, 3.5), Color(0.95, 0.55, 0.65, 0.9), 1.6, true)
-					draw_line(c + Vector2(8.0, -3.5), c + Vector2(4.0, 3.5), Color(0.95, 0.55, 0.65, 0.9), 1.6, true)
-				else:
-					draw_arc(c + Vector2(2.0, 0.0), 4.2, -0.7, 0.7, 10, col, 1.4, true)
-					draw_arc(c + Vector2(2.0, 0.0), 7.2, -0.75, 0.75, 12, col, 1.4, true)
 			"eye":
-				# Minimalist eye outline + iris
 				draw_arc(c + Vector2(0.0, 5.2), s * 1.18, PI * 1.24, PI * 1.76, 18, col, 1.5, true)
 				draw_arc(c + Vector2(0.0, -5.2), s * 1.18, PI * 0.24, PI * 0.76, 18, col, 1.5, true)
 				draw_circle(c, 2.3, col)
 				if toggled_state:
 					draw_line(c + Vector2(-s * 0.75, s * 0.65), c + Vector2(s * 0.75, -s * 0.65), col, 1.6, true)
-			"reset":
-				# Minimalist circular reset arrow
-				draw_arc(c, s * 0.74, -PI * 0.75, PI * 0.85, 24, col, 1.5, true)
-				var tip := c + Vector2(cos(-PI * 0.75), sin(-PI * 0.75)) * (s * 0.74)
-				draw_polyline(PackedVector2Array([
-					tip + Vector2(-0.5, 4.2),
-					tip,
-					tip + Vector2(4.2, 0.8),
-				]), col, 1.5, true)
+			"grid_reset":
+				# 4-dot grid icon inside solid white circle (resets 360 rotation angle)
+				for dx in [-3.4, 3.4]:
+					for dy in [-3.4, 3.4]:
+						draw_circle(c + Vector2(dx, dy), 2.1, col)
 
 
 class SparkGlyphControl extends Control:
 	func _draw() -> void:
 		var c := size * 0.5
-		var r := 6.5
+		var r := 7.0
 		var inner := 2.0
 		var pts := PackedVector2Array([
 			c + Vector2(0.0, -r),
@@ -347,7 +582,7 @@ class SparkGlyphControl extends Control:
 			c + Vector2(-r, 0.0),
 			c + Vector2(-inner, -inner),
 		])
-		draw_colored_polygon(pts, Color(0.949, 0.957, 0.973, 0.70))
+		draw_colored_polygon(pts, Color(0.957, 0.965, 0.984, 0.86))
 
 
 func _ready() -> void:
@@ -368,10 +603,10 @@ func _ready() -> void:
 		save_settings_btn.pressed.connect(_on_save_settings_pressed)
 	if close_settings_btn:
 		close_settings_btn.pressed.connect(_on_close_settings_pressed)
-	if back_chevron_btn:
-		back_chevron_btn.pressed.connect(func(): _switch_tab("Overview"))
-	if audio_btn:
-		audio_btn.pressed.connect(_on_audio_toggled)
+	if stats_more_pill:
+		stats_more_pill.pressed.connect(_on_stats_more_pressed)
+	if roles_more_btn:
+		roles_more_btn.pressed.connect(func(): _switch_tab("Resonance Chain"))
 	if reset_angle_btn:
 		reset_angle_btn.pressed.connect(_on_reset_angle_pressed)
 	if hide_ui_btn:
@@ -379,7 +614,6 @@ func _ready() -> void:
 	if settings_modal:
 		settings_modal.visible = false
 
-	# Optional LobbyBGM slot: silent/no-error when empty
 	if lobby_bgm and lobby_bgm.stream != null and not lobby_bgm.playing:
 		lobby_bgm.play()
 
@@ -439,68 +673,72 @@ func _setup_custom_widgets() -> void:
 		hero_name_lbl.text = HERO_NAME
 	if hero_sub_lbl:
 		hero_sub_lbl.text = HERO_SUBTITLE
+	if overview_icon:
+		overview_icon.set_script(OverviewSilhouetteControl)
+		overview_icon.queue_redraw()
+	if gold_accent_line:
+		gold_accent_line.set_script(GoldAccentControl)
+		gold_accent_line.set("vertical_mode", true)
+		gold_accent_line.queue_redraw()
+	if gold_level_bar:
+		gold_level_bar.set_script(GoldAccentControl)
+		gold_level_bar.set("vertical_mode", false)
+		gold_level_bar.queue_redraw()
 	if element_badge:
 		element_badge.set_script(SakuraBadgeControl)
 		element_badge.queue_redraw()
 	if rarity_stars:
 		rarity_stars.set_script(DiamondStarsControl)
 		rarity_stars.queue_redraw()
-	if spark_icon:
-		spark_icon.set_script(SparkGlyphControl)
-		spark_icon.queue_redraw()
-
-	if back_chevron_btn:
-		back_chevron_btn.set_script(LobbyGlyphButton)
-		back_chevron_btn.set("glyph", "chevron")
-		back_chevron_btn.set("glass_circle", false)
-		back_chevron_btn.queue_redraw()
-
-	if audio_btn:
-		audio_btn.set_script(LobbyGlyphButton)
-		audio_btn.set("glyph", "audio")
-		audio_btn.set("glass_circle", false)
-		audio_btn.queue_redraw()
-
-	if reset_angle_btn:
-		reset_angle_btn.set_script(LobbyGlyphButton)
-		reset_angle_btn.set("glyph", "reset")
-		reset_angle_btn.set("glass_circle", true)
-		reset_angle_btn.queue_redraw()
+	if stats_more_pill:
+		stats_more_pill.set_script(DotsMorePill)
+		stats_more_pill.queue_redraw()
+	if roles_more_btn:
+		roles_more_btn.set_script(SolidWhiteDotsButton)
+		roles_more_btn.queue_redraw()
+	if settings_btn:
+		settings_btn.set_script(GearIconButton)
+		settings_btn.queue_redraw()
+	if top_right_spark:
+		top_right_spark.set_script(SparkGlyphControl)
+		top_right_spark.queue_redraw()
 
 	if hide_ui_btn:
 		hide_ui_btn.set_script(LobbyGlyphButton)
 		hide_ui_btn.set("glyph", "eye")
-		hide_ui_btn.set("glass_circle", true)
+		hide_ui_btn.set("solid_white_circle", false)
 		hide_ui_btn.queue_redraw()
+
+	if reset_angle_btn:
+		reset_angle_btn.set_script(LobbyGlyphButton)
+		reset_angle_btn.set("glyph", "grid_reset")
+		reset_angle_btn.set("solid_white_circle", true)
+		reset_angle_btn.queue_redraw()
 
 
 func _style_lobby_ui() -> void:
 	if play_btn:
 		play_btn.focus_mode = Control.FOCUS_NONE
 		var play_n := StyleBoxFlat.new()
-		play_n.bg_color = Color(0.953, 0.961, 0.988, 0.90)
+		play_n.bg_color = Color(210.0 / 255.0, 220.0 / 255.0, 235.0 / 255.0, 0.28)
 		play_n.set_border_width_all(1)
-		play_n.border_color = Color(1.0, 1.0, 1.0, 0.96)
-		play_n.set_corner_radius_all(21)
+		play_n.border_color = Color(1.0, 1.0, 1.0, 0.42)
+		play_n.set_corner_radius_all(2)
 		var play_p := StyleBoxFlat.new()
-		play_p.bg_color = Color(0.863, 0.894, 1.0, 0.98)
+		play_p.bg_color = Color(210.0 / 255.0, 220.0 / 255.0, 235.0 / 255.0, 0.46)
 		play_p.set_border_width_all(1)
-		play_p.border_color = Color(1.0, 1.0, 1.0, 1.0)
-		play_p.set_corner_radius_all(21)
+		play_p.border_color = Color(1.0, 1.0, 1.0, 0.85)
+		play_p.set_corner_radius_all(2)
 		play_btn.add_theme_stylebox_override("normal", play_n)
 		play_btn.add_theme_stylebox_override("hover", play_p)
 		play_btn.add_theme_stylebox_override("pressed", play_p)
-		var dark_txt := Color(0.043, 0.055, 0.102, 1.0)  # #0B0E1A
-		play_btn.add_theme_color_override("font_color", dark_txt)
-		play_btn.add_theme_color_override("font_hover_color", dark_txt)
-		play_btn.add_theme_color_override("font_pressed_color", dark_txt)
-
-	if settings_btn:
-		_style_glass_pill(settings_btn)
+		play_btn.add_theme_color_override("font_color", Color.WHITE)
+		play_btn.add_theme_color_override("font_hover_color", Color.WHITE)
+		play_btn.add_theme_color_override("font_pressed_color", Color.WHITE)
 
 	if settings_modal:
 		var mod_sb := StyleBoxFlat.new()
-		mod_sb.bg_color = Color(0.04, 0.06, 0.11, 0.88)
+		mod_sb.bg_color = Color(0.04, 0.06, 0.11, 0.90)
 		mod_sb.set_border_width_all(1)
 		mod_sb.border_color = Color(1.0, 1.0, 1.0, 0.34)
 		mod_sb.set_corner_radius_all(14)
@@ -532,15 +770,15 @@ func _style_lobby_ui() -> void:
 func _style_glass_pill(btn: Button) -> void:
 	btn.focus_mode = Control.FOCUS_NONE
 	var sb_n := StyleBoxFlat.new()
-	sb_n.bg_color = Color(0.06, 0.08, 0.14, 0.35)
+	sb_n.bg_color = Color(0.06, 0.08, 0.14, 0.40)
 	sb_n.set_border_width_all(1)
 	sb_n.border_color = Color(1.0, 1.0, 1.0, 0.35)
-	sb_n.set_corner_radius_all(21)
+	sb_n.set_corner_radius_all(4)
 	var sb_p := StyleBoxFlat.new()
-	sb_p.bg_color = Color(0.14, 0.18, 0.28, 0.60)
+	sb_p.bg_color = Color(0.14, 0.18, 0.28, 0.65)
 	sb_p.set_border_width_all(1)
 	sb_p.border_color = Color(0.863, 0.894, 1.0, 0.85)
-	sb_p.set_corner_radius_all(21)
+	sb_p.set_corner_radius_all(4)
 	btn.add_theme_stylebox_override("normal", sb_n)
 	btn.add_theme_stylebox_override("hover", sb_p)
 	btn.add_theme_stylebox_override("pressed", sb_p)
@@ -554,12 +792,12 @@ func _setup_left_nav_rail() -> void:
 		ch.queue_free()
 	_nav_buttons.clear()
 
-	for tab_name in ["Overview", "Weapon", "Skills", "Echo"]:
+	for tab_name in NAV_TABS:
 		var nb := NavRailButton.new()
-		nb.name = "Nav" + tab_name
+		nb.name = "Nav" + tab_name.replace(" ", "")
 		nb.nav_key = tab_name
 		nb.active = (tab_name == _active_tab)
-		nb.custom_minimum_size = Vector2(38.0, 42.0)
+		nb.custom_minimum_size = Vector2(36.0, 36.0)
 		nb.pressed.connect(_switch_tab.bind(tab_name))
 		left_nav_rail.add_child(nb)
 		_nav_buttons[tab_name] = nb
@@ -579,7 +817,13 @@ func _switch_tab(tab_name: String) -> void:
 	if stats_box:
 		stats_box.modulate.a = 0.0
 		var tw := create_tween()
-		tw.tween_property(stats_box, "modulate:a", 1.0, 0.18).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		tw.tween_property(stats_box, "modulate:a", 1.0, 0.16).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+
+
+func _on_stats_more_pressed() -> void:
+	var idx := NAV_TABS.find(_active_tab)
+	var next_idx := (idx + 1) % NAV_TABS.size()
+	_switch_tab(NAV_TABS[next_idx])
 
 
 func _populate_stats(tab_name: String) -> void:
@@ -590,34 +834,42 @@ func _populate_stats(tab_name: String) -> void:
 
 	var rows: Array = TAB_ROWS.get(tab_name, TAB_ROWS["Overview"])
 	for idx in range(rows.size()):
-		var pair: Array = rows[idx]
+		var entry: Array = rows[idx]
 		var row_panel := PanelContainer.new()
 		row_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color(0.051, 0.067, 0.125, 0.30 if idx % 2 == 0 else 0.0)  # #0D1120 at 0.30
+		# Alternating subtle translucent dark strip (#0B1224 at 45% alpha) behind odd rows (1st, 3rd, 5th)
+		sb.bg_color = Color(0.0431, 0.0706, 0.1412, 0.45 if idx % 2 == 0 else 0.0)
 		sb.set_border_width_all(0)
-		sb.set_corner_radius_all(3)
-		sb.content_margin_left = 8.0
+		sb.set_corner_radius_all(2)
+		sb.content_margin_left = 6.0
 		sb.content_margin_right = 8.0
-		sb.content_margin_top = 4.0
-		sb.content_margin_bottom = 4.0
+		sb.content_margin_top = 3.0
+		sb.content_margin_bottom = 3.0
 		row_panel.add_theme_stylebox_override("panel", sb)
 
 		var hbox := HBoxContainer.new()
 		hbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		hbox.add_theme_constant_override("separation", 6)
 		row_panel.add_child(hbox)
 
+		var icon_ctrl := StatIconControl.new()
+		icon_ctrl.icon_key = str(entry[0])
+		icon_ctrl.custom_minimum_size = Vector2(15.0, 15.0)
+		icon_ctrl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		hbox.add_child(icon_ctrl)
+
 		var key_lbl := Label.new()
-		key_lbl.text = str(pair[0])
+		key_lbl.text = str(entry[1])
 		key_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		key_lbl.add_theme_font_size_override("font_size", 13)
+		key_lbl.add_theme_font_size_override("font_size", 12)
 		key_lbl.add_theme_color_override("font_color", COL_MUTED)
 		hbox.add_child(key_lbl)
 
 		var val_lbl := Label.new()
-		val_lbl.text = str(pair[1])
+		val_lbl.text = str(entry[2])
 		val_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		val_lbl.add_theme_font_size_override("font_size", 14)
+		val_lbl.add_theme_font_size_override("font_size", 13)
 		val_lbl.add_theme_color_override("font_color", COL_PRIMARY)
 		hbox.add_child(val_lbl)
 
@@ -630,26 +882,12 @@ func _populate_roles() -> void:
 	for ch in roles_row.get_children():
 		ch.queue_free()
 
-	for role_txt in ["Main DPS", "Swift Blade"]:
-		var pill := PanelContainer.new()
-		pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color(0.08, 0.10, 0.18, 0.55)
-		sb.set_border_width_all(1)
-		sb.border_color = Color(1.0, 1.0, 1.0, 0.20)
-		sb.set_corner_radius_all(10)
-		sb.content_margin_left = 10.0
-		sb.content_margin_right = 10.0
-		sb.content_margin_top = 3.0
-		sb.content_margin_bottom = 3.0
-		pill.add_theme_stylebox_override("panel", sb)
-
-		var lbl := Label.new()
-		lbl.text = role_txt
-		lbl.add_theme_font_size_override("font_size", 12)
-		lbl.add_theme_color_override("font_color", COL_HIGHLIGHT)
-		pill.add_child(lbl)
-		roles_row.add_child(pill)
+	for rkind in ["dps", "lib", "swap", "amp"]:
+		var icon := RoleIconControl.new()
+		icon.role_kind = rkind
+		icon.custom_minimum_size = Vector2(28.0, 28.0)
+		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		roles_row.add_child(icon)
 
 
 func _setup_right_rail() -> void:
@@ -660,26 +898,30 @@ func _setup_right_rail() -> void:
 
 	var portrait_tex := load(HERO_PORTRAIT_PATH) as Texture2D
 	var slots := [
-		{"name": "HeroSlot01", "idx": "01", "active": true, "disabled": false, "tex": portrait_tex},
-		{"name": "HeroSlot02", "idx": "02", "active": false, "disabled": true, "tex": null},
-		{"name": "HeroSlot03", "idx": "03", "active": false, "disabled": true, "tex": null},
-		{"name": "HeroSlot04", "idx": "04", "active": false, "disabled": true, "tex": null},
+		{"name": "HeroSlot01", "idx": "01", "active": true, "disabled": false, "male": false, "tex": portrait_tex},
+		{"name": "HeroSlot02", "idx": "02", "active": false, "disabled": true, "male": true, "tex": null},
+		{"name": "HeroSlot03", "idx": "03", "active": false, "disabled": true, "male": false, "tex": null},
+		{"name": "HeroSlot04", "idx": "04", "active": false, "disabled": true, "male": false, "tex": null},
+		{"name": "HeroSlot05", "idx": "05", "active": false, "disabled": true, "male": false, "tex": null},
 	]
 	for s in slots:
 		var slot := LobbyRosterSlot.new()
 		slot.name = s["name"]
 		slot.slot_index = s["idx"]
 		slot.active_slot = bool(s["active"])
+		slot.upcoming_male = bool(s["male"])
 		slot.portrait_tex = s["tex"]
-		slot.custom_minimum_size = Vector2(52.0, 52.0)
+		slot.custom_minimum_size = Vector2(68.0, 52.0)
 		slot.disabled = bool(s["disabled"])
+		if bool(s["male"]):
+			slot.tooltip_text = "Upcoming Male Resonator"
 		right_rail.add_child(slot)
 
 
 func _process(delta: float) -> void:
-	if hero_pivot and absf(_spin_velocity) > 0.001:
-		hero_pivot.rotation.y += _spin_velocity * delta
-		_spin_velocity = lerpf(_spin_velocity, 0.0, minf(1.0, delta * 6.5))
+	if hero_pivot and absf(_angular_velocity) > 0.001:
+		hero_pivot.rotation.y += _angular_velocity * delta
+		_angular_velocity = lerpf(_angular_velocity, 0.0, minf(1.0, delta * 5.2))
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -689,7 +931,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.pressed and _drag_touch_idx == -1:
 			_drag_touch_idx = event.index
 			_press_drag_dist = 0.0
-			_spin_velocity = 0.0
+			_angular_velocity = 0.0
+			if _angle_tween and _angle_tween.is_valid():
+				_angle_tween.kill()
 		elif not event.pressed and event.index == _drag_touch_idx:
 			_drag_touch_idx = -1
 			if _ui_hidden and _press_drag_dist < 10.0:
@@ -697,13 +941,15 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventScreenDrag and event.index == _drag_touch_idx:
 		_press_drag_dist += event.relative.length()
 		if hero_pivot:
-			hero_pivot.rotation.y += event.relative.x * 0.011
-			_spin_velocity = event.relative.x * 0.35
+			hero_pivot.rotation.y += event.relative.x * 0.012
+			_angular_velocity = clampf(event.relative.x * 0.42, -14.0, 14.0)
 	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		if event.pressed:
 			_mouse_dragging = true
 			_press_drag_dist = 0.0
-			_spin_velocity = 0.0
+			_angular_velocity = 0.0
+			if _angle_tween and _angle_tween.is_valid():
+				_angle_tween.kill()
 		else:
 			if _mouse_dragging and _ui_hidden and _press_drag_dist < 10.0:
 				_set_ui_hidden(false)
@@ -711,8 +957,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventMouseMotion and _mouse_dragging:
 		_press_drag_dist += event.relative.length()
 		if hero_pivot:
-			hero_pivot.rotation.y += event.relative.x * 0.011
-			_spin_velocity = event.relative.x * 0.35
+			hero_pivot.rotation.y += event.relative.x * 0.012
+			_angular_velocity = clampf(event.relative.x * 0.42, -14.0, 14.0)
 
 
 func _on_hide_ui_pressed() -> void:
@@ -745,21 +991,13 @@ func _set_ui_hidden(hidden: bool) -> void:
 func _on_reset_angle_pressed() -> void:
 	if hero_pivot == null:
 		return
-	_spin_velocity = 0.0
+	_angular_velocity = 0.0
 	if _angle_tween and _angle_tween.is_valid():
 		_angle_tween.kill()
 	var wrapped := wrapf(hero_pivot.rotation.y, -PI, PI)
 	hero_pivot.rotation.y = wrapped
 	_angle_tween = create_tween()
 	_angle_tween.tween_property(hero_pivot, "rotation:y", 0.0, 0.42).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-
-
-func _on_audio_toggled() -> void:
-	_audio_muted = not _audio_muted
-	if audio_btn:
-		audio_btn.set("toggled_state", _audio_muted)
-	if lobby_bgm:
-		lobby_bgm.volume_db = -80.0 if _audio_muted else 0.0
 
 
 func _load_ai_config() -> void:
