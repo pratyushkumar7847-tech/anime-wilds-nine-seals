@@ -277,27 +277,30 @@ func _try_step_up(move_dir: Vector3, horiz_speed: float, delta: float) -> void:
 	if test_move(raised_xform, fwd_motion):
 		return
 
-	# Raycast straight down from ahead of the raised position to find exact step surface
+	# Raycast straight down ahead of the capsule (radius 0.40m) to find exact step surface
 	var space := get_world_3d().direct_space_state
 	if space == null:
 		return
-	var probe_origin := global_position + up_motion + move_dir * maxf(step_dist, 0.26) + Vector3(0.0, 0.08, 0.0)
-	var probe_end := probe_origin - Vector3(0.0, max_step_height + 0.12, 0.0)
-	var query := PhysicsRayQueryParameters3D.create(probe_origin, probe_end)
-	query.exclude = [get_rid()]
-	var hit := space.intersect_ray(query)
-	if hit.is_empty():
+	var best_rise := 0.0
+	for probe_fwd in [0.32, 0.46, maxf(step_dist + 0.44, 0.56)]:
+		var probe_origin := global_position + up_motion + move_dir * probe_fwd + Vector3(0.0, 0.08, 0.0)
+		var probe_end := probe_origin - Vector3(0.0, max_step_height + 0.12, 0.0)
+		var query := PhysicsRayQueryParameters3D.create(probe_origin, probe_end)
+		query.exclude = [get_rid()]
+		var hit := space.intersect_ray(query)
+		if hit.is_empty():
+			continue
+		var hit_normal: Vector3 = hit.normal
+		if hit_normal.angle_to(Vector3.UP) > floor_max_angle:
+			continue
+		var step_rise: float = float(hit.position.y) - global_position.y
+		if step_rise > 0.015 and step_rise <= max_step_height + 0.02 and step_rise > best_rise:
+			best_rise = step_rise
+	if best_rise <= 0.015:
 		return
 
-	var hit_normal: Vector3 = hit.normal
-	if hit_normal.angle_to(Vector3.UP) > floor_max_angle:
-		return
-	var step_rise: float = float(hit.position.y) - global_position.y
-	if step_rise <= 0.015 or step_rise > max_step_height + 0.02:
-		return
-
-	global_position.y += step_rise
-	_step_visual_offset = clampf(_step_visual_offset - step_rise, -max_step_height, 0.0)
+	global_position.y += best_rise
+	_step_visual_offset = clampf(_step_visual_offset - best_rise, -max_step_height, 0.0)
 	_climb_hold_timer = 0.30
 
 
@@ -417,8 +420,18 @@ func _process_stair_climb_mode(delta: float, input_vec: Vector2) -> void:
 		if fn.y <= 0.96:
 			_has_stepped_onto_stair_slope = true
 		elif _has_stepped_onto_stair_slope and fn.y > 0.96 and _stair_align_timer <= 0.0:
-			set_stair_climb(false)
-			return
+			# Confirm we are truly on a flat landing (not a stepped stone tread above RampCol)
+			var still_on_stair := false
+			var sp := get_world_3d().direct_space_state
+			if sp != null:
+				var rq := PhysicsRayQueryParameters3D.create(global_position + Vector3(0.0, 0.6, 0.0), global_position + Vector3(0.0, -0.8, 0.0), STAIR_COLLISION_MASK)
+				rq.exclude = [get_rid()]
+				var rh := sp.intersect_ray(rq)
+				if not rh.is_empty() and (rh.normal as Vector3).y <= 0.96:
+					still_on_stair = true
+			if not still_on_stair:
+				set_stair_climb(false)
+				return
 	if not _has_stepped_onto_stair_slope and not _near_stair and _stair_align_timer <= 0.0:
 		set_stair_climb(false)
 		return
