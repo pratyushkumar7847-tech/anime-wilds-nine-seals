@@ -12,6 +12,7 @@ func _initialize() -> void:
 		"res://shaders/anime_foliage.gdshader",
 		"res://shaders/cosmic_lobby_sky.gdshader",
 		"res://shaders/lobby_hero_breeze.gdshader",
+		"res://shaders/hero_dynamic_cloth.gdshader",
 	]:
 		var sh := load(spath) as Shader
 		if sh == null:
@@ -183,7 +184,41 @@ func _initialize() -> void:
 		return
 	close_btn.pressed.emit()
 	await process_frame
-	print("[LOBBY OK] hero=", hero_name_lbl.text, " anim=", lobby_anim.current_animation, " portrait=", portrait_tex.resource_path, " nav=6 rail_slots=5 hide_ui=verified settings_modal=verified")
+
+	# Verify 11 secondary physics chains, HeroClothPhysics & hero_dynamic_cloth.gdshader in HeroLobby
+	var hero_stage := lobby.get_node_or_null("HeroStage/HeroRotatePivot") as Node3D
+	var lobby_skel_nodes := hero_stage.find_children("*", "Skeleton3D", true, false)
+	if lobby_skel_nodes.is_empty():
+		push_error("HeroLobby missing Skeleton3D")
+		quit(1)
+		return
+	var lobby_cloth := lobby_skel_nodes[0]
+	if lobby_cloth.get_script() != HeroClothPhysics or int(lobby_cloth.call("get_chain_count")) != 11 or int(lobby_cloth.call("get_secondary_bone_count")) != 29:
+		push_error("HeroLobby Skeleton3D missing HeroClothPhysics with 11 chains / 29 secondary bones")
+		quit(1)
+		return
+	for node in hero_stage.find_children("*", "MeshInstance3D", true, false):
+		var mi := node as MeshInstance3D
+		if mi and mi.mesh:
+			for si in range(mi.mesh.get_surface_count()):
+				var fmt: int = mi.mesh.surface_get_format(si)
+				if (fmt & Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS) != 0:
+					push_error("HeroLobby mesh surface exceeds 4 bone weights/vertex (USE_8_BONE_WEIGHTS set)")
+					quit(1)
+					return
+				var sm := mi.get_active_material(si) as ShaderMaterial
+				if sm == null or sm.shader == null or not ("hero_dynamic_cloth.gdshader" in sm.shader.resource_path):
+					push_error("HeroLobby hero mesh missing hero_dynamic_cloth.gdshader")
+					quit(1)
+					return
+	# Spin lobby hero briefly and verify Verlet cloth physics runs smoothly
+	hero_stage.rotation.y += 0.9
+	for _s in 6:
+		await process_frame
+		hero_stage.rotation.y += 0.25
+	lobby.call("_on_reset_angle_pressed")
+	await process_frame
+	print("[LOBBY OK] hero=", hero_name_lbl.text, " anim=", lobby_anim.current_animation, " cloth_chains=11 cloth_bones=29 portrait=", portrait_tex.resource_path, " nav=6 rail_slots=5 hide_ui=verified settings_modal=verified")
 
 	# Click PLAY and verify transition into Zone01_Full.tscn
 	play_btn.pressed.emit()
@@ -267,13 +302,49 @@ func _initialize() -> void:
 		quit(1)
 		return
 	var anim_player := anim_nodes[0] as AnimationPlayer
-	var required_anims := ["Idle", "Walk", "Run", "Jump", "Sit", "Climb"]
+	var required_anims := ["Idle", "Walk", "Run", "Jump", "Sit", "Climb", "ClimbDown", "ClimbIdle"]
 	for aname in required_anims:
 		if not anim_player.has_animation(aname):
 			push_error("AnimationPlayer missing required animation: " + aname + " (has: " + str(anim_player.get_animation_list()) + ")")
 			quit(1)
 			return
-	print("[HERO OK] meshes=", hero_meshes.size(), " min_y=", snappedf(hero_min_y, 0.001), " height=", snappedf(hero_height, 0.001), " anims=", anim_player.get_animation_list())
+
+	# Verify HeroClothPhysics (11 chains / 29 bones), <=4 bone weights, and hero_dynamic_cloth.gdshader in Zone01_Full
+	var zone_cloth := player.get_cloth_physics()
+	if zone_cloth == null or zone_cloth.get_script() != HeroClothPhysics or int(zone_cloth.call("get_chain_count")) != 11 or int(zone_cloth.call("get_secondary_bone_count")) != 29:
+		push_error("Zone01_Full Player Skeleton3D missing HeroClothPhysics with 11 chains / 29 secondary bones")
+		quit(1)
+		return
+	var required_sec_bones := [
+		"HairBack_L_1", "HairBack_L_2", "HairBack_L_3",
+		"HairBack_C_1", "HairBack_C_2", "HairBack_C_3",
+		"HairBack_R_1", "HairBack_R_2", "HairBack_R_3",
+		"HairSide_L_1", "HairSide_L_2", "HairSide_R_1", "HairSide_R_2",
+		"Sleeve_L_1", "Sleeve_L_2", "Sleeve_R_1", "Sleeve_R_2",
+		"SkirtFront_1", "SkirtFront_2", "SkirtFront_3",
+		"SkirtBack_1", "SkirtBack_2", "SkirtBack_3",
+		"SkirtLeft_1", "SkirtLeft_2", "SkirtLeft_3",
+		"SkirtRight_1", "SkirtRight_2", "SkirtRight_3",
+	]
+	for bname in required_sec_bones:
+		if zone_cloth.find_bone(bname) < 0:
+			push_error("Hero Skeleton3D missing secondary physics bone: " + bname)
+			quit(1)
+			return
+	for node in hero_meshes:
+		var mi := node as MeshInstance3D
+		for si in range(mi.mesh.get_surface_count()):
+			if (mi.mesh.surface_get_format(si) & Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS) != 0:
+				push_error("Zone01 hero mesh exceeds 4 bone weights/vertex")
+				quit(1)
+				return
+			var sm := mi.get_active_material(si) as ShaderMaterial
+			if sm == null or sm.shader == null or not ("hero_dynamic_cloth.gdshader" in sm.shader.resource_path):
+				push_error("Zone01 hero mesh missing hero_dynamic_cloth.gdshader")
+				quit(1)
+				return
+
+	print("[HERO OK] meshes=", hero_meshes.size(), " min_y=", snappedf(hero_min_y, 0.001), " height=", snappedf(hero_height, 0.001), " chains=11 bones=48 max_inf<=4 anims=", anim_player.get_animation_list())
 
 	# Verify WuWa glass HUD buttons & SitButton toggle & LobbyButton
 	if hud.get_node_or_null("TouchLayer/InteractButton") != null:
@@ -305,6 +376,66 @@ func _initialize() -> void:
 		push_error("WindowButton must exist on MobileHUD and stay hidden when outside")
 		quit(1)
 		return
+
+	# Verify context-sensitive ClimbStairsButton & Electrolux Royal Stair-Climb Mode on Grand Mansion Stairs
+	var climb_btn := hud.get_node_or_null("TouchLayer/ClimbStairsButton") as WuWaGlassButton
+	if climb_btn == null or climb_btn.visible:
+		push_error("ClimbStairsButton must exist on MobileHUD and stay hidden away from stairs")
+		quit(1)
+		return
+	var saved_pos := player.global_position
+	var saved_vel := player.velocity
+	player.global_position = Vector3(-54.5, 3.30, -8.0)
+	player.velocity = Vector3.ZERO
+	for _f in 6:
+		await physics_frame
+	if not player.is_near_stair() or not climb_btn.visible:
+		push_error("ClimbStairsButton did not appear when near/on Grand Mansion Stairs (near=%s vis=%s)" % [player.is_near_stair(), climb_btn.visible])
+		quit(1)
+		return
+	climb_btn.pressed.emit()
+	await physics_frame
+	if not player.is_stair_climbing() or not climb_btn.active_glow or not climb_btn.gold_ring:
+		push_error("ClimbStairsButton failed to activate Stair-Climb Mode with gold ring")
+		quit(1)
+		return
+	var climb_start_y := player.global_position.y
+	player.set_touch_move(Vector2(0.0, -0.95))
+	for _f in 14:
+		await physics_frame
+	await process_frame
+	if player.global_position.y <= climb_start_y + 0.05 or anim_player.current_animation != "Climb":
+		push_error("Stair ascent failed: dy=%.3f anim=%s" % [player.global_position.y - climb_start_y, anim_player.current_animation])
+		quit(1)
+		return
+	player.set_touch_move(Vector2.ZERO)
+	for _f in 5:
+		await physics_frame
+	await process_frame
+	if player.velocity.length() > 0.05 or anim_player.current_animation != "ClimbIdle":
+		push_error("Stair ClimbIdle / zero-slip failed: vel=%.3f anim=%s" % [player.velocity.length(), anim_player.current_animation])
+		quit(1)
+		return
+	player.set_touch_move(Vector2(0.0, 0.95))
+	for _f in 8:
+		await physics_frame
+	await process_frame
+	if anim_player.current_animation != "ClimbDown":
+		push_error("Stair ClimbDown failed: anim=" + anim_player.current_animation)
+		quit(1)
+		return
+	player.set_touch_move(Vector2.ZERO)
+	climb_btn.pressed.emit()
+	await physics_frame
+	if player.is_stair_climbing():
+		push_error("Tapping ClimbStairsButton again failed to exit Stair-Climb Mode")
+		quit(1)
+		return
+	player.global_position = saved_pos
+	player.velocity = saved_vel
+	for _f in 4:
+		await physics_frame
+	print("[STAIRS OK] ClimbStairsButton + Climb/ClimbDown/ClimbIdle verified")
 
 	# 2b. Verify Poly Haven cloud sky & fog_sky_affect
 	var wenv := scene_inst.get_node_or_null("WorldEnvironment") as WorldEnvironment

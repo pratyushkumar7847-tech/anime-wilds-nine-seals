@@ -2,6 +2,8 @@ extends CharacterBody3D
 class_name PlayerController
 
 signal sit_state_changed(is_sitting: bool)
+signal stair_proximity_changed(near_stair: bool)
+signal stair_climb_mode_changed(climbing: bool)
 
 @export var walk_speed: float = 4.0
 @export var sprint_speed: float = 7.6
@@ -16,9 +18,12 @@ signal sit_state_changed(is_sitting: bool)
 @onready var visual_root: Node3D = $VisualRoot
 
 const HERO_MODEL_PATH := "res://assets/characters/hero_sakura_player.glb"
+const CLOTH_SHADER_PATH := "res://shaders/hero_dynamic_cloth.gdshader"
 const STAND_PIVOT_Y := 1.82
 const SIT_PIVOT_Y := 1.24
-const LOOPING_ANIMS := ["Idle", "Walk", "Run", "Sit", "Climb"]
+const LOOPING_ANIMS := ["Idle", "Walk", "Run", "Sit", "Climb", "ClimbDown", "ClimbIdle"]
+const STAIR_DETECT_RADIUS := 2.2
+const STAIR_COLLISION_MASK := 8
 
 var touch_move_vec: Vector2 = Vector2.ZERO
 var touch_sprint: bool = false
@@ -28,18 +33,31 @@ var _yaw: float = 0.0
 var _pitch: float = -0.32
 var _last_safe_pos: Vector3 = Vector3(-24.0, 2.25, 0.0)
 var _anim_player: AnimationPlayer = null
+var _cloth_physics: Skeleton3D = null
 var _current_anim: String = ""
 var _step_visual_offset: float = 0.0
 var _was_on_floor: bool = true
 var _climb_hold_timer: float = 0.0
 var _prev_pos_y: float = 2.20
 
+var _near_stair: bool = false
+var _is_stair_climbing: bool = false
+var _has_stepped_onto_stair_slope: bool = false
+var _stair_align_timer: float = 0.0
+var _stair_up_dir: Vector3 = Vector3.FORWARD
+var _stair_cam_pitch_offset: float = 0.0
+var _stair_pivot_y_offset: float = 0.0
+var _stair_sphere: SphereShape3D = null
+var _stair_probe_tick: int = 0
+
 
 func _ready() -> void:
-	floor_max_angle = deg_to_rad(52.0)
-	floor_snap_length = 0.40
+	floor_max_angle = deg_to_rad(54.0)
+	floor_snap_length = 0.45
 	floor_stop_on_slope = true
 	floor_constant_speed = true
+	_stair_sphere = SphereShape3D.new()
+	_stair_sphere.radius = STAIR_DETECT_RADIUS
 	_yaw = rotation.y
 	rotation.y = 0.0
 	visual_root.rotation.y = _yaw
@@ -57,10 +75,9 @@ func _setup_character_visual() -> void:
 			var inst := packed.instantiate()
 			inst.name = "HeroSakura"
 			visual_root.add_child(inst)
-	for node in visual_root.find_children("*", "MeshInstance3D", true, false):
-		var mi := node as MeshInstance3D
-		if mi:
-			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+	var cloth_sh := load(CLOTH_SHADER_PATH) as Shader
+	_cloth_physics = HeroClothPhysics.attach_to_hero(visual_root, visual_root, cloth_sh)
 
 	var anim_nodes := visual_root.find_children("*", "AnimationPlayer", true, false)
 	if not anim_nodes.is_empty():
@@ -80,6 +97,18 @@ func _setup_character_visual() -> void:
 
 func get_animation_player() -> AnimationPlayer:
 	return _anim_player
+
+
+func get_cloth_physics() -> Skeleton3D:
+	return _cloth_physics
+
+
+func is_near_stair() -> bool:
+	return _near_stair
+
+
+func is_stair_climbing() -> bool:
+	return _is_stair_climbing
 
 
 func _play_anim(anim_name: String, blend: float = -1.0, force_restart: bool = false, speed_scale: float = 1.0) -> void:
@@ -111,6 +140,8 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func trigger_jump() -> void:
+	if _is_stair_climbing:
+		set_stair_climb(false)
 	if is_sitting:
 		set_sitting(false)
 	if is_on_floor():
@@ -127,11 +158,89 @@ func set_sitting(active: bool) -> void:
 		return
 	if is_sitting == active:
 		return
+	if active and _is_stair_climbing:
+		set_stair_climb(false)
 	is_sitting = active
 	if is_sitting:
 		velocity.x = 0.0
 		velocity.z = 0.0
 	sit_state_changed.emit(is_sitting)
+
+
+func toggle_stair_climb() -> void:
+	set_stair_climb(not _is_stair_climbing)
+
+
+func set_stair_climb(active: bool, override_up_dir: Vector3 = Vector3.ZERO) -> void:
+	if active and not _near_stair and override_up_dir.length_squared() < 0.01:
+		return
+	if override_up_dir.length_squared() >= 0.01:
+		_stair_up_dir = Vector3(override_up_dir.x, 0.0, override_up_dir.z).normalized()
+	if _is_stair_climbing == active:
+		return
+	if active and is_sitting:
+		set_sitting(false)
+	_is_stair_climbing = active
+	if _is_stair_climbing:
+		_stair_align_timer = 0.15
+		var on_slope_now := is_on_floor() and get_floor_normal().y <= 0.96
+		_has_stepped_onto_stair_slope = on_slope_now
+		velocity = Vector3.ZERO
+	else:
+		_has_stepped_onto_stair_slope = false
+	stair_climb_mode_changed.emit(_is_stair_climbing)
+
+
+func _update_stair_proximity() -> void:
+	var found := false
+	var best_up := _stair_up_dir
+
+	# 1. Directly standing on a walkable stair slope
+	if is_on_floor():
+		var fn := get_floor_normal()
+		if fn.y <= 0.972 and fn.y >= 0.50:
+			var horiz := Vector3(-fn.x, 0.0, -fn.z)
+			if horiz.length_squared() > 0.0005:
+				found = true
+				best_up = horiz.normalized()
+
+	# 2. Within 2.2m sphere of any stair RampCol collider
+	if not found and _stair_sphere != null:
+		var space := get_world_3d().direct_space_state
+		if space != null:
+			var sq := PhysicsShapeQueryParameters3D.new()
+			sq.shape = _stair_sphere
+			sq.transform = Transform3D(Basis.IDENTITY, global_position + Vector3(0.0, 0.85, 0.0))
+			sq.collision_mask = STAIR_COLLISION_MASK
+			sq.exclude = [get_rid()]
+			var hits := space.intersect_shape(sq, 6)
+			if not hits.is_empty():
+				var best_d2 := INF
+				for r_dist in [0.70, 1.45, 2.15]:
+					for i_ang in 8:
+						var ang := float(i_ang) * (TAU / 8.0)
+						var offset := Vector3(cos(ang) * r_dist, 0.0, sin(ang) * r_dist)
+						var ray_from := global_position + offset + Vector3(0.0, 2.4, 0.0)
+						var ray_to := global_position + offset + Vector3(0.0, -2.4, 0.0)
+						var rq := PhysicsRayQueryParameters3D.create(ray_from, ray_to, STAIR_COLLISION_MASK)
+						rq.exclude = [get_rid()]
+						var rh := space.intersect_ray(rq)
+						if not rh.is_empty():
+							var rn: Vector3 = rh.normal
+							if rn.y <= 0.972 and rn.y >= 0.50:
+								var d2 := global_position.distance_squared_to(rh.position)
+								if d2 < best_d2:
+									best_d2 = d2
+									var uh := Vector3(-rn.x, 0.0, -rn.z)
+									if uh.length_squared() > 0.0005:
+										best_up = uh.normalized()
+										found = true
+
+	if found:
+		_stair_up_dir = best_up
+	if _near_stair != found:
+		_near_stair = found
+		stair_proximity_changed.emit(_near_stair)
 
 
 func set_touch_move(vec: Vector2) -> void:
@@ -201,9 +310,12 @@ func _physics_process(delta: float) -> void:
 		velocity = Vector3.ZERO
 		global_position = _last_safe_pos + Vector3(0.0, 0.6, 0.0)
 		set_sitting(false)
+		if _is_stair_climbing:
+			set_stair_climb(false)
 
-	if not is_on_floor():
-		velocity.y -= gravity * delta
+	_stair_probe_tick += 1
+	if _stair_probe_tick % 2 == 0 or _is_stair_climbing:
+		_update_stair_proximity()
 
 	if Input.is_action_just_pressed("jump"):
 		trigger_jump()
@@ -215,6 +327,13 @@ func _physics_process(delta: float) -> void:
 	var input_vec := touch_move_vec if touch_move_vec.length() > 0.08 else kb_dir
 	if input_vec.length() > 1.0:
 		input_vec = input_vec.normalized()
+
+	if _is_stair_climbing:
+		_process_stair_climb_mode(delta, input_vec)
+		return
+
+	if not is_on_floor():
+		velocity.y -= gravity * delta
 
 	if is_sitting and input_vec.length() > 0.12:
 		set_sitting(false)
@@ -256,8 +375,10 @@ func _physics_process(delta: float) -> void:
 	else:
 		_climb_hold_timer = maxf(0.0, _climb_hold_timer - delta * 2.0)
 
-	# Smoothly decay stair step-up visual offset so character & camera glide smoothly
+	# Smoothly decay stair step-up visual offset & cinematic stair camera offsets
 	_step_visual_offset = lerpf(_step_visual_offset, 0.0, minf(1.0, 18.0 * delta))
+	_stair_cam_pitch_offset = lerpf(_stair_cam_pitch_offset, 0.0, minf(1.0, 6.0 * delta))
+	_stair_pivot_y_offset = lerpf(_stair_pivot_y_offset, 0.0, minf(1.0, 6.0 * delta))
 	visual_root.position.y = _step_visual_offset
 	visual_root.rotation.x = 0.0
 	visual_root.rotation.z = 0.0
@@ -282,6 +403,79 @@ func _physics_process(delta: float) -> void:
 
 	# Smooth camera follow (with subtle lower offset when sitting)
 	var target_pivot_y := SIT_PIVOT_Y if is_sitting else STAND_PIVOT_Y
-	var desired_pivot := global_position + Vector3(0.0, target_pivot_y + _step_visual_offset * 0.5, 0.0)
-	cam_pivot.global_position = cam_pivot.global_position.lerp(desired_pivot, 16.0 * delta)
-	cam_pivot.rotation = Vector3(_pitch, _yaw, 0.0)
+	var desired_pivot := global_position + Vector3(0.0, target_pivot_y + _step_visual_offset * 0.5 + _stair_pivot_y_offset, 0.0)
+	cam_pivot.global_position = cam_pivot.global_position.lerp(desired_pivot, minf(1.0, 16.0 * delta))
+	cam_pivot.rotation = Vector3(clampf(_pitch + _stair_cam_pitch_offset, -1.05, 0.42), _yaw, 0.0)
+
+
+func _process_stair_climb_mode(delta: float, input_vec: Vector2) -> void:
+	_stair_align_timer = maxf(0.0, _stair_align_timer - delta)
+	var forward_input := -input_vec.y  # screen up / W -> positive forward ascent
+
+	if is_on_floor():
+		var fn := get_floor_normal()
+		if fn.y <= 0.96:
+			_has_stepped_onto_stair_slope = true
+		elif _has_stepped_onto_stair_slope and fn.y > 0.96 and _stair_align_timer <= 0.0:
+			set_stair_climb(false)
+			return
+	if not _has_stepped_onto_stair_slope and not _near_stair and _stair_align_timer <= 0.0:
+		set_stair_climb(false)
+		return
+
+	var up_yaw := atan2(-_stair_up_dir.x, -_stair_up_dir.z)
+	var align_rate := 24.0 if _stair_align_timer > 0.0 else 12.0
+
+	if forward_input > 0.15:
+		var tilt_t := clampf((forward_input - 0.15) / 0.85, 0.0, 1.0)
+		var climb_spd := lerpf(1.6, 2.5, tilt_t)
+		velocity.x = lerpf(velocity.x, _stair_up_dir.x * climb_spd, minf(1.0, 16.0 * delta))
+		velocity.z = lerpf(velocity.z, _stair_up_dir.z * climb_spd, minf(1.0, 16.0 * delta))
+		if not is_on_floor():
+			velocity.y -= gravity * 0.35 * delta
+		else:
+			velocity.y = 0.0
+		visual_root.rotation.y = lerp_angle(visual_root.rotation.y, up_yaw - rotation.y, minf(1.0, align_rate * delta))
+		_try_step_up(_stair_up_dir, climb_spd, delta)
+		move_and_slide()
+		_play_anim("Climb", -1.0, false, clampf(climb_spd / 2.05, 0.82, 1.28))
+		_stair_cam_pitch_offset = lerpf(_stair_cam_pitch_offset, deg_to_rad(5.0), minf(1.0, 5.5 * delta))
+		_stair_pivot_y_offset = lerpf(_stair_pivot_y_offset, -0.14, minf(1.0, 5.5 * delta))
+	elif forward_input < -0.15:
+		var tilt_d := clampf((-forward_input - 0.15) / 0.85, 0.0, 1.0)
+		var desc_spd := lerpf(1.5, 2.3, tilt_d)
+		var down_dir := -_stair_up_dir
+		var down_yaw := atan2(-down_dir.x, -down_dir.z)
+		velocity.x = lerpf(velocity.x, down_dir.x * desc_spd, minf(1.0, 16.0 * delta))
+		velocity.z = lerpf(velocity.z, down_dir.z * desc_spd, minf(1.0, 16.0 * delta))
+		if not is_on_floor():
+			velocity.y -= gravity * 0.50 * delta
+		else:
+			velocity.y = 0.0
+		visual_root.rotation.y = lerp_angle(visual_root.rotation.y, down_yaw - rotation.y, minf(1.0, align_rate * delta))
+		move_and_slide()
+		_play_anim("ClimbDown", -1.0, false, clampf(desc_spd / 1.95, 0.80, 1.25))
+		_stair_cam_pitch_offset = lerpf(_stair_cam_pitch_offset, deg_to_rad(-2.0), minf(1.0, 5.5 * delta))
+		_stair_pivot_y_offset = lerpf(_stair_pivot_y_offset, 0.0, minf(1.0, 5.5 * delta))
+	else:
+		# Neutral joystick: ZERO downhill slip (gravity paused on stair), poised ClimbIdle
+		velocity = Vector3.ZERO
+		visual_root.rotation.y = lerp_angle(visual_root.rotation.y, up_yaw - rotation.y, minf(1.0, align_rate * delta))
+		if not is_on_floor():
+			velocity.y = -0.8
+			move_and_slide()
+		_play_anim("ClimbIdle", -1.0, false, 1.0)
+		_stair_cam_pitch_offset = lerpf(_stair_cam_pitch_offset, deg_to_rad(2.0), minf(1.0, 4.5 * delta))
+		_stair_pivot_y_offset = lerpf(_stair_pivot_y_offset, -0.06, minf(1.0, 4.5 * delta))
+
+	_was_on_floor = is_on_floor()
+	_prev_pos_y = global_position.y
+	_step_visual_offset = lerpf(_step_visual_offset, 0.0, minf(1.0, 14.0 * delta))
+	visual_root.position.y = _step_visual_offset
+	visual_root.rotation.x = 0.0
+	visual_root.rotation.z = 0.0
+	visual_root.scale = Vector3.ONE
+
+	var desired_pivot := global_position + Vector3(0.0, STAND_PIVOT_Y + _step_visual_offset * 0.4 + _stair_pivot_y_offset, 0.0)
+	cam_pivot.global_position = cam_pivot.global_position.lerp(desired_pivot, minf(1.0, 9.0 * delta))
+	cam_pivot.rotation = Vector3(clampf(_pitch + _stair_cam_pitch_offset, -1.05, 0.42), _yaw, 0.0)

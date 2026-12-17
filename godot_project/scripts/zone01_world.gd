@@ -201,6 +201,11 @@ func _prepare_exterior_collisions_and_shaders() -> void:
 		if "rampcol" in nm:
 			mi.create_trimesh_collision()
 			mi.visible = false
+			for ch in mi.get_children():
+				if ch is StaticBody3D:
+					var sb := ch as StaticBody3D
+					sb.collision_layer = 1 | 8
+					sb.add_to_group("stair_colliders")
 			continue
 
 		# Keep interior meshes inside their Interior_* root for culling; disable shadows on all interior meshes

@@ -5,7 +5,7 @@ const HERO_NAME := "Raiden"
 const HERO_SUBTITLE := "Electro"
 const HERO_MODEL_PATH := "res://assets/characters/hero_sakura_player.glb"
 const HERO_PORTRAIT_PATH := "res://assets/ui/hero_sakura_portrait.png"
-const BREEZE_SHADER_PATH := "res://shaders/lobby_hero_breeze.gdshader"
+const CLOTH_SHADER_PATH := "res://shaders/hero_dynamic_cloth.gdshader"
 const ZONE01_SCENE_PATH := "res://scenes/Zone01_Full.tscn"
 const AI_CONFIG_PATH := "user://ai_config.cfg"
 
@@ -652,33 +652,8 @@ func _setup_hero_showcase() -> void:
 			inst.name = "HeroSakura"
 			hero_pivot.add_child(inst)
 
-	var breeze_sh := load(BREEZE_SHADER_PATH) as Shader
-	for node in hero_pivot.find_children("*", "MeshInstance3D", true, false):
-		var mi := node as MeshInstance3D
-		if mi == null:
-			continue
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		if breeze_sh and mi.mesh:
-			for s_idx in range(mi.mesh.get_surface_count()):
-				var src_mat := mi.get_active_material(s_idx)
-				if src_mat is BaseMaterial3D:
-					var bmat := src_mat as BaseMaterial3D
-					var smat := ShaderMaterial.new()
-					smat.shader = breeze_sh
-					smat.set_shader_parameter("albedo_color", bmat.albedo_color)
-					smat.set_shader_parameter("has_albedo_tex", bmat.albedo_texture != null)
-					if bmat.albedo_texture:
-						smat.set_shader_parameter("albedo_tex", bmat.albedo_texture)
-					var has_norm := bmat.normal_enabled and bmat.normal_texture != null
-					smat.set_shader_parameter("has_normal_tex", has_norm)
-					if has_norm:
-						smat.set_shader_parameter("normal_tex", bmat.normal_texture)
-						smat.set_shader_parameter("normal_scale", bmat.normal_scale)
-					var has_orm := bmat.roughness_texture != null
-					smat.set_shader_parameter("has_orm_tex", has_orm)
-					if has_orm:
-						smat.set_shader_parameter("orm_tex", bmat.roughness_texture)
-					mi.set_surface_override_material(s_idx, smat)
+	var cloth_sh := load(CLOTH_SHADER_PATH) as Shader
+	HeroClothPhysics.attach_to_hero(hero_pivot, hero_pivot, cloth_sh)
 
 	var anim_nodes := hero_pivot.find_children("*", "AnimationPlayer", true, false)
 	if not anim_nodes.is_empty():

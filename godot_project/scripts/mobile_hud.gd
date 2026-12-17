@@ -23,7 +23,9 @@ var _windows_open_state: bool = false
 
 var window_btn: WuWaGlassButton = null
 var sit_btn: WuWaGlassButton = null
+var climb_btn: WuWaGlassButton = null
 var lobby_btn: Button = null
+var _climb_tween: Tween = null
 
 
 func _ready() -> void:
@@ -47,10 +49,13 @@ func _ready() -> void:
 
 	_create_window_button()
 	_create_sit_button()
+	_create_climb_button()
 	_create_lobby_button()
 
 	if _player:
 		_player.sit_state_changed.connect(_on_sit_state_changed)
+		_player.stair_proximity_changed.connect(_on_stair_proximity_changed)
+		_player.stair_climb_mode_changed.connect(_on_stair_climb_mode_changed)
 	_reposition_joystick()
 	get_viewport().size_changed.connect(_reposition_joystick)
 
@@ -115,6 +120,24 @@ func _create_sit_button() -> void:
 	touch_layer.add_child(sit_btn)
 
 
+func _create_climb_button() -> void:
+	climb_btn = WuWaGlassButton.new()
+	climb_btn.name = "ClimbStairsButton"
+	climb_btn.icon_kind = "climb"
+	climb_btn.visible = false
+	climb_btn.modulate.a = 0.0
+	climb_btn.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	climb_btn.offset_left = -202.0
+	climb_btn.offset_top = -180.0
+	climb_btn.offset_right = -138.0
+	climb_btn.offset_bottom = -116.0
+	climb_btn.pressed.connect(func():
+		if _player:
+			_player.toggle_stair_climb()
+	)
+	touch_layer.add_child(climb_btn)
+
+
 func _create_lobby_button() -> void:
 	lobby_btn = Button.new()
 	lobby_btn.name = "LobbyButton"
@@ -152,6 +175,40 @@ func _create_lobby_button() -> void:
 func _on_sit_state_changed(sitting: bool) -> void:
 	if sit_btn:
 		sit_btn.set_active_glow(sitting, sitting)
+
+
+func _on_stair_proximity_changed(near_stair: bool) -> void:
+	var should_show := near_stair or (_player != null and _player.is_stair_climbing())
+	set_climb_button_visible(should_show)
+
+
+func _on_stair_climb_mode_changed(climbing: bool) -> void:
+	if climb_btn:
+		climb_btn.set_active_glow(climbing, climbing, climbing)
+	var should_show := climbing or (_player != null and _player.is_near_stair())
+	set_climb_button_visible(should_show)
+
+
+func set_climb_button_visible(vis: bool) -> void:
+	if climb_btn == null:
+		return
+	if _climb_tween and _climb_tween.is_valid():
+		_climb_tween.kill()
+	if vis:
+		climb_btn.visible = true
+		_climb_tween = create_tween()
+		_climb_tween.tween_property(climb_btn, "modulate:a", 1.0, 0.16).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	else:
+		_climb_tween = create_tween()
+		_climb_tween.tween_property(climb_btn, "modulate:a", 0.0, 0.16).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		_climb_tween.tween_callback(func():
+			if climb_btn and climb_btn.modulate.a <= 0.05:
+				climb_btn.visible = false
+		)
+
+
+func get_climb_button() -> Button:
+	return climb_btn
 
 
 func set_window_toggle_visible(vis: bool, windows_open: bool = false) -> void:

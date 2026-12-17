@@ -4,6 +4,7 @@ class_name WuWaGlassButton
 @export var icon_kind: String = "jump"
 @export var active_glow: bool = false
 @export var secondary_flag: bool = false
+@export var gold_ring: bool = false
 
 
 func _ready() -> void:
@@ -23,9 +24,10 @@ func _ready() -> void:
 	mouse_exited.connect(queue_redraw)
 
 
-func set_active_glow(active: bool, sec: bool = false) -> void:
+func set_active_glow(active: bool, sec: bool = false, use_gold: bool = false) -> void:
 	active_glow = active
 	secondary_flag = sec
+	gold_ring = use_gold
 	queue_redraw()
 
 
@@ -40,21 +42,22 @@ func _draw() -> void:
 
 	# Subtle outer glow ring when pressed/active
 	if is_lit:
-		draw_arc(c, r + 2.2, 0.0, TAU, 48, Color(0.72, 0.92, 1.0, 0.36), 2.8, true)
+		var glow_col := Color(0.95, 0.85, 0.56, 0.42) if gold_ring else Color(0.72, 0.92, 1.0, 0.36)
+		draw_arc(c, r + 2.2, 0.0, TAU, 48, glow_col, 2.8, true)
 
 	# Dark-translucent glass fill (alpha ~0.30)
-	var fill_col := Color(0.08, 0.14, 0.22, 0.42) if is_lit else Color(0.04, 0.06, 0.10, 0.34 if is_hover else 0.30)
+	var fill_col := (Color(0.16, 0.14, 0.08, 0.44) if gold_ring else Color(0.08, 0.14, 0.22, 0.42)) if is_lit else Color(0.04, 0.06, 0.10, 0.34 if is_hover else 0.30)
 	draw_circle(c, r, fill_col)
 
 	# Subtle top-arc inner specular glass rim
 	draw_arc(c, r - 1.5, PI * 1.15, PI * 1.85, 24, Color(1.0, 1.0, 1.0, 0.18), 1.0, true)
 
-	# Crisp thin white border (~0.65 default, brighter when active)
-	var border_col := Color(0.82, 0.95, 1.0, 0.94) if is_lit else Color(1.0, 1.0, 1.0, 0.65)
-	draw_arc(c, r, 0.0, TAU, 48, border_col, 1.5, true)
+	# Crisp thin white or pale-gold border (~0.65 default, brighter when active)
+	var border_col := (Color(0.98, 0.90, 0.64, 0.98) if gold_ring else Color(0.82, 0.95, 1.0, 0.94)) if is_lit else Color(1.0, 1.0, 1.0, 0.65)
+	draw_arc(c, r, 0.0, TAU, 48, border_col, 1.7 if (is_lit and gold_ring) else 1.5, true)
 
-	# Programmatically drawn WHITE vector line-art icon
-	var col := Color(0.88, 0.97, 1.0, 0.98) if is_lit else Color(1.0, 1.0, 1.0, 0.92)
+	# Programmatically drawn WHITE / PALE-GOLD vector line-art icon
+	var col := (Color(1.0, 0.95, 0.82, 0.99) if gold_ring else Color(0.88, 0.97, 1.0, 0.98)) if is_lit else Color(1.0, 1.0, 1.0, 0.92)
 	var dim_col := Color(1.0, 1.0, 1.0, 0.48)
 	var s := r * 0.46
 	var w := 2.0
@@ -153,6 +156,22 @@ func _draw() -> void:
 				c + Vector2(0.0, -s * 0.80),
 			]), col, 1.7, true)
 			draw_circle(c, s * 0.16, col)
+		"climb":
+			# Minimalist ascending stone steps + royal upward chevron
+			draw_polyline(PackedVector2Array([
+				c + Vector2(-s * 0.72, s * 0.62),
+				c + Vector2(-s * 0.28, s * 0.62),
+				c + Vector2(-s * 0.28, s * 0.18),
+				c + Vector2(s * 0.16, s * 0.18),
+				c + Vector2(s * 0.16, -s * 0.26),
+				c + Vector2(s * 0.68, -s * 0.26),
+			]), col, w, true)
+			draw_line(c + Vector2(-s * 0.56, -s * 0.10), c + Vector2(s * 0.18, -s * 0.74), col, 1.8, true)
+			draw_polyline(PackedVector2Array([
+				c + Vector2(-s * 0.12, -s * 0.76),
+				c + Vector2(s * 0.18, -s * 0.74),
+				c + Vector2(s * 0.14, -s * 0.44),
+			]), col, 1.8, true)
 		"lock":
 			# Minimal padlock icon for future locked lobby slots
 			var body := Rect2(c + Vector2(-s * 0.46, -s * 0.05), Vector2(s * 0.92, s * 0.72))
