@@ -22,69 +22,84 @@ uniform float rim_strength : hint_range(0.0, 1.0) = 0.26;
 uniform vec3 u_wind_dir = vec3(0.65, 0.12, 0.75);
 uniform vec3 u_local_vel = vec3(0.0, 0.0, 0.0);
 uniform float u_yaw_vel = 0.0;
+uniform float u_vy = 0.0;
 uniform float u_speed_norm : hint_range(0.0, 1.6) = 0.0;
-uniform float u_gust : hint_range(0.0, 2.0) = 0.35;
-uniform float u_ripple_amp : hint_range(0.0, 0.03) = 0.011;
+uniform float u_gust : hint_range(0.0, 2.0) = 0.45;
+uniform float u_ripple_amp : hint_range(0.0, 0.08) = 0.036;
 
 void vertex() {
 	// Hero height is ~1.98m (feet Y=0.0, crown Y=1.98; -Z = front, +Z = back).
-	// Strictly anchor face/head, chest/torso, hands, and boots so joints never tear.
+	// Strictly anchor face/head, chest/torso, hands, and boots 100% rigid.
 	float y = VERTEX.y;
 	float x_abs = abs(VERTEX.x);
 	float radial_xz = length(VERTEX.xz);
 
-	// 1. Hanging kimono sleeve edges (behind arm axis & lateral; +Z is back)
-	float sleeve_mask = smoothstep(0.18, 0.26, x_abs)
-		* smoothstep(0.02, 0.10, VERTEX.z)
-		* smoothstep(1.22, 0.96, y)
-		* smoothstep(0.54, 0.72, y);
+	// 1. Hanging kimono sleeve edges (trailing behind arms & lower cuffs; +Z is back)
+	float sleeve_mask = smoothstep(0.18, 0.27, x_abs)
+		* smoothstep(0.01, 0.11, VERTEX.z)
+		* smoothstep(1.24, 0.94, y)
+		* smoothstep(0.52, 0.74, y);
 
-	// 2. Long back hair tips (trailing behind torso/shoulders; +Z is back)
-	float back_mask = smoothstep(0.07, 0.16, VERTEX.z);
+	// 2. Long back hair (smooth falloff from nape down to shoulder/mid-back tips; +Z is back)
+	float back_mask = smoothstep(0.05, 0.16, VERTEX.z);
 	float hair_tip_mask = back_mask
-		* smoothstep(1.38, 1.12, y)
-		* smoothstep(0.76, 0.96, y);
+		* smoothstep(1.38, 1.06, y)
+		* smoothstep(0.70, 0.94, y);
 
-	// 3. Back coat-tails & ribbon tips (trailing behind legs, clear of boots)
+	// 3. Back coat-tails & ribbon tails (trailing behind legs, clear of boots)
 	float ribbon_tail_mask = back_mask
-		* smoothstep(0.84, 0.50, y)
-		* smoothstep(0.28, 0.42, y);
+		* smoothstep(0.84, 0.46, y)
+		* smoothstep(0.26, 0.42, y);
 
-	// 4. Outer pleated skirt hem micro-flutter
-	float skirt_hem_mask = smoothstep(0.80, 0.60, y)
-		* smoothstep(0.56, 0.63, y)
-		* smoothstep(0.11, 0.18, radial_xz);
+	// 4. Outer pleated skirt hem (smoothly flows around legs without tearing)
+	float skirt_hem_mask = smoothstep(0.80, 0.56, y)
+		* smoothstep(0.50, 0.60, y)
+		* smoothstep(0.10, 0.18, radial_xz);
 
-	// Rigid protection masks: face/head crown, front chest (-Z), front hands (-Z), lower boots
-	float face_head_guard = 1.0 - smoothstep(1.38, 1.50, y);
-	float chest_guard = 1.0 - (smoothstep(0.95, 1.08, y) * smoothstep(1.48, 1.36, y)
-		* smoothstep(0.18, 0.08, x_abs) * smoothstep(0.06, -0.03, VERTEX.z));
-	float hand_guard = 1.0 - (smoothstep(0.22, 0.29, x_abs) * smoothstep(0.00, -0.07, VERTEX.z)
-		* smoothstep(1.06, 0.95, y) * smoothstep(0.68, 0.80, y));
-	float boot_guard = smoothstep(0.28, 0.40, y);
+	// Rigid protection masks: 100% rigid face/head crown, front chest (-Z), front hands (-Z), and boots
+	float face_head_guard = 1.0 - smoothstep(1.36, 1.46, y);
+	float chest_guard = 1.0 - (smoothstep(0.94, 1.06, y) * smoothstep(1.48, 1.36, y)
+		* smoothstep(0.20, 0.08, x_abs) * smoothstep(0.06, -0.04, VERTEX.z));
+	float hand_guard = 1.0 - (smoothstep(0.17, 0.26, x_abs) * smoothstep(0.03, -0.06, VERTEX.z)
+		* smoothstep(1.06, 0.94, y) * smoothstep(0.66, 0.78, y));
+	float boot_guard = smoothstep(0.26, 0.38, y)
+		* mix(smoothstep(0.46, 0.56, y), 1.0, smoothstep(0.06, 0.14, VERTEX.z));
 
-	float flutter_weight = clamp(
-		(sleeve_mask * 0.95 + hair_tip_mask * 0.90 + ribbon_tail_mask * 1.0 + skirt_hem_mask * 0.55)
+	float flow_weight = clamp(
+		max(max(sleeve_mask * 0.95, hair_tip_mask * 1.0), max(ribbon_tail_mask * 1.0, skirt_hem_mask * 0.72))
 		* face_head_guard * chest_guard * hand_guard * boot_guard,
 		0.0,
 		1.0
 	);
 
-	// Velocity, spin, and gust-driven traveling micro-silk ripples
-	float speed_drive = clamp(u_speed_norm * 1.15 + abs(u_yaw_vel) * 0.14 + u_gust * 0.45, 0.15, 2.2);
-	float t_scroll = TIME * (2.5 + speed_drive * 3.6);
-	float w1 = sin(t_scroll - y * 9.5 + VERTEX.x * 5.2 - VERTEX.z * 4.0);
-	float w2 = sin(t_scroll * 1.58 - y * 15.0 - VERTEX.x * 7.0 + VERTEX.z * 6.0) * 0.48;
-	float ripple = (w1 + w2) * 0.68;
+	// Continuous, spatially smooth world-space wave (adjacent triangles move together smoothly, ZERO spikes)
+	vec3 world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	float speed_drive = clamp(u_speed_norm * 1.25 + abs(u_yaw_vel) * 0.16 + u_gust * 0.55, 0.20, 2.5);
+	float t_flow = TIME * (2.2 + speed_drive * 2.4);
 
-	// Combined flow vector (wind + trailing inertia + tangential spin whip)
-	vec3 trail_dir = u_wind_dir * (0.45 + 0.55 * u_gust) - u_local_vel * 0.14;
-	trail_dir.x += clamp(u_yaw_vel * 0.18, -1.2, 1.2) * sign(VERTEX.z + 0.001);
-	float tlen = length(trail_dir);
-	vec3 flow_n = tlen > 0.001 ? trail_dir / tlen : vec3(0.0, 0.0, -1.0);
+	// Low-frequency layered 3D traveling wave in world space
+	float w1 = sin(t_flow - world_pos.y * 3.2 + world_pos.x * 2.1 - world_pos.z * 2.0);
+	float w2 = cos(t_flow * 1.37 - world_pos.y * 4.6 + world_pos.z * 2.5 + world_pos.x * 1.8) * 0.45;
+	float w_lat = sin(t_flow * 0.92 - world_pos.y * 2.8 + world_pos.z * 1.6);
+	float wave = (w1 + w2) * 0.68;
 
-	float disp_mag = clamp(u_ripple_amp * (0.42 + 0.88 * speed_drive) * ripple * flutter_weight, -0.028, 0.028);
-	VERTEX += (NORMAL * 0.68 + flow_n * 0.32) * disp_mag;
+	// Smooth 360-deg tangential spin whip + radial centrifugal outward flare (C-infinity smooth everywhere)
+	vec3 radial_dir = radial_xz > 0.002 ? vec3(VERTEX.x, 0.0, VERTEX.z) / radial_xz : vec3(0.0, 0.0, 1.0);
+	vec3 tang_dir = vec3(-radial_dir.z, 0.0, radial_dir.x);
+	float spin_whip = clamp(-u_yaw_vel * 0.011, -0.075, 0.075);
+	float cent_flare = clamp(abs(u_yaw_vel) * 0.0055, 0.0, 0.045);
+
+	// Velocity sprint trail (pushes hair/sleeves/skirt smoothly behind velocity vector)
+	vec3 trail_offset = clamp(-u_local_vel * 0.012, vec3(-0.075), vec3(0.075));
+	trail_offset.y = clamp(-u_vy * 0.007, -0.045, 0.055);
+	float fall_bloom = clamp(-u_vy * 0.006, 0.0, 0.045);
+
+	// Layered 3D wind drift + silky traveling wave displacement (no raw NORMAL splitting across pleats)
+	vec3 wind_offset = u_wind_dir * (u_ripple_amp * (0.45 + 0.85 * speed_drive) * wave);
+	vec3 ripple_lat = vec3(w_lat * 0.35, abs(w1) * 0.14, wave * 0.25) * (u_ripple_amp * 0.55 * (0.4 + 0.6 * speed_drive));
+	vec3 total_disp = (wind_offset + ripple_lat + trail_offset + tang_dir * spin_whip + radial_dir * (cent_flare + fall_bloom)) * flow_weight;
+
+	VERTEX += clamp(total_disp, vec3(-0.085), vec3(0.085));
 }
 
 void fragment() {

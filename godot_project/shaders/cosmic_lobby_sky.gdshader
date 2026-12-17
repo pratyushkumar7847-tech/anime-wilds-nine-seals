@@ -1,12 +1,13 @@
 shader_type sky;
 
-uniform vec3 void_top_col : source_color = vec3(0.0118, 0.0235, 0.0549);      // #03060E
-uniform vec3 void_mid_col : source_color = vec3(0.0353, 0.0667, 0.1412);      // #091124
-uniform vec3 rift_dark_col : source_color = vec3(0.0078, 0.0137, 0.0353);     // deep cosmic rift
-uniform vec3 mist_base_col : source_color = vec3(0.3608, 0.4510, 0.6118);     // #5C739C
-uniform vec3 mist_mid_col : source_color = vec3(0.5451, 0.6431, 0.7882);      // #8BA4C9
-uniform vec3 mist_glow_col : source_color = vec3(0.7255, 0.7961, 0.9020);     // #B9CBE6
-uniform vec3 cyan_streak_col : source_color = vec3(0.5800, 0.7700, 0.9600);   // pale cyan-blue streak
+uniform vec3 void_top_col : source_color = vec3(0.0157, 0.0314, 0.0784);      // #040814
+uniform vec3 void_mid_col : source_color = vec3(0.0471, 0.0902, 0.1882);      // #0C1730
+uniform vec3 upper_cloud_col : source_color = vec3(0.0745, 0.1373, 0.2706);   // soft dark-blue billowing cloud
+uniform vec3 rift_dark_col : source_color = vec3(0.0098, 0.0176, 0.0471);     // deep cosmic rift
+uniform vec3 mist_base_col : source_color = vec3(0.2902, 0.3843, 0.5412);     // #4A628A
+uniform vec3 mist_mid_col : source_color = vec3(0.3922, 0.4941, 0.6588);      // mid slate-blue mist
+uniform vec3 mist_glow_col : source_color = vec3(0.4941, 0.5961, 0.7608);     // #7E98C2
+uniform vec3 cyan_streak_col : source_color = vec3(0.4600, 0.6500, 0.8600);   // controlled pale cyan-blue streak
 
 float hash21(vec2 p) {
 	p = fract(p * vec2(234.34, 435.345));
@@ -62,49 +63,54 @@ void sky() {
 	float sy = clamp(0.5 - elev / 0.517, -0.25, 1.25);
 	vec2 sky_uv = vec2(sx * 1.778, sy);
 
-	// 1. Upper 60%: Deep obsidian-indigo void (#03060E -> #091124)
-	float upper_grad = smoothstep(0.02, 0.62, sy);
+	// 1. Upper 70%: Rich deep midnight-indigo cosmic sky (#040814 -> #0C1730)
+	float upper_grad = smoothstep(0.04, 0.72, sy);
 	vec3 col = mix(void_top_col, void_mid_col, upper_grad);
 
+	// Soft dark-blue billowing cloud silhouettes across upper/mid sky (not flat pitch-black)
+	float upper_billow = fbm(vec2(sx * 2.2 - TIME * 0.006, sy * 2.6 + TIME * 0.004));
+	float upper_detail = fbm(vec2(sx * 4.4 + TIME * 0.005, sy * 4.8) + vec2(upper_billow * 0.6));
+	float billow_mask = smoothstep(0.36, 0.78, upper_billow * 0.62 + upper_detail * 0.38) * smoothstep(0.04, 0.35, sy);
+	col = mix(col, upper_cloud_col, billow_mask * 0.62);
+
 	// Subtle diagonal darker cosmic rift across upper-right
-	vec2 rift_p = vec2(sx - 0.76, sy - 0.22);
+	vec2 rift_p = vec2(sx - 0.76, sy - 0.24);
 	float rift_rot_x = rift_p.x * 0.82 + rift_p.y * 0.57;
 	float rift_rot_y = -rift_p.x * 0.57 + rift_p.y * 0.82;
 	float rift_noise = fbm(vec2(sx * 3.4, sy * 3.4) + vec2(TIME * 0.004, -TIME * 0.003));
 	float rift_band = exp(-pow(rift_rot_y * 6.5 + (rift_noise - 0.5) * 1.1, 2.0))
 		* smoothstep(0.45, -0.10, abs(rift_rot_x));
-	col = mix(col, rift_dark_col, clamp(rift_band * 0.75 * smoothstep(0.56, 0.14, sy), 0.0, 0.80));
+	col = mix(col, rift_dark_col, clamp(rift_band * 0.70 * smoothstep(0.66, 0.14, sy), 0.0, 0.75));
 
-	// 2. Lower 40%: Luminous rising volumetric icy-silver-blue mist & nebula clouds
-	//    (#5C739C -> #8BA4C9 -> #B9CBE6) behind hero's thighs and bottom-right corner
+	// 2. Lower 30%: Controlled luminous misty slate-blue cloud bank (#4A628A -> #7E98C2)
+	//    Kept lower and less washed-out white so bottom-right text and hero thighs read cleanly
 	vec2 cloud_uv1 = vec2(sx * 2.8 - TIME * 0.012, sy * 3.4 + TIME * 0.009);
 	vec2 cloud_uv2 = vec2(sx * 4.9 + TIME * 0.009, sy * 5.6 + TIME * 0.014);
 	float n_a = fbm(cloud_uv1);
 	float n_b = fbm(cloud_uv2 + vec2(n_a * 0.75, -n_a * 0.45));
 	float cloud_shape = clamp(n_a * 0.58 + n_b * 0.42, 0.0, 1.0);
 
-	float lower_rise = smoothstep(0.50, 0.96, sy + (cloud_shape - 0.5) * 0.18);
-	float thigh_bloom = smoothstep(0.48, 0.0, abs(sx - 0.54)) * smoothstep(0.58, 1.02, sy);
-	float corner_bloom = smoothstep(0.48, 0.96, sx) * smoothstep(0.62, 1.02, sy);
-	float mist_density = clamp(lower_rise * (0.55 + 0.55 * cloud_shape) + (thigh_bloom + corner_bloom) * 0.28, 0.0, 1.0);
+	float lower_rise = smoothstep(0.64, 1.00, sy + (cloud_shape - 0.5) * 0.14);
+	float thigh_bloom = smoothstep(0.44, 0.0, abs(sx - 0.52)) * smoothstep(0.68, 1.02, sy);
+	float corner_bloom = smoothstep(0.56, 0.98, sx) * smoothstep(0.72, 1.04, sy);
+	float mist_density = clamp(lower_rise * (0.50 + 0.50 * cloud_shape) + thigh_bloom * 0.22 + corner_bloom * 0.14, 0.0, 0.92);
 
-	vec3 mist_col = mix(mist_base_col, mist_mid_col, smoothstep(0.32, 0.78, cloud_shape + lower_rise * 0.25));
-	float bright_core = smoothstep(0.54, 0.95, cloud_shape * 0.65 + smoothstep(0.72, 1.02, sy) * 0.55)
-		* (0.55 + 0.45 * max(thigh_bloom, corner_bloom));
-	mist_col = mix(mist_col, mist_glow_col, clamp(bright_core, 0.0, 0.90));
+	vec3 mist_col = mix(mist_base_col, mist_mid_col, smoothstep(0.35, 0.80, cloud_shape + lower_rise * 0.20));
+	float bright_core = smoothstep(0.56, 0.96, cloud_shape * 0.62 + smoothstep(0.78, 1.04, sy) * 0.48)
+		* (0.42 + 0.48 * thigh_bloom);
+	mist_col = mix(mist_col, mist_glow_col, clamp(bright_core, 0.0, 0.82));
 
-	col = mix(col, mist_col, clamp(mist_density * 0.88, 0.0, 0.92));
+	col = mix(col, mist_col, clamp(mist_density * 0.84, 0.0, 0.86));
 
 	// 3. Soft pale cyan-blue nebula glow streak sweeping diagonally behind hero's left arm
-	//    (x ~ 0.65-0.85, y ~ 0.45-0.70)
-	vec2 sp = vec2(sx - 0.75, sy - 0.57);
+	vec2 sp = vec2(sx - 0.75, sy - 0.60);
 	float s_along = sp.x * 0.84 - sp.y * 0.54;
 	float s_perp = sp.x * 0.54 + sp.y * 0.84;
 	float streak_wisp = fbm(vec2(sx * 5.2 + TIME * 0.010, sy * 5.2 - TIME * 0.008));
 	float streak_env = exp(-pow(s_perp * 9.5 + (streak_wisp - 0.5) * 0.9, 2.0))
 		* exp(-pow(s_along * 4.4, 2.0));
-	float streak_mask = clamp(streak_env * (0.55 + 0.65 * smoothstep(0.30, 0.80, streak_wisp)), 0.0, 1.0);
-	col += cyan_streak_col * streak_mask * 0.34;
+	float streak_mask = clamp(streak_env * (0.50 + 0.60 * smoothstep(0.30, 0.80, streak_wisp)), 0.0, 1.0);
+	col += cyan_streak_col * streak_mask * 0.24;
 
 	// 4. Sparse, delicate, tiny pinpoint dust motes (predominantly upper/mid void, fading softly into lower clouds)
 	float mote_vis = smoothstep(0.84, 0.25, sy) * (1.0 - mist_density * 0.65);

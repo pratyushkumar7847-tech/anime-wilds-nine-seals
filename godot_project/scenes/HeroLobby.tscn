@@ -14,10 +14,10 @@ sky_material = SubResource("ShaderMaterial_cosmic")
 background_mode = 2
 sky = SubResource("Sky_cosmic")
 ambient_light_source = 2
-ambient_light_color = Color(0.11, 0.14, 0.24, 1)
-ambient_light_energy = 0.38
+ambient_light_color = Color(0.09, 0.12, 0.21, 1)
+ambient_light_energy = 0.24
 tonemap_mode = 3
-tonemap_exposure = 0.96
+tonemap_exposure = 0.94
 tonemap_white = 6.0
 glow_enabled = false
 
@@ -29,20 +29,20 @@ environment = SubResource("Environment_cosmic")
 
 [node name="KeyLight" type="DirectionalLight3D" parent="."]
 transform = Transform3D(0.819152, 0, 0.573576, 0.184636, 0.946773, -0.263687, -0.543047, 0.321903, 0.775551, -1.5, 2.2, 2.3)
-light_color = Color(1, 0.94902, 0.901961, 1)
-light_energy = 0.85
+light_color = Color(1, 0.941176, 0.886275, 1)
+light_energy = 0.58
 shadow_enabled = false
 
 [node name="FillLight" type="DirectionalLight3D" parent="."]
 transform = Transform3D(0.742268, 0, -0.670103, -0.160945, 0.970728, -0.178278, 0.650488, 0.24018, 0.720541, 1.9, 1.8, 2.1)
-light_color = Color(0.560784, 0.698039, 1, 1)
-light_energy = 0.38
+light_color = Color(0.521569, 0.658824, 0.941176, 1)
+light_energy = 0.34
 shadow_enabled = false
 
 [node name="RimLight" type="DirectionalLight3D" parent="."]
 transform = Transform3D(-0.753234, 0, -0.657753, -0.223179, 0.940676, 0.255576, 0.618733, 0.339305, -0.708549, 1.5, 2.1, -1.8)
-light_color = Color(0.737255, 0.878431, 1, 1)
-light_energy = 0.75
+light_color = Color(0.658824, 0.831373, 1, 1)
+light_energy = 0.68
 shadow_enabled = false
 
 [node name="HeroStage" type="Node3D" parent="."]
@@ -307,7 +307,10 @@ offset_right = 0.0
 offset_bottom = 0.0
 grow_horizontal = 0
 grow_vertical = 0
-theme_override_colors/font_color = Color(0.84, 0.88, 0.96, 0.50)
+theme_override_colors/font_color = Color(0.93, 0.96, 1, 0.9)
+theme_override_colors/font_shadow_color = Color(0.02, 0.04, 0.1, 0.8)
+theme_override_constants/shadow_offset_x = 1
+theme_override_constants/shadow_offset_y = 1
 theme_override_font_sizes/font_size = 11
 text = "Zone 01 • Sakura Harbour"
 horizontal_alignment = 2

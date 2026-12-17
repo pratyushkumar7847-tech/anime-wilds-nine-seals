@@ -141,12 +141,13 @@ class GoldAccentControl extends Control:
 	func _draw() -> void:
 		if vertical_mode:
 			var x := size.x * 0.5
-			draw_line(Vector2(x, 0.0), Vector2(x, size.y), Color(0.875, 0.757, 0.471, 0.22), 5.5, true)
-			draw_line(Vector2(x, 0.0), Vector2(x, size.y), Color(0.875, 0.757, 0.471, 0.96), 2.0, true)
+			draw_line(Vector2(x, 0.0), Vector2(x, size.y), Color(0.910, 0.792, 0.478, 0.24), 5.5, true)
+			draw_line(Vector2(x, 0.0), Vector2(x, size.y), Color(0.910, 0.792, 0.478, 0.96), 2.0, true)
 		else:
 			var y := size.y * 0.5
-			draw_line(Vector2(0.0, y), Vector2(size.x, y), Color(0.902, 0.784, 0.478, 0.24), 5.0, true)
-			draw_line(Vector2(0.0, y), Vector2(size.x, y), Color(0.902, 0.784, 0.478, 0.96), 2.0, true)
+			# 3px glowing #E8CA7A horizontal gold bar under Lv. 90/90
+			draw_line(Vector2(0.0, y), Vector2(size.x, y), Color(0.910, 0.792, 0.478, 0.28), 7.0, true)
+			draw_line(Vector2(0.0, y), Vector2(size.x, y), Color(0.910, 0.792, 0.478, 0.98), 3.0, true)
 
 
 class SakuraBadgeControl extends Control:
@@ -363,11 +364,14 @@ class DotsMorePill extends Button:
 	func _draw() -> void:
 		var r := Rect2(Vector2.ZERO, size)
 		var hover := is_hovered()
-		var bg := Color(0.055, 0.078, 0.145, 0.58 if hover else 0.44)
-		draw_rect(r, bg, true)
-		draw_rect(r, Color(1.0, 1.0, 1.0, 0.18), false, 1.0)
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(14.0 / 255.0, 24.0 / 255.0, 44.0 / 255.0, 0.64 if hover else 0.50)
+		sb.set_border_width_all(1)
+		sb.border_color = Color(1.0, 1.0, 1.0, 0.28 if hover else 0.18)
+		sb.set_corner_radius_all(12)
+		sb.draw(get_canvas_item(), r)
 		var c := size * 0.5
-		var dot_col := Color(0.95, 0.96, 1.0, 0.92 if hover else 0.76)
+		var dot_col := Color(0.95, 0.96, 1.0, 0.95 if hover else 0.80)
 		for dx in [-6.0, 0.0, 6.0]:
 			draw_circle(c + Vector2(dx, 0.0), 1.6, dot_col)
 
@@ -719,21 +723,24 @@ func _style_lobby_ui() -> void:
 	if play_btn:
 		play_btn.focus_mode = Control.FOCUS_NONE
 		var play_n := StyleBoxFlat.new()
-		play_n.bg_color = Color(210.0 / 255.0, 220.0 / 255.0, 235.0 / 255.0, 0.28)
+		play_n.bg_color = Color(18.0 / 255.0, 30.0 / 255.0, 56.0 / 255.0, 0.68)
 		play_n.set_border_width_all(1)
-		play_n.border_color = Color(1.0, 1.0, 1.0, 0.42)
-		play_n.set_corner_radius_all(2)
+		play_n.border_color = Color(0.88, 0.92, 1.0, 0.65)
+		play_n.set_corner_radius_all(3)
 		var play_p := StyleBoxFlat.new()
-		play_p.bg_color = Color(210.0 / 255.0, 220.0 / 255.0, 235.0 / 255.0, 0.46)
+		play_p.bg_color = Color(32.0 / 255.0, 52.0 / 255.0, 92.0 / 255.0, 0.86)
 		play_p.set_border_width_all(1)
-		play_p.border_color = Color(1.0, 1.0, 1.0, 0.85)
-		play_p.set_corner_radius_all(2)
+		play_p.border_color = Color(1.0, 1.0, 1.0, 0.92)
+		play_p.set_corner_radius_all(3)
 		play_btn.add_theme_stylebox_override("normal", play_n)
 		play_btn.add_theme_stylebox_override("hover", play_p)
 		play_btn.add_theme_stylebox_override("pressed", play_p)
 		play_btn.add_theme_color_override("font_color", Color.WHITE)
 		play_btn.add_theme_color_override("font_hover_color", Color.WHITE)
 		play_btn.add_theme_color_override("font_pressed_color", Color.WHITE)
+		play_btn.add_theme_color_override("font_shadow_color", Color(0.02, 0.04, 0.10, 0.85))
+		play_btn.add_theme_constant_override("shadow_offset_x", 1)
+		play_btn.add_theme_constant_override("shadow_offset_y", 1)
 
 	if settings_modal:
 		var mod_sb := StyleBoxFlat.new()
@@ -837,8 +844,8 @@ func _populate_stats(tab_name: String) -> void:
 		var row_panel := PanelContainer.new()
 		row_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var sb := StyleBoxFlat.new()
-		# Alternating subtle translucent dark strip (#0B1224 at 45% alpha) behind odd rows (1st, 3rd, 5th)
-		sb.bg_color = Color(0.0431, 0.0706, 0.1412, 0.45 if idx % 2 == 0 else 0.0)
+		# Richer alternating translucent navy strips (rgba(14, 24, 44, 0.58)) behind odd rows
+		sb.bg_color = Color(14.0 / 255.0, 24.0 / 255.0, 44.0 / 255.0, 0.58 if idx % 2 == 0 else 0.0)
 		sb.set_border_width_all(0)
 		sb.set_corner_radius_all(2)
 		sb.content_margin_left = 6.0

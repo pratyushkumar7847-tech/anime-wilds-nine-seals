@@ -316,140 +316,99 @@ def compute_clean_weights(mesh_obj: bpy.types.Object, arm_obj: bpy.types.Object,
             t = smooth_step((h - 1.33) / 0.07)
             w = {"neck": 1.0 - t, "head": t}
 
-        # 2. Front / side hair locks (pure hair strands away from chest/skin)
+        # 2. Front / side hair locks -> bind smoothly to head/chest (zero aggressive secondary tearing)
         elif (1.08 <= h < 1.40 and y0 > 0.005 and 0.04 <= abs(x0) <= 0.205 and hair_dist[i] >= 1):
-            dist_blend = 0.28 if hair_dist[i] == 1 else (0.72 if hair_dist[i] == 2 else 1.0)
-            t_len = smooth_step((1.37 - h) / 0.24)
-            w_sec = dist_blend * t_len
-            u2 = smooth_step((t_len - 0.38) / 0.50)
-            w_base_head = 1.0 - w_sec
+            t_len = smooth_step((1.37 - h) / 0.26)
+            w_head = 0.88 - 0.36 * t_len
+            w_chest = 1.0 - w_head
+            w = {"head": w_head, "chest": w_chest}
+
+        # 3. Long back hair -> smooth continuous spine chain (head -> neck/chest -> spine)
+        #    Catch outer back-hair locks (up to |x0| < 0.36) and hair-colored cape locks so upper_arm NEVER grabs hair!
+        elif (y0 < -0.095 and abs(x0) < 0.36 and (0.84 <= h < 1.40 or (0.72 <= h < 0.84 and is_hair_color[i]))) or (is_hair_color[i] and y0 < -0.055 and 0.76 <= h < 1.40):
+            t_head = smooth_step((h - 1.16) / 0.22)
+            t_spine = smooth_step((1.02 - h) / 0.28)
+            w_head = 0.12 + 0.84 * t_head
+            w_spine = (1.0 - t_head) * 0.45 * t_spine
+            w_chest = max(0.0, 1.0 - w_head - w_spine)
+            w_tip = (1.0 - t_head) * 0.04 * smooth_step((1.06 - h) / 0.30)
             w = {
-                "head": w_base_head * (0.75 + 0.25 * smooth_step((h - 1.24) / 0.14)),
-                "chest": w_base_head * (0.25 * (1.0 - smooth_step((h - 1.24) / 0.14))),
-                f"HairSide_{side}_1": w_sec * (1.0 - u2),
-                f"HairSide_{side}_2": w_sec * u2,
+                "head": w_head * (1.0 - w_tip),
+                "chest": w_chest * (1.0 - w_tip),
+                "spine": w_spine * (1.0 - w_tip),
+                "HairBack_C_3": w_tip,
             }
 
-        # 3. Long back hair (3 independent chains L / C / R parented to head)
-        elif y0 < -0.095 and abs(x0) < 0.27 and (0.84 <= h < 1.40 or (0.72 <= h < 0.84 and is_hair_color[i])):
-            wL = smooth_step((-x0 - 0.025) / 0.095)
-            wR = smooth_step((x0 - 0.025) / 0.095)
-            wC = max(0.0, 1.0 - wL - wR)
-            # Pick dominant chain (or 2 adjacent chains) so vertex weights stay <= 4
-            u = max(0.0, min(1.0, (1.38 - h) / 0.60))
-            head_anchor = smooth_step((h - 1.24) / 0.14) * 0.72
-            if h >= 1.33 and y0 > -0.15:
-                head_anchor = max(head_anchor, 0.85)
-            sec_amt = 1.0 - head_anchor
-            cw = chain3_weights("TMP", u)
-            c1, c2, c3 = cw.get("TMP_1", 0.0), cw.get("TMP_2", 0.0), cw.get("TMP_3", 0.0)
-            hair_acc: dict[str, float] = {}
-            if head_anchor > 0.01:
-                hair_acc["head"] = head_anchor
-            for branch, bw in (("HairBack_L", wL), ("HairBack_C", wC), ("HairBack_R", wR)):
-                if bw <= 0.02:
-                    continue
-                if c1 > 0.01:
-                    hair_acc[f"{branch}_1"] = sec_amt * bw * c1
-                if c2 > 0.01:
-                    hair_acc[f"{branch}_2"] = sec_amt * bw * c2
-                if c3 > 0.01:
-                    hair_acc[f"{branch}_3"] = sec_amt * bw * c3
-            top4 = dict(sorted(hair_acc.items(), key=lambda it: it[1], reverse=True)[:4])
-            w = top4
+        # 4. Back coat-tails & ribbons (|x0| < 0.205, y0 < -0.085, h < 0.88):
+        #    Strictly inner coat-tails behind hips/legs; outer hanging kimono sleeves (|x0| >= 0.205) are handled coherently below!
+        elif y0 < -0.085 and h < 0.88 and abs(x0) < 0.205:
+            t_hips = 0.65 + 0.30 * smooth_step((h - 0.54) / 0.28)
+            t_leg = (1.0 - t_hips) * (1.0 - smooth_step((abs(x0) - 0.11) / 0.08)) * smooth_step((0.72 - h) / 0.18)
+            t_spine = max(0.0, 1.0 - t_hips - t_leg)
+            lr_mix = smooth_step((x0 + 0.09) / 0.18)
+            w_tip = 0.04 * smooth_step((0.68 - h) / 0.36)
+            w = {
+                "hips": t_hips * (1.0 - w_tip),
+                "spine": t_spine * (1.0 - w_tip),
+                "thigh.L": t_leg * (1.0 - lr_mix) * (1.0 - w_tip),
+                "thigh.R": t_leg * lr_mix * (1.0 - w_tip),
+                "SkirtBack_3": w_tip,
+            }
 
-        # 4. Back coat-tails & ribbons (SkirtBack + outer SkirtLeft/SkirtRight coupling)
-        elif y0 < -0.085 and h < 0.84 and ((abs(x0) < 0.23) or (h < 0.54 and abs(x0) < 0.295)):
-            u = max(0.0, min(1.0, (0.82 - h) / 0.54))
-            hips_anchor = smooth_step((h - 0.72) / 0.12) * 0.88
-            sec_amt = 1.0 - hips_anchor
-            cw = chain3_weights("SkirtBack", u)
-            skirt_acc: dict[str, float] = {}
-            if hips_anchor > 0.01:
-                skirt_acc["hips"] = hips_anchor
-            side_mix = 0.32 * smooth_step((abs(x0) - 0.10) / 0.10) * smooth_step((h - 0.46) / 0.14)
-            for k, val in cw.items():
-                skirt_acc[k] = sec_amt * (1.0 - side_mix) * val
-            if side_mix > 0.02:
-                side_chain = "SkirtLeft" if x0 < 0.0 else "SkirtRight"
-                skirt_acc[f"{side_chain}_2"] = sec_amt * side_mix * 0.5
-                skirt_acc[f"{side_chain}_3"] = sec_amt * side_mix * 0.5
-            top4 = dict(sorted(skirt_acc.items(), key=lambda it: it[1], reverse=True)[:4])
-            w = top4
+        # 5A. Hanging kimono sleeve curtain (|x0| >= 0.205, y0 < -0.060, 0.52 <= h < 1.18):
+        #     Keep the ENTIRE hanging sleeve (top-to-bottom, front-to-back) as ONE unified smooth piece
+        #     bound to upper_arm.{side} + chest + spine (NEVER forearm/hand or thigh!).
+        elif abs(x0) >= 0.205 and y0 < -0.060 and 0.52 <= h < 1.18:
+            t_arm = (0.35 + 0.45 * smooth_step((h - 0.62) / 0.44)) * smooth_step((abs(x0) - 0.19) / 0.08)
+            t_chest = (1.0 - t_arm) * smooth_step((h - 0.72) / 0.30)
+            t_spine = max(0.0, 1.0 - t_arm - t_chest)
+            w = {
+                f"upper_arm.{side}": t_arm,
+                "chest": t_chest,
+                "spine": t_spine,
+            }
 
-        # 5. Arms & hanging kimono sleeves (|x0| >= 0.185, h >= 0.52)
-        elif abs(x0) >= 0.185 and h >= 0.52:
-            cleaned = {k: val for k, val in w.items()
-                       if k.endswith(f".{side}") and ("arm" in k or "hand" in k or "shoulder" in k)}
-            if y0 < -0.055 and 0.54 <= h <= 1.22 and abs(x0) >= 0.205:
-                u = max(0.0, min(1.0, (1.18 - h) / 0.60))
-                b_back = smooth_step((-y0 - 0.055) / 0.10)
-                arm_anchor = max(0.0, 1.0 - smooth_step((1.16 - h) / 0.22) * b_back)
-                if h >= 1.10:
-                    arm_anchor = max(arm_anchor, smooth_step((h - 1.10) / 0.12))
-                sec_amt = 1.0 - arm_anchor
-                u2 = smooth_step((u - 0.36) / 0.46)
-                cleaned = {
-                    f"upper_arm.{side}": arm_anchor * 0.55,
-                    f"forearm.{side}": arm_anchor * 0.45,
-                    f"Sleeve_{side}_1": sec_amt * (1.0 - u2),
-                    f"Sleeve_{side}_2": sec_amt * u2,
-                }
-            elif not cleaned:
-                arm_bones = [f"shoulder.{side}", f"upper_arm.{side}", f"forearm.{side}", f"hand.{side}"]
+        # 5B. Arms, forearms & hands (front/mid arm zone y0 >= -0.035, plus shoulder cap h >= 1.18)
+        elif abs(x0) >= 0.205 and h >= 0.68:
+            arm_bones = [f"shoulder.{side}", f"upper_arm.{side}", f"forearm.{side}", f"hand.{side}"]
+            cleaned = {k: val for k, val in w.items() if k in arm_bones}
+            if not cleaned:
                 dists = [(b, point_to_segment_dist(v.co, *bone_segs[b])) for b in arm_bones]
                 dists.sort(key=lambda it: it[1])
                 b0, d0 = dists[0]
                 b1, d1 = dists[1]
-                w0 = 1.0 / (d0 * d0 + 1e-5)
-                w1 = 1.0 / (d1 * d1 + 1e-5)
-                cleaned = {b0: w0, b1: w1}
-            w = cleaned
+                cleaned = {b0: 1.0 / (d0 * d0 + 1e-5), b1: 1.0 / (d1 * d1 + 1e-5)}
+            cleaned = normalize(cleaned)
+            if abs(x0) < 0.255 and h > 1.02:
+                t_arm = smooth_step((abs(x0) - 0.205) / 0.05)
+                arm_part = {k: val * t_arm for k, val in cleaned.items()}
+                arm_part["chest"] = arm_part.get("chest", 0.0) + (1.0 - t_arm) * 0.75
+                arm_part[f"shoulder.{side}"] = arm_part.get(f"shoulder.{side}", 0.0) + (1.0 - t_arm) * 0.25
+                cleaned = arm_part
+            top4 = dict(sorted(cleaned.items(), key=lambda it: it[1], reverse=True)[:4])
+            w = top4
 
-        # 6. Front & Side Skirt + Legs/Boots (y0 >= -0.085, |x0| < 0.22, h < 0.82)
-        elif y0 >= -0.085 and abs(x0) < 0.22 and h < 0.82:
+        # 6. Front & Side Skirt + Legs/Boots (y0 >= -0.085, |x0| < 0.23, h < 0.82)
+        elif y0 >= -0.085 and abs(x0) < 0.23 and h < 0.82:
             allowed_leg = {f"thigh.{side}", f"shin.{side}", f"foot.{side}"}
             if h >= 0.545:
-                # Outer pleated skirt panels vs inner thigh transition
-                r_hips = math.hypot(x0, y0)
-                skirt_flare = smooth_step((max(r_hips, abs(x0) * 1.15) - 0.088) / 0.052)
-                if y0 > 0.058:
-                    skirt_flare = max(skirt_flare, smooth_step((y0 - 0.045) / 0.045))
-                h_hem = smooth_step((h - 0.54) / 0.065)
-                hips_anchor = smooth_step((h - 0.74) / 0.08) * 0.75
-                sec_amt = skirt_flare * h_hem * (1.0 - hips_anchor)
-
-                ang = math.atan2(x0, max(y0, -0.08))
-                wF = max(0.0, math.cos(ang)) ** 2
-                wL = max(0.0, -math.sin(ang)) ** 2
-                wR = max(0.0, math.sin(ang)) ** 2
-                u = max(0.0, min(1.0, (0.79 - h) / 0.24))
-                cw = chain3_weights("TMP", u)
-                c1, c2, c3 = cw.get("TMP_1", 0.0), cw.get("TMP_2", 0.0), cw.get("TMP_3", 0.0)
-
-                skirt_acc: dict[str, float] = {}
-                leg_share = max(0.0, 1.0 - sec_amt - hips_anchor)
-                if hips_anchor > 0.01:
-                    skirt_acc["hips"] = hips_anchor
-                if leg_share > 0.01:
-                    skirt_acc[f"thigh.{side}"] = leg_share
-                for branch, bw in (("SkirtFront", wF), ("SkirtLeft", wL), ("SkirtRight", wR)):
-                    if bw <= 0.03 or sec_amt <= 0.01:
-                        continue
-                    if c1 > 0.01:
-                        skirt_acc[f"{branch}_1"] = sec_amt * bw * c1
-                    if c2 > 0.01:
-                        skirt_acc[f"{branch}_2"] = sec_amt * bw * c2
-                    if c3 > 0.01:
-                        skirt_acc[f"{branch}_3"] = sec_amt * bw * c3
-                top4 = dict(sorted(skirt_acc.items(), key=lambda it: it[1], reverse=True)[:4])
-                w = top4 if top4 else {f"thigh.{side}": 1.0}
+                # Smooth hips -> thigh.L/R blend across centerline |x0| < 0.07 so skirt follows stride smoothly without flaring out
+                t_hips = 0.42 + 0.52 * smooth_step((h - 0.55) / 0.22)
+                t_leg = 1.0 - t_hips
+                lr_mix = smooth_step((x0 + 0.07) / 0.14)  # smooth L->R across center pleat
+                w = {
+                    "hips": t_hips,
+                    "thigh.L": t_leg * (1.0 - lr_mix),
+                    "thigh.R": t_leg * lr_mix,
+                }
             else:
-                # Pure legs/boots below skirt hem: strict L/R separation, 100% rigid
+                # Pure legs/boots below skirt hem: strict L/R separation, 100% rigid foot/heel below h=0.080
                 cleaned = {k: val for k, val in w.items() if k in allowed_leg}
-                if h < 0.055:
-                    t = smooth_step(h / 0.055)
-                    cleaned = {f"foot.{side}": 1.0 - 0.35 * t, f"shin.{side}": 0.35 * t}
+                if h < 0.080:
+                    cleaned = {f"foot.{side}": 1.0}
+                elif h < 0.130:
+                    t = smooth_step((h - 0.080) / 0.050)
+                    cleaned = {f"foot.{side}": 1.0 - t, f"shin.{side}": t}
                 elif not cleaned:
                     dists = [(b, point_to_segment_dist(v.co, *bone_segs[b])) for b in allowed_leg]
                     dists.sort(key=lambda it: it[1])
@@ -478,8 +437,8 @@ def compute_clean_weights(mesh_obj: bpy.types.Object, arm_obj: bpy.types.Object,
 
         weights[i] = w
 
-    # Edge-neighbor Laplacian smoothing (2 passes) keeping strict lower-leg L/R barrier & rigid head/torso
-    for _ in range(2):
+    # Edge-neighbor Laplacian smoothing (3 passes) keeping strict lower-leg L/R barrier & rigid head/torso
+    for _ in range(3):
         new_weights: list[dict[str, float]] = []
         for i, v in enumerate(shadow.data.vertices):
             h = v.co.z / scale_factor
@@ -677,63 +636,87 @@ def author_animations(arm_obj: bpy.types.Object) -> None:
             set_bone_pose(pb, f"shin.{side}", (-4.0, 0.0, 0.0))
             set_bone_pose(pb, f"foot.{side}", (2.0, 0.0, 0.0))
 
-    # 2. Walk (32 frames = 1.067s natural stride)
+    # 2. Walk (32 frames = 1.067s @ 30 fps: crisp female stride, grounded stance foot, zero tiptoeing)
     def pose_walk(pb, u: float):
         a = 2.0 * math.pi * u
-        s = math.sin(a)
         c = math.cos(a)
-        bob = -0.018 + 0.016 * abs(c)
-        yaw = 5.5 * s
-        set_bone_pose(pb, "hips", (0.0, yaw, 2.0 * s), (0.014 * s, bob, 0.0))
-        set_bone_pose(pb, "spine", (-3.5, -0.5 * yaw, -1.5 * s))
-        set_bone_pose(pb, "chest", (-1.5, -0.6 * yaw, -1.0 * s))
-        set_bone_pose(pb, "neck", (2.0, 0.0, 0.0))
-        set_bone_pose(pb, "head", (2.5, 0.3 * yaw, 0.0))
+        s = math.sin(a)
+        # Subtle 0.025m pelvis bob: lowest at double-support stride peaks (a=0,pi), highest at mid-stance (a=pi/2,3pi/2)
+        bob = -0.025 + 0.025 * (0.5 - 0.5 * math.cos(2.0 * a))
+        yaw = 4.5 * c
+        set_bone_pose(pb, "hips", (0.0, yaw, 1.8 * c), (0.012 * c, bob, 0.0))
+        # Upright graceful torso (+3 deg forward lean)
+        set_bone_pose(pb, "spine", (-1.8, -0.45 * yaw, -1.2 * c))
+        set_bone_pose(pb, "chest", (-1.2, -0.55 * yaw, -0.8 * c))
+        set_bone_pose(pb, "neck", (1.2, 0.0, 0.0))
+        set_bone_pose(pb, "head", (1.8, 0.30 * yaw, 0.0))
 
         for side, sgn, phase in (("L", -1.0, a), ("R", 1.0, a + math.pi)):
-            sp = math.sin(phase)
             cp = math.cos(phase)
-            # Thigh swings +30 forward, -24 back
-            thigh_x = 28.0 * sp + 2.0
-            # Knee bends strongly during swing-through (when cp < 0 or swinging forward)
-            knee_x = -24.0 - 20.0 * max(0.0, -cp) - 8.0 * max(0.0, -sp)
-            foot_x = -0.35 * thigh_x - 0.5 * knee_x - 8.0
-            set_bone_pose(pb, f"thigh.{side}", (thigh_x, 0.0, sgn * 1.0))
+            sp = math.sin(phase)
+            # Front thigh +24 deg (phase=0), back thigh -20 deg (phase=pi)
+            thigh_x = 22.0 * cp + 2.0
+            # Knee nearly straight (-4 deg) at heel strike & mid-stance, +28 deg flexion on toe-off/pass-through
+            sw_raw = max(0.0, -math.sin(phase + 0.14 * math.pi))
+            sw = sw_raw * sw_raw * (3.0 - 2.0 * sw_raw)
+            st_c = max(0.0, sp) ** 2
+            knee_x = -4.0 - 2.0 * st_c - 24.0 * sw
+
+            # Flat grounded stance foot (sole parallel to Z=0), subtle heel strike & toe-off
+            heel = max(0.0, cp) ** 2
+            toe_off = max(0.0, -cp) ** 2
+            desired_world_foot = 4.0 * heel - 10.0 * toe_off
+            foot_x = desired_world_foot - (thigh_x + knee_x)
+
+            # Slight outward knee separation (-2 deg) so knees never stick together
+            set_bone_pose(pb, f"thigh.{side}", (thigh_x, 0.0, sgn * (-2.0)))
             set_bone_pose(pb, f"shin.{side}", (knee_x, 0.0, 0.0))
             set_bone_pose(pb, f"foot.{side}", (foot_x, 0.0, 0.0))
 
-            # Arms swing opposite to legs
-            arm_x = -22.0 * sp + 2.0
-            elbow_x = 18.0 + 10.0 * max(0.0, -sp)
-            set_bone_pose(pb, f"upper_arm.{side}", (arm_x, 0.0, sgn * (-1.5)))
+            # Arms lowered beside hips swinging +-16 deg opposite to legs, soft 16 deg elbow bend
+            arm_x = -16.0 * cp + 1.0
+            elbow_x = 16.0 + 4.0 * max(0.0, -cp)
+            set_bone_pose(pb, f"upper_arm.{side}", (arm_x, 0.0, sgn * 3.5))
             set_bone_pose(pb, f"forearm.{side}", (elbow_x, 0.0, 0.0))
 
-    # 3. Run (20 frames = 0.667s energetic sprint)
+    # 3. Run (20 frames = 0.667s @ 30 fps: wide scissor stride, trailing-leg recovery bend, +13 deg lean)
     def pose_run(pb, u: float):
         a = 2.0 * math.pi * u
-        s = math.sin(a)
         c = math.cos(a)
-        bob = -0.042 + 0.032 * abs(c)
-        yaw = 8.5 * s
-        set_bone_pose(pb, "hips", (-3.0, yaw, 2.5 * s), (0.016 * s, bob, 0.0))
-        set_bone_pose(pb, "spine", (-7.5, -0.5 * yaw, -2.0 * s))
-        set_bone_pose(pb, "chest", (-5.5, -0.6 * yaw, -1.5 * s))
+        # Double-frequency flight/absorption bounce
+        bob = -0.044 + 0.036 * (0.5 + 0.5 * math.cos(2.0 * a))
+        yaw = 7.5 * c
+        set_bone_pose(pb, "hips", (-2.0, yaw, 2.2 * c), (0.014 * c, bob, 0.0))
+        # +13 deg athletic forward torso lean
+        set_bone_pose(pb, "spine", (-7.5, -0.45 * yaw, -1.6 * c))
+        set_bone_pose(pb, "chest", (-5.5, -0.55 * yaw, -1.2 * c))
         set_bone_pose(pb, "neck", (5.5, 0.0, 0.0))
-        set_bone_pose(pb, "head", (7.5, 0.4 * yaw, 0.0))
+        set_bone_pose(pb, "head", (7.0, 0.35 * yaw, 0.0))
 
         for side, sgn, phase in (("L", -1.0, a), ("R", 1.0, a + math.pi)):
-            sp = math.sin(phase)
             cp = math.cos(phase)
-            thigh_x = 46.0 * sp + 6.0
-            knee_x = -38.0 - 34.0 * max(0.0, -cp) - 12.0 * max(0.0, -sp)
-            foot_x = -12.0 + 14.0 * sp
-            set_bone_pose(pb, f"thigh.{side}", (thigh_x, 0.0, sgn * 1.5))
+            sp = math.sin(phase)
+            # Wide clean scissor stride: +42 deg front thigh, -36 deg back thigh
+            thigh_x = 39.0 * cp + 3.0
+            # Knee bends (+65 deg) ONLY on trailing recovery leg; front leg reaches cleanly forward (-8 deg)
+            rec_raw = max(0.0, -math.sin(phase + 0.08 * math.pi))
+            rec = rec_raw * rec_raw * (3.0 - 2.0 * rec_raw)
+            stance_c = max(0.0, sp) ** 2
+            knee_x = -8.0 - 10.0 * stance_c - 57.0 * rec
+
+            heel = max(0.0, cp) ** 2
+            toe_off = max(0.0, -cp) ** 2
+            desired_world_foot = 4.0 * heel - 16.0 * toe_off
+            foot_x = desired_world_foot - (thigh_x + knee_x)
+
+            set_bone_pose(pb, f"thigh.{side}", (thigh_x, 0.0, sgn * (-2.2)))
             set_bone_pose(pb, f"shin.{side}", (knee_x, 0.0, 0.0))
             set_bone_pose(pb, f"foot.{side}", (foot_x, 0.0, 0.0))
 
-            arm_x = -42.0 * sp + 4.0
-            elbow_x = 54.0 + 18.0 * max(0.0, -sp)
-            set_bone_pose(pb, f"upper_arm.{side}", (arm_x, 0.0, sgn * (-3.0)))
+            # Lowered arms with 75 deg elbow bend swinging +-38 deg
+            arm_x = -38.0 * cp + 2.0
+            elbow_x = 75.0 + 8.0 * max(0.0, cp)
+            set_bone_pose(pb, f"upper_arm.{side}", (arm_x, 0.0, sgn * 3.0))
             set_bone_pose(pb, f"forearm.{side}", (elbow_x, 0.0, 0.0))
 
     # 4. Jump (24 frames = 0.80s launch tuck -> mid-air hold -> landing cushion)
@@ -886,54 +869,47 @@ def author_animations(arm_obj: bpy.types.Object) -> None:
         w3 = math.sin(a - 1.55)          # forearm / sleeve / head wave
         w4 = math.sin(2.0 * a - 0.60)    # subtle secondary shimmer
 
-        # Root/Pelvis: turn body so right side (.R, viewer's left) is closer to camera
-        # and left side (.L, viewer's right) is angled back (+28 deg in Blender hips Y),
-        # shift pelvis +0.035m toward viewer's left (+X), subtle pelvis roll -3.5 deg
-        # (weight on viewer-left leg .R -> +X hip slightly raised).
+        # Root/Pelvis: 3/4 body turn (26 deg yaw so right side .R is closer to camera)
         set_bone_pose(
             pb,
             "hips",
-            (-0.8 + 0.3 * b, 28.0 + 0.5 * w0, 3.5 + 0.5 * w0),
-            (0.035 + 0.003 * w0, -0.005 + 0.003 * b, 0.0),
+            (-0.8 + 0.3 * b, 26.0 + 0.5 * w0, 3.2 + 0.4 * w0),
+            (0.032 + 0.003 * w0, -0.004 + 0.003 * b, 0.0),
         )
-        # Spine / Chest: counter-twist -6 deg back toward camera, proud chest lift (+3 deg pitch),
-        # subtle S-curve sway (+-0.8 deg breathing cycle)
-        set_bone_pose(pb, "spine", (1.2 + 0.8 * b, -3.0 + 0.3 * w1, -1.5 + 0.4 * w1))
-        set_bone_pose(pb, "chest", (3.0 + 0.8 * b, -3.0 + 0.4 * w2, -1.2 + 0.4 * w2))
-        # Neck & Head: counter-rotate +22 deg back toward camera (28 - 6 - 22 = 0 deg facing player),
-        # chin tucked down (+4.5 deg -> -4.5 in Blender X), delicate head tilt (-3 deg roll)
-        set_bone_pose(pb, "neck", (-1.5 - 0.3 * b, -5.0 + 0.3 * w2, 0.8 + 0.3 * w3))
+        # Spine / Chest: counter-twist -5 deg back toward camera, proud chest lift (+3 deg pitch)
+        set_bone_pose(pb, "spine", (1.2 + 0.7 * b, -2.5 + 0.3 * w1, -1.4 + 0.3 * w1))
+        set_bone_pose(pb, "chest", (3.0 + 0.7 * b, -2.5 + 0.3 * w2, -1.0 + 0.3 * w2))
+        # Neck & Head: counter-rotate -21 deg back toward camera (26 - 5 - 21 = 0 deg facing player)
+        set_bone_pose(pb, "neck", (-1.4 - 0.3 * b, -4.5 + 0.3 * w2, 0.6 + 0.2 * w3))
         set_bone_pose(
             pb,
             "head",
-            (-4.5 - 0.6 * b + 0.4 * w3, -17.0 + 0.7 * w3, -3.0 + 0.5 * math.cos(a - 1.2) + 0.25 * w4),
+            (-4.0 - 0.5 * b + 0.3 * w3, -16.5 + 0.6 * w3, -2.6 + 0.4 * math.cos(a - 1.2) + 0.2 * w4),
         )
 
         # Legs: weight-bearing right leg (.R, viewer's left) straight & grounded;
-        # left leg (.L, viewer's right) relaxed with knee softly bent 8 deg and foot angled slightly outward
-        set_bone_pose(pb, "thigh.R", (-0.5, 2.0, -2.5))
+        # left leg (.L, viewer's right) relaxed with knee softly bent 8 deg
+        set_bone_pose(pb, "thigh.R", (-0.5, 2.0, -2.0))
         set_bone_pose(pb, "shin.R", (-1.0, 0.0, 0.0))
         set_bone_pose(pb, "foot.R", (1.5, -2.0, 0.0))
 
-        set_bone_pose(pb, "thigh.L", (5.5 + 0.4 * w0, -10.0, 3.0))
-        set_bone_pose(pb, "shin.L", (-8.0 - 0.4 * w0, 0.0, 0.0))
-        set_bone_pose(pb, "foot.L", (2.5, -6.0, 0.0))
+        set_bone_pose(pb, "thigh.L", (5.0 + 0.3 * w0, -9.0, 2.5))
+        set_bone_pose(pb, "shin.L", (-7.5 - 0.3 * w0, 0.0, 0.0))
+        set_bone_pose(pb, "foot.L", (2.5, -5.0, 0.0))
 
-        # Right Arm (.R, viewer's left): natural poised drop along thigh — NEVER crosses torso/obi!
-        # Upper arm abducted 10 deg outward (-10 rz) and 4 deg back (-4 rx),
-        # elbow very softly bent 12 deg (+12 rx), wrist gracefully relaxed outward 8 deg (-8 rz)
-        set_bone_pose(pb, "shoulder.R", (0.5 + 0.5 * b, 0.0, -2.0 + 0.4 * w2))
-        set_bone_pose(pb, "upper_arm.R", (-4.0 + 0.9 * b, 2.0, -10.0 - 0.7 * w2))
-        set_bone_pose(pb, "forearm.R", (12.0 + 1.1 * b + 0.8 * w3, -2.0, -2.5 + 0.6 * w3))
-        set_bone_pose(pb, "hand.R", (4.0 + 1.2 * w3 + 0.4 * w4, -4.0, -8.0 + 0.7 * w3))
+        # Right Arm (.R, viewer's left): lowered INWARD (+rz on .R) so arm hangs gracefully along right thigh
+        # with clean gap from skirt (zero clipping), soft 10 deg elbow bend.
+        set_bone_pose(pb, "shoulder.R", (0.5 + 0.4 * b, 0.0, 0.5 + 0.3 * w2))
+        set_bone_pose(pb, "upper_arm.R", (-2.0 + 0.7 * b, 1.5, 2.0 + 0.5 * w2))
+        set_bone_pose(pb, "forearm.R", (10.0 + 0.9 * b + 0.6 * w3, -1.5, -2.5 + 0.4 * w3))
+        set_bone_pose(pb, "hand.R", (3.0 + 0.8 * w3 + 0.3 * w4, -3.0, -4.0 + 0.5 * w3))
 
-        # Left Arm (.L, viewer's right — signature sweeping diagonal Changli silhouette):
-        # Upper arm angled 24 deg outward (+24 rz) and 18 deg backward (-18 rx),
-        # elbow softly bent 22 deg (+22 rx), forearm sweeping out-and-back with 12 deg outward wrist extension
-        set_bone_pose(pb, "shoulder.L", (-1.0 + 0.5 * b, 0.0, 3.5 + 0.5 * w2))
-        set_bone_pose(pb, "upper_arm.L", (-18.0 + 1.0 * b + 0.8 * w2, -6.0, 24.0 + 1.1 * w2))
-        set_bone_pose(pb, "forearm.L", (22.0 + 1.2 * b + 1.1 * w3, 8.0, 6.0 + 0.9 * w3))
-        set_bone_pose(pb, "hand.L", (-6.0 + 1.4 * w3 + 0.5 * w4, 6.0, 12.0 + 1.0 * w3))
+        # Left Arm (.L, viewer's right): lowered INWARD (-rz on .L) and 14 deg BACKWARD (-14 rx)
+        # with soft 18 deg elbow bend for poised Changli diagonal silhouette (NO A-pose!).
+        set_bone_pose(pb, "shoulder.L", (-1.0 + 0.4 * b, 0.0, -1.5 - 0.3 * w2))
+        set_bone_pose(pb, "upper_arm.L", (-14.0 + 0.8 * b + 0.5 * w2, -4.0, -2.5 - 0.6 * w2))
+        set_bone_pose(pb, "forearm.L", (18.0 + 1.0 * b + 0.7 * w3, 4.0, -1.5 + 0.5 * w3))
+        set_bone_pose(pb, "hand.L", (-4.0 + 1.0 * w3 + 0.3 * w4, 4.0, 4.0 + 0.6 * w3))
 
     make_action(arm_obj, "Idle", 60, pose_idle)
     make_action(arm_obj, "Walk", 32, pose_walk)
@@ -1068,6 +1044,7 @@ def render_lobby_studio_shot(
     target: Vector,
     fov_deg: float,
     bg_hex: str = "#091124",
+    add_ground: bool = False,
 ) -> None:
     scene = bpy.context.scene
     act = bpy.data.actions[action_name]
@@ -1078,6 +1055,19 @@ def render_lobby_studio_shot(
     scene.frame_set(frame)
     bpy.context.view_layer.update()
 
+    ground = None
+    gmat = None
+    if add_ground:
+        bpy.ops.mesh.primitive_cylinder_add(vertices=48, radius=1.4, depth=0.02, location=(0.0, 0.0, -0.01))
+        ground = bpy.context.active_object
+        gmat = bpy.data.materials.new("StudioGround")
+        gmat.use_nodes = True
+        bsdf = gmat.node_tree.nodes.get("Principled BSDF")
+        if bsdf:
+            bsdf.inputs["Base Color"].default_value = (0.24, 0.28, 0.36, 1.0)
+            bsdf.inputs["Roughness"].default_value = 0.88
+        ground.data.materials.append(gmat)
+
     world = bpy.data.worlds.new("LobbyStudioWorld")
     scene.world = world
     world.use_nodes = True
@@ -1086,31 +1076,31 @@ def render_lobby_studio_shot(
         bg.inputs["Color"].default_value = _srgb_hex_to_linear(bg_hex)
         bg.inputs["Strength"].default_value = 0.85
 
-    # 1. Soft front-left 35 deg key light (#FFF2E6, no harsh washout on face)
+    # 1. Soft front-left 35 deg key light (#FFF0E2, zero harsh washout on face)
     key_data = bpy.data.lights.new("StudioKey", type="AREA")
-    key_data.energy = 64.0
+    key_data.energy = 46.0
     key_data.size = 3.4
-    key_data.color = (1.0, 0.949, 0.902)  # #FFF2E6
+    key_data.color = (1.0, 0.941, 0.886)  # #FFF0E2
     key = bpy.data.objects.new("StudioKey", key_data)
     key.location = Vector((1.55, 2.25, 2.15))  # front-left (viewer's left = +X in Blender)
     key.rotation_euler = (Vector((0.0, 0.0, 1.45)) - key.location).to_track_quat("-Z", "Y").to_euler()
     bpy.context.collection.objects.link(key)
 
-    # 2. Soft cool shadow fill light (#8FB2FF) from front-right
+    # 2. Soft cool shadow fill light (#85A8F0) from front-right
     fill_data = bpy.data.lights.new("StudioFill", type="AREA")
-    fill_data.energy = 36.0
+    fill_data.energy = 32.0
     fill_data.size = 3.6
-    fill_data.color = (0.561, 0.698, 1.0)  # #8FB2FF
+    fill_data.color = (0.522, 0.659, 0.941)  # #85A8F0
     fill = bpy.data.objects.new("StudioFill", fill_data)
     fill.location = Vector((-1.80, 2.15, 1.65))
     fill.rotation_euler = (Vector((0.0, 0.0, 1.38)) - fill.location).to_track_quat("-Z", "Y").to_euler()
     bpy.context.collection.objects.link(fill)
 
-    # 3. Crisp icy-blue rim light (#BCE0FF) from back-right separating hair & shoulders
+    # 3. Crisp icy-blue rim light (#A8D4FF) from back-right separating hair & shoulders
     rim_data = bpy.data.lights.new("StudioRim", type="AREA")
-    rim_data.energy = 115.0
+    rim_data.energy = 98.0
     rim_data.size = 1.8
-    rim_data.color = (0.737, 0.878, 1.0)  # #BCE0FF
+    rim_data.color = (0.659, 0.831, 1.0)  # #A8D4FF
     rim = bpy.data.objects.new("StudioRim", rim_data)
     rim.location = Vector((-1.40, -1.65, 2.05))  # back-right (viewer's right = -X, back = -Y)
     rim.rotation_euler = (Vector((0.0, 0.0, 1.48)) - rim.location).to_track_quat("-Z", "Y").to_euler()
@@ -1142,6 +1132,10 @@ def render_lobby_studio_shot(
     scene.view_settings.view_transform = prev_vt
     for tmp in (key, fill, rim, cam):
         bpy.data.objects.remove(tmp, do_unlink=True)
+    if ground is not None:
+        bpy.data.objects.remove(ground, do_unlink=True)
+    if gmat is not None:
+        bpy.data.materials.remove(gmat, do_unlink=True)
     bpy.data.worlds.remove(world, do_unlink=True)
     arm_obj.animation_data.action = None
     for tr in arm_obj.animation_data.nla_tracks:
@@ -1159,37 +1153,37 @@ def render_stair_climb_preview(arm_obj: bpy.types.Object, out_png: str) -> None:
     scene.frame_set(7)  # peak left-knee high lift (+44 deg hip, +64 deg knee)
     bpy.context.view_layer.update()
 
-    # Apply realistic mid-step secondary cloth/hair flow in pose mode for preview
+    # Apply subtle <= 3.5 deg unified secondary cloth/hair sway in pose mode for preview
     pb = arm_obj.pose.bones
-    set_bone_pose(pb, "HairBack_L_1", (-12.0, 2.0, -8.0))
-    set_bone_pose(pb, "HairBack_L_2", (-14.0, 3.0, -6.0))
-    set_bone_pose(pb, "HairBack_L_3", (-10.0, 2.0, -5.0))
-    set_bone_pose(pb, "HairBack_C_1", (-14.0, 0.0, 2.0))
-    set_bone_pose(pb, "HairBack_C_2", (-16.0, 0.0, 3.0))
-    set_bone_pose(pb, "HairBack_C_3", (-12.0, 0.0, 2.0))
-    set_bone_pose(pb, "HairBack_R_1", (-11.0, -2.0, 8.0))
-    set_bone_pose(pb, "HairBack_R_2", (-13.0, -3.0, 6.0))
-    set_bone_pose(pb, "HairBack_R_3", (-10.0, -2.0, 5.0))
-    set_bone_pose(pb, "HairSide_L_1", (-7.0, 0.0, -5.0))
-    set_bone_pose(pb, "HairSide_L_2", (-9.0, 0.0, -4.0))
-    set_bone_pose(pb, "HairSide_R_1", (-6.0, 0.0, 5.0))
-    set_bone_pose(pb, "HairSide_R_2", (-8.0, 0.0, 4.0))
-    set_bone_pose(pb, "Sleeve_L_1", (-10.0, 0.0, -8.0))
-    set_bone_pose(pb, "Sleeve_L_2", (-14.0, 0.0, -6.0))
-    set_bone_pose(pb, "Sleeve_R_1", (28.0, 0.0, 6.0))
-    set_bone_pose(pb, "Sleeve_R_2", (18.0, 0.0, 5.0))
-    set_bone_pose(pb, "SkirtFront_1", (14.0, 0.0, 0.0))
-    set_bone_pose(pb, "SkirtFront_2", (12.0, 0.0, 0.0))
-    set_bone_pose(pb, "SkirtFront_3", (8.0, 0.0, 0.0))
-    set_bone_pose(pb, "SkirtBack_1", (-16.0, 0.0, 0.0))
-    set_bone_pose(pb, "SkirtBack_2", (-18.0, 0.0, 0.0))
-    set_bone_pose(pb, "SkirtBack_3", (-14.0, 0.0, 0.0))
-    set_bone_pose(pb, "SkirtLeft_1", (0.0, 0.0, 12.0))
-    set_bone_pose(pb, "SkirtLeft_2", (0.0, 0.0, 10.0))
-    set_bone_pose(pb, "SkirtLeft_3", (0.0, 0.0, 8.0))
-    set_bone_pose(pb, "SkirtRight_1", (0.0, 0.0, -10.0))
-    set_bone_pose(pb, "SkirtRight_2", (0.0, 0.0, -8.0))
-    set_bone_pose(pb, "SkirtRight_3", (0.0, 0.0, -6.0))
+    set_bone_pose(pb, "HairBack_L_1", (-2.0, 0.0, 0.0))
+    set_bone_pose(pb, "HairBack_L_2", (-2.5, 0.0, 0.0))
+    set_bone_pose(pb, "HairBack_L_3", (-2.0, 0.0, 0.0))
+    set_bone_pose(pb, "HairBack_C_1", (-2.0, 0.0, 0.0))
+    set_bone_pose(pb, "HairBack_C_2", (-2.5, 0.0, 0.0))
+    set_bone_pose(pb, "HairBack_C_3", (-2.0, 0.0, 0.0))
+    set_bone_pose(pb, "HairBack_R_1", (-2.0, 0.0, 0.0))
+    set_bone_pose(pb, "HairBack_R_2", (-2.5, 0.0, 0.0))
+    set_bone_pose(pb, "HairBack_R_3", (-2.0, 0.0, 0.0))
+    set_bone_pose(pb, "HairSide_L_1", (-1.5, 0.0, 0.0))
+    set_bone_pose(pb, "HairSide_L_2", (-2.0, 0.0, 0.0))
+    set_bone_pose(pb, "HairSide_R_1", (-1.5, 0.0, 0.0))
+    set_bone_pose(pb, "HairSide_R_2", (-2.0, 0.0, 0.0))
+    set_bone_pose(pb, "Sleeve_L_1", (-2.0, 0.0, 0.0))
+    set_bone_pose(pb, "Sleeve_L_2", (-2.5, 0.0, 0.0))
+    set_bone_pose(pb, "Sleeve_R_1", (2.0, 0.0, 0.0))
+    set_bone_pose(pb, "Sleeve_R_2", (2.5, 0.0, 0.0))
+    set_bone_pose(pb, "SkirtFront_1", (2.0, 0.0, 0.0))
+    set_bone_pose(pb, "SkirtFront_2", (2.0, 0.0, 0.0))
+    set_bone_pose(pb, "SkirtFront_3", (1.5, 0.0, 0.0))
+    set_bone_pose(pb, "SkirtBack_1", (-2.5, 0.0, 0.0))
+    set_bone_pose(pb, "SkirtBack_2", (-2.5, 0.0, 0.0))
+    set_bone_pose(pb, "SkirtBack_3", (-2.0, 0.0, 0.0))
+    set_bone_pose(pb, "SkirtLeft_1", (0.0, 0.0, 2.0))
+    set_bone_pose(pb, "SkirtLeft_2", (0.0, 0.0, 2.0))
+    set_bone_pose(pb, "SkirtLeft_3", (0.0, 0.0, 1.5))
+    set_bone_pose(pb, "SkirtRight_1", (0.0, 0.0, -2.0))
+    set_bone_pose(pb, "SkirtRight_2", (0.0, 0.0, -2.0))
+    set_bone_pose(pb, "SkirtRight_3", (0.0, 0.0, -1.5))
     bpy.context.view_layer.update()
 
     # Build simple stone stair steps under feet for clear visual verification
@@ -1279,8 +1273,21 @@ def main():
 
     if args.render_previews:
         os.makedirs("previews", exist_ok=True)
-        render_stair_climb_preview(arm_obj, "previews/hero_stair_climb.png")
-        # 1. Exact LobbyCamera framing: vertical FOV 30 deg, mid-thighs to ~10% headroom above crescent hairpin
+        # 1. Side profile mid-stride of Walk (previews/hero_walk_side.png)
+        render_lobby_studio_shot(
+            arm_obj=arm_obj,
+            action_name="Walk",
+            frame=0,
+            out_png="previews/hero_walk_side.png",
+            res_x=960,
+            res_y=840,
+            cam_loc=Vector((2.85, 0.0, 0.98)),
+            target=Vector((0.0, 0.0, 0.94)),
+            fov_deg=38.0,
+            bg_hex="#182236",
+            add_ground=True,
+        )
+        # 2. Front lobby view (previews/hero_lobby_pose.png)
         render_lobby_studio_shot(
             arm_obj=arm_obj,
             action_name="LobbyPose",
@@ -1293,7 +1300,21 @@ def main():
             fov_deg=30.0,
             bg_hex="#091124",
         )
-        # 2. Crisp 256x256 character portrait thumbnail
+        # 3. 180-deg rear view during Run peak stride (previews/hero_back_clean.png)
+        render_lobby_studio_shot(
+            arm_obj=arm_obj,
+            action_name="Run",
+            frame=0,
+            out_png="previews/hero_back_clean.png",
+            res_x=960,
+            res_y=840,
+            cam_loc=Vector((0.0, -2.85, 1.02)),
+            target=Vector((0.0, 0.0, 0.96)),
+            fov_deg=38.0,
+            bg_hex="#182236",
+            add_ground=True,
+        )
+        # 4. Crisp 256x256 character portrait thumbnail
         render_lobby_studio_shot(
             arm_obj=arm_obj,
             action_name="LobbyPose",
@@ -1306,7 +1327,7 @@ def main():
             fov_deg=30.5,
             bg_hex="#091124",
         )
-        print("[PREVIEWS OK] rendered previews/hero_stair_climb.png, previews/hero_lobby_pose.png, and godot_project/assets/ui/hero_sakura_portrait.png")
+        print("[PREVIEWS OK] rendered previews/hero_walk_side.png, previews/hero_lobby_pose.png, previews/hero_back_clean.png, and godot_project/assets/ui/hero_sakura_portrait.png")
 
 
 if __name__ == "__main__":
