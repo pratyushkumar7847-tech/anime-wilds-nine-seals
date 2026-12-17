@@ -39,6 +39,8 @@ def load_painterly_materials(tex_dir):
         "cliff": ("tex_cliff_rock.png", 0.90, 0.0, None, 0.0),
         "grass": ("tex_grass_meadow.png", 0.92, 0.0, None, 0.0),
         "sand": ("tex_sand_shore.png", 0.90, 0.0, None, 0.0),
+        "distant_ridge": ("tex_distant_ridge.png", 0.94, 0.0, None, 0.14),
+        "distant_mountain": ("tex_distant_mountain.png", 0.96, 0.0, None, 0.24),
         "blossom": ("tex_sakura_petal.png", 0.78, 0.0, (0.98, 0.62, 0.78, 1.0), 0.14),
         "gold": ("tex_gold_trim.png", 0.32, 0.78, None, 0.0),
         "tatami": ("tex_tatami.png", 0.86, 0.0, None, 0.0),
@@ -67,6 +69,9 @@ def load_painterly_materials(tex_dir):
         if key == "seal_rune":
             nt.links.new(tex_node.outputs["Color"], bsdf.inputs["Emission Color"])
             bsdf.inputs["Emission Strength"].default_value = em_str
+        elif key in ("distant_ridge", "distant_mountain"):
+            nt.links.new(tex_node.outputs["Color"], bsdf.inputs["Emission Color"])
+            bsdf.inputs["Emission Strength"].default_value = em_str
         elif key == "cliff":
             nrm_path = os.path.join(tex_dir, "tex_cliff_rock_normal.png")
             if os.path.exists(nrm_path):
@@ -76,7 +81,7 @@ def load_painterly_materials(tex_dir):
                 nrm_tex.image = nrm_img
                 nrm_tex.location = (-360, -60)
                 nrm_node = nt.nodes.new("ShaderNodeNormalMap")
-                nrm_node.inputs["Strength"].default_value = 0.55
+                nrm_node.inputs["Strength"].default_value = 0.72
                 nrm_node.location = (-120, -60)
                 nt.links.new(nrm_tex.outputs["Color"], nrm_node.inputs["Color"])
                 nt.links.new(nrm_node.outputs["Normal"], bsdf.inputs["Normal"])
@@ -101,8 +106,6 @@ def load_painterly_materials(tex_dir):
         "waterfall_foam": ((0.90, 0.97, 1.0, 1.0), 0.55, 0.0, (0.86, 0.96, 1.0, 1.0), 0.45),
         "futon_blue": ((0.22, 0.30, 0.50, 1.0), 0.86, 0.0, None, 0.0),
         "iron_metal": ((0.24, 0.25, 0.28, 1.0), 0.35, 0.85, None, 0.0),
-        "distant_mountain": ((0.44, 0.57, 0.66, 1.0), 0.94, 0.0, (0.26, 0.38, 0.48, 1.0), 0.08),
-        "distant_ridge": ((0.33, 0.47, 0.52, 1.0), 0.92, 0.0, (0.18, 0.28, 0.34, 1.0), 0.05),
         "ramp_col": ((0.20, 0.90, 0.40, 1.0), 0.90, 0.0, None, 0.0),
     }
     for key, (rgba, rough, metal, em_col, em_str) in extras.items():
@@ -262,57 +265,79 @@ def add_sphere(bm, center, radius, subdivisions=2, scale=(1, 1, 1)):
     bmesh.ops.create_icosphere(bm, subdivisions=subdivisions, radius=radius, matrix=mat)
 
 
-def _build_beveled_rock_tier(bm, center, scale_xyz, seed=1, rot_z_deg=0.0, sides=8, flat_cap=False):
+def _make_rock_contour(sides, seed, aspect_xy=(1.0, 1.0), crevice_count=2):
+    """Generate an angular faceted sandstone polygon contour with sharp vertical rock fractures."""
+    rng = random.Random(seed)
+    crevice_indices = set()
+    if crevice_count > 0 and sides >= 5:
+        c0 = rng.randrange(sides)
+        crevice_indices.add(c0)
+        if crevice_count >= 2:
+            crevice_indices.add((c0 + max(2, sides // 2)) % sides)
+    pts = []
+    for k in range(sides):
+        # Uneven angular spacing creates realistic planar rock slabs instead of uniform octagons
+        ang = (2.0 * math.pi * k) / sides + rng.uniform(-0.14, 0.14)
+        blocky = (
+            0.94
+            + 0.16 * math.cos(ang * 2.0 + seed * 0.71)
+            + 0.10 * math.sin(ang * 3.0 - seed * 1.13)
+            + rng.uniform(-0.06, 0.06)
+        )
+        if k in crevice_indices:
+            blocky *= 0.68
+        pts.append((math.cos(ang) * aspect_xy[0], math.sin(ang) * aspect_xy[1], blocky))
+    return pts
+
+
+def _build_sandstone_block(bm_rock, bm_grass, center, scale_xyz, seed=1, rot_z_deg=0.0,
+                           sides=7, strata_steps=2, aspect_xy=(1.18, 0.88), add_grass_cap=True):
     """
-    Build a broad-based, crisp angular sandstone cliff tier or emerald grass cap.
-    Tapers upward cleanly (no mushroom overhangs) with sharp rocky crevices.
+    Build a crisp, angular stepped sandstone cliff block with sheer faces,
+    horizontal sedimentary ledge setbacks, vertical fractures, and an overhanging grass cap.
+    Local Z spans [-0.5*sz, +0.5*sz].
     """
     sx, sy, sz = scale_xyz
     rot_m = Matrix.Rotation(math.radians(rot_z_deg), 3, "Z")
     cvec = Vector(center)
     rng = random.Random(seed)
+    contour = _make_rock_contour(sides, seed, aspect_xy=aspect_xy, crevice_count=2)
 
-    # Monotonic upward-tapering rock profile (natural cliff batter + stepped shoulder)
-    if flat_cap:
+    # Build crisp stepped horizontal strata profile (steep vertical risers + flat narrow ledges)
+    rings = []
+    if strata_steps <= 1:
+        rings = [(-0.55, 1.06), (-0.05, 1.00), (0.42, 0.93), (0.50, 0.86)]
+    elif strata_steps == 2:
         rings = [
-            (-0.42, 0.98),
-            (0.08, 1.02),
-            (0.38, 0.92),
-            (0.50, 0.76),
+            (-0.58, 1.08),
+            (-0.06, 1.01),  # Lower sheer cliff wall
+            (0.00, 0.92),   # Crisp horizontal strata ledge setback
+            (0.42, 0.87),   # Upper sheer cliff wall
+            (0.50, 0.80),   # Top rim chamfer
         ]
     else:
         rings = [
-            (-0.84, 1.16),
-            (-0.32, 1.05),
-            (0.02, 0.96),
-            (0.34, 0.88),
-            (0.64, 0.78),
-            (0.76, 0.66),
+            (-0.58, 1.10),
+            (-0.22, 1.04),
+            (-0.16, 0.96),  # Ledge 1
+            (0.14, 0.92),
+            (0.20, 0.84),   # Ledge 2
+            (0.44, 0.80),
+            (0.50, 0.74),
         ]
 
-    # Asymmetrical angular rock contour with deep rocky crevices
-    ang_radii = []
-    crevice_k0 = rng.randrange(sides)
-    crevice_k1 = (crevice_k0 + max(2, sides // 2)) % sides
-    for k in range(sides):
-        ang = (2.0 * math.pi * k) / sides + rng.uniform(-0.10, 0.10)
-        blocky = (
-            0.94
-            + 0.14 * math.cos(ang * 2.0 + seed * 0.73)
-            + 0.10 * math.sin(ang * 3.0 - seed * 1.17)
-            + rng.uniform(-0.07, 0.07)
-        )
-        if not flat_cap and k in (crevice_k0, crevice_k1):
-            blocky *= 0.72
-        ang_radii.append((math.cos(ang), math.sin(ang), blocky))
-
+    # Subtle per-ring shear tilt so vertical cliff faces feel chiseled, not extruded vertically
     ring_verts = []
     for r_idx, (z_norm, r_sc) in enumerate(rings):
         rv = []
-        for ca, sa, blocky in ang_radii:
-            r_tot = r_sc * blocky
-            lp = Vector((ca * sx * r_tot, sa * sy * r_tot, z_norm * sz))
-            rv.append(bm.verts.new(cvec + (rot_m @ lp)))
+        shear_x = (0.5 - z_norm) * rng.uniform(-0.03, 0.03) * sx
+        shear_y = (0.5 - z_norm) * rng.uniform(-0.03, 0.03) * sy
+        for k, (ca, sa, blocky) in enumerate(contour):
+            # Vary ledge inset slightly per vertex for natural stratified sandstone break lines
+            jit = 1.0 + (0.04 * math.sin(k * 2.1 + r_idx * 1.7 + seed) if r_idx > 0 else 0.0)
+            r_tot = r_sc * blocky * jit
+            lp = Vector((ca * sx * r_tot + shear_x, sa * sy * r_tot + shear_y, z_norm * sz))
+            rv.append(bm_rock.verts.new(cvec + (rot_m @ lp)))
         ring_verts.append(rv)
 
     for r_i in range(len(ring_verts) - 1):
@@ -320,65 +345,277 @@ def _build_beveled_rock_tier(bm, center, scale_xyz, seed=1, rot_z_deg=0.0, sides
         r1 = ring_verts[r_i + 1]
         for k in range(sides):
             kn = (k + 1) % sides
-            bm.faces.new([r0[k], r0[kn], r1[kn], r1[k]])
+            bm_rock.faces.new([r0[k], r0[kn], r1[kn], r1[k]])
 
-    bot_c = bm.verts.new(cvec + (rot_m @ Vector((0.0, 0.0, rings[0][0] * sz))))
-    top_c = bm.verts.new(cvec + (rot_m @ Vector((0.0, 0.0, rings[-1][0] * sz))))
+    bot_c = bm_rock.verts.new(cvec + (rot_m @ Vector((0.0, 0.0, rings[0][0] * sz))))
+    top_c = bm_rock.verts.new(cvec + (rot_m @ Vector((0.0, 0.0, rings[-1][0] * sz))))
     r_bot = ring_verts[0]
     r_top = ring_verts[-1]
     for k in range(sides):
         kn = (k + 1) % sides
-        bm.faces.new([bot_c, r_bot[kn], r_bot[k]])
-        bm.faces.new([top_c, r_top[k], r_top[kn]])
+        bm_rock.faces.new([bot_c, r_bot[kn], r_bot[k]])
+        bm_rock.faces.new([top_c, r_top[k], r_top[kn]])
+
+    # Overhanging emerald meadow grass cap matching the exact top rock rim contour
+    if add_grass_cap and bm_grass is not None:
+        top_z = rings[-1][0] * sz
+        top_r = rings[-1][1]
+        cap_thick = min(0.45, max(0.24, sz * 0.065))
+        cap_rings = [
+            (top_z - cap_thick * 0.30, top_r * 0.96),
+            (top_z + cap_thick * 0.25, top_r * 1.07),  # Crisp overhanging turf lip
+            (top_z + cap_thick * 0.72, top_r * 1.00),
+            (top_z + cap_thick * 1.00, top_r * 0.85),
+        ]
+        g_verts = []
+        for g_idx, (gz, gr) in enumerate(cap_rings):
+            gv = []
+            for k, (ca, sa, blocky) in enumerate(contour):
+                # Undulate the overhanging turf lip slightly so it drapes naturally over the cliff rim
+                lip_wave = (math.sin(k * 2.3 + seed * 0.9) * 0.08 * cap_thick) if g_idx in (1, 2) else 0.0
+                lp = Vector((ca * sx * gr * blocky, sa * sy * gr * blocky, gz + lip_wave))
+                gv.append(bm_grass.verts.new(cvec + (rot_m @ lp)))
+            g_verts.append(gv)
+        for g_i in range(len(g_verts) - 1):
+            g0, g1 = g_verts[g_i], g_verts[g_i + 1]
+            for k in range(sides):
+                kn = (k + 1) % sides
+                bm_grass.faces.new([g0[k], g0[kn], g1[kn], g1[k]])
+        gb_c = bm_grass.verts.new(cvec + (rot_m @ Vector((0.0, 0.0, cap_rings[0][0]))))
+        gt_c = bm_grass.verts.new(cvec + (rot_m @ Vector((0.0, 0.0, cap_rings[-1][0]))))
+        for k in range(sides):
+            kn = (k + 1) % sides
+            bm_grass.faces.new([gb_c, g_verts[0][kn], g_verts[0][k]])
+            bm_grass.faces.new([gt_c, g_verts[-1][k], g_verts[-1][kn]])
+
+
+def _build_beveled_rock_tier(bm, center, scale_xyz, seed=1, rot_z_deg=0.0, sides=7, flat_cap=False):
+    """Build a crisp angular sandstone rock mass (helper for standalone rocks & arches)."""
+    _build_sandstone_block(
+        bm, None, center, scale_xyz, seed=seed, rot_z_deg=rot_z_deg,
+        sides=sides, strata_steps=1 if flat_cap else 2, aspect_xy=(1.12, 0.92), add_grass_cap=False
+    )
 
 
 def add_faceted_rock(bm, center, scale_xyz=(2.0, 2.0, 1.5), seed=1, rot_z_deg=0.0):
-    """Crisp angular sandstone rock mass."""
-    _build_beveled_rock_tier(bm, center, scale_xyz, seed=seed, rot_z_deg=rot_z_deg, sides=8, flat_cap=False)
+    """Crisp angular sandstone boulder / outcrop."""
+    _build_sandstone_block(
+        bm, None, center, scale_xyz, seed=seed, rot_z_deg=rot_z_deg,
+        sides=6, strata_steps=1, aspect_xy=(1.16, 0.88), add_grass_cap=False
+    )
 
 
 def add_layered_cliff_formation(bm_rock, bm_grass, base_center, size_xyz, tiers=4, seed=1, rot_z_deg=0.0):
     """
-    Build a dramatic broad-based, tapered multi-tiered anime sandstone cliff formation with
-    stepped rock shelves, flanking angular buttresses/crevices, and clean emerald grass caps.
+    Build a dramatic stepped anime sandstone cliff massif from interlocking angular rock
+    bastions, horizontal terrace shelves, deep vertical fracture buttresses, and
+    overhanging grass caps (matching refs 03, 04, 05, 13).
     """
     bx, by, bz = base_center
     sx, sy, sz = size_xyz
     rng = random.Random(seed)
     rot_m = Matrix.Rotation(math.radians(rot_z_deg), 3, "Z")
-    tier_h = sz / max(1, tiers)
-    for t in range(tiers):
-        frac = t / max(1, tiers)
-        shrink = 1.0 - frac * 0.50
-        ox = rng.uniform(-0.12, 0.12) * sx * shrink
-        oy = rng.uniform(-0.12, 0.12) * sy * shrink
-        off = rot_m @ Vector((ox, oy, (t + 0.45) * tier_h))
-        pos = Vector((bx, by, bz)) + off
-        ts = (sx * shrink * rng.uniform(0.95, 1.05), sy * shrink * rng.uniform(0.95, 1.05), tier_h * 0.78)
-        t_rot = rot_z_deg + rng.uniform(-16, 16)
-        t_seed = seed * 31 + t * 7
-        _build_beveled_rock_tier(bm_rock, pos, ts, seed=t_seed, rot_z_deg=t_rot, sides=8, flat_cap=False)
 
-        if bm_grass is not None and (t == tiers - 1 or t % 2 == 0):
-            cap_pos = pos + Vector((0.0, 0.0, ts[2] * 0.74))
-            cap_s = (ts[0] * 0.66, ts[1] * 0.66, 0.44)
-            _build_beveled_rock_tier(bm_grass, cap_pos, cap_s, seed=t_seed, rot_z_deg=t_rot, sides=8, flat_cap=True)
+    # 1. Broad Lower Stepped Cliff Bastion (carries wide grassy terrace shelf)
+    base_h = sz * (0.48 if tiers >= 4 else 0.60)
+    _build_sandstone_block(
+        bm_rock, bm_grass,
+        Vector((bx, by, bz + base_h * 0.50)),
+        (sx * 0.92, sy * 0.86, base_h),
+        seed=seed * 17 + 1, rot_z_deg=rot_z_deg,
+        sides=7, strata_steps=2, aspect_xy=(1.18, 0.88), add_grass_cap=True,
+    )
 
+    # 2. Asymmetrical Upper Stepped Massif / Crown Monolith (shifted off-center to expose grassy ledges)
     if tiers >= 3:
-        n_but = 2 if tiers == 3 else 3
-        for b_i in range(n_but):
-            ang = math.radians(rot_z_deg + b_i * (360.0 / n_but) + rng.uniform(-22, 22))
-            b_frac = rng.uniform(0.32, 0.48)
-            b_pos = Vector((
-                bx + math.cos(ang) * sx * 0.46,
-                by + math.sin(ang) * sy * 0.46,
-                bz + sz * b_frac * 0.36,
-            ))
-            b_sz = (sx * 0.50, sy * 0.50, sz * b_frac * 0.52)
-            _build_beveled_rock_tier(bm_rock, b_pos, b_sz, seed=seed * 97 + b_i, rot_z_deg=math.degrees(ang), sides=7, flat_cap=False)
-            if bm_grass is not None and b_frac > 0.38:
-                g_pos = b_pos + Vector((0.0, 0.0, b_sz[2] * 0.74))
-                _build_beveled_rock_tier(bm_grass, g_pos, (b_sz[0] * 0.66, b_sz[1] * 0.66, 0.38), seed=seed * 97 + b_i, rot_z_deg=math.degrees(ang), sides=7, flat_cap=True)
+        shift_dir = rot_m @ Vector((rng.uniform(-0.18, 0.18) * sx, rng.uniform(0.06, 0.22) * sy, 0.0))
+        mid_h = sz * (0.44 if tiers >= 5 else 0.50)
+        mid_z = bz + base_h * 0.68 + mid_h * 0.45
+        _build_sandstone_block(
+            bm_rock, bm_grass,
+            Vector((bx, by, mid_z)) + shift_dir,
+            (sx * 0.66, sy * 0.62, mid_h),
+            seed=seed * 29 + 3, rot_z_deg=rot_z_deg + rng.uniform(-18, 18),
+            sides=7, strata_steps=2, aspect_xy=(1.15, 0.90), add_grass_cap=True,
+        )
+
+    if tiers >= 5:
+        crown_dir = rot_m @ Vector((rng.uniform(-0.14, 0.14) * sx, rng.uniform(0.08, 0.22) * sy, 0.0))
+        crown_h = sz * 0.36
+        crown_z = bz + sz * 0.82
+        _build_sandstone_block(
+            bm_rock, bm_grass,
+            Vector((bx, by, crown_z)) + crown_dir,
+            (sx * 0.46, sy * 0.44, crown_h),
+            seed=seed * 41 + 5, rot_z_deg=rot_z_deg + rng.uniform(-22, 22),
+            sides=6, strata_steps=2, aspect_xy=(1.16, 0.88), add_grass_cap=True,
+        )
+
+    # 3. Flanking Vertical Sandstone Buttresses (create sharp vertical rock fractures & cleft shadows)
+    n_but = 2 if tiers <= 3 else 3
+    for b_i in range(n_but):
+        ang = math.radians(rot_z_deg + b_i * (360.0 / n_but) + rng.uniform(-24, 24))
+        b_frac = rng.uniform(0.36, 0.56)
+        b_h = sz * b_frac
+        b_pos = Vector((
+            bx + math.cos(ang) * sx * 0.40,
+            by + math.sin(ang) * sy * 0.40,
+            bz + b_h * 0.48,
+        ))
+        b_sz = (sx * 0.42, sy * 0.38, b_h)
+        _build_sandstone_block(
+            bm_rock, bm_grass, b_pos, b_sz,
+            seed=seed * 83 + b_i * 11, rot_z_deg=math.degrees(ang) + 25.0,
+            sides=6, strata_steps=2, aspect_xy=(1.20, 0.85), add_grass_cap=(b_frac > 0.40),
+        )
+
+
+def add_distant_cliffed_island(bm_rock, bm_grass, bm_sand, center, footprint_xy, cliff_h, peak_h, seed=1, rot_z_deg=0.0):
+    """
+    Build a flat-topped stepped coastal island with sheer sandstone cliff walls,
+    sandy cove apron, lush grassy plateau, and towering sculpted rocky peaks (refs 03 & 05).
+    """
+    cx, cy, cz = center
+    fx, fy = footprint_xy
+    rot_m = Matrix.Rotation(math.radians(rot_z_deg), 3, "Z")
+
+    # Broad flat-topped stepped coastal island plateau
+    _build_sandstone_block(
+        bm_rock, bm_grass,
+        Vector((cx, cy, cz + cliff_h * 0.48)),
+        (fx * 0.52, fy * 0.50, cliff_h),
+        seed=seed * 13 + 1, rot_z_deg=rot_z_deg,
+        sides=8, strata_steps=2, aspect_xy=(1.28, 0.86), add_grass_cap=True,
+    )
+    # Secondary flanking cliff peninsula shoulder
+    p_off = rot_m @ Vector((fx * 0.34, -fy * 0.12, 0.0))
+    _build_sandstone_block(
+        bm_rock, bm_grass,
+        Vector((cx, cy, cz + cliff_h * 0.38)) + p_off,
+        (fx * 0.30, fy * 0.28, cliff_h * 0.82),
+        seed=seed * 13 + 2, rot_z_deg=rot_z_deg + 24.0,
+        sides=7, strata_steps=2, aspect_xy=(1.32, 0.82), add_grass_cap=True,
+    )
+    # Low golden sand beach apron tucked along the front cove
+    if bm_sand is not None:
+        s_off = rot_m @ Vector((-fx * 0.18, -fy * 0.42, 0.0))
+        _build_sandstone_block(
+            bm_sand, None,
+            Vector((cx, cy, 0.18)) + s_off,
+            (fx * 0.22, fy * 0.14, 1.1),
+            seed=seed * 13 + 3, rot_z_deg=rot_z_deg - 12.0,
+            sides=7, strata_steps=1, aspect_xy=(1.40, 0.72), add_grass_cap=False,
+        )
+
+    # Sculpted jagged primary mountain peak rising off-center from the island plateau
+    if peak_h > cliff_h + 4.0:
+        pk_off = rot_m @ Vector((-fx * 0.06, fy * 0.06, 0.0))
+        add_layered_cliff_formation(
+            bm_rock, bm_grass,
+            Vector((cx, cy, cz + cliff_h * 0.86)) + pk_off,
+            (fx * 0.26, fy * 0.24, peak_h - cliff_h * 0.7),
+            tiers=5, seed=seed * 37 + 7, rot_z_deg=rot_z_deg - 15.0,
+        )
+        # Secondary smaller jagged rock peak
+        pk2_off = rot_m @ Vector((fx * 0.18, fy * 0.04, 0.0))
+        add_layered_cliff_formation(
+            bm_rock, bm_grass,
+            Vector((cx, cy, cz + cliff_h * 0.84)) + pk2_off,
+            (fx * 0.16, fy * 0.15, (peak_h - cliff_h) * 0.56),
+            tiers=3, seed=seed * 37 + 11, rot_z_deg=rot_z_deg + 28.0,
+        )
+
+
+def add_layered_mountain_range(bm, ridge_pts, width_base, base_z=-4.0, peak_max_ref=75.0, seed=1):
+    """
+    Build a continuous multi-peaked coastal/horizon mountain ridge along ridge_pts=[(x,y,h),...]
+    with smooth curved saddles, gentle foothill tapers into the sea, and height-mapped UVs
+    so sea mist fades smoothly upward toward the sky.
+    """
+    if len(ridge_pts) < 2:
+        return
+    uv_layer = bm.loops.layers.uv.verify()
+    rng = random.Random(seed)
+
+    # Smoothly interpolate & subdivide ridgeline with organic saddle dips & gentle tapered tails
+    p_start = Vector((ridge_pts[0][0], ridge_pts[0][1], 0.0))
+    p_next = Vector((ridge_pts[1][0], ridge_pts[1][1], 0.0))
+    d_start = (p_start - p_next).normalized()
+    p_end = Vector((ridge_pts[-1][0], ridge_pts[-1][1], 0.0))
+    p_prev = Vector((ridge_pts[-2][0], ridge_pts[-2][1], 0.0))
+    d_end = (p_end - p_prev).normalized()
+
+    raw_pts = [
+        (p_start.x + d_start.x * width_base * 1.15, p_start.y + d_start.y * width_base * 1.15, base_z),
+        (p_start.x + d_start.x * width_base * 0.55, p_start.y + d_start.y * width_base * 0.55, ridge_pts[0][2] * 0.35),
+        *ridge_pts,
+        (p_end.x + d_end.x * width_base * 0.55, p_end.y + d_end.y * width_base * 0.55, ridge_pts[-1][2] * 0.35),
+        (p_end.x + d_end.x * width_base * 1.15, p_end.y + d_end.y * width_base * 1.15, base_z),
+    ]
+
+    dense = []
+    for idx in range(len(raw_pts) - 1):
+        x0, y0, z0 = raw_pts[idx]
+        x1, y1, z1 = raw_pts[idx + 1]
+        dense.append((x0, y0, z0))
+        # Insert 2 smooth intermediate stations between ridge nodes for natural curved mountain slopes
+        for sub_t, saddle in ((0.33, 0.86), (0.67, 0.84)):
+            ix = x0 + (x1 - x0) * sub_t + rng.uniform(-width_base * 0.08, width_base * 0.08)
+            iy = y0 + (y1 - y0) * sub_t + rng.uniform(-width_base * 0.08, width_base * 0.08)
+            # Smooth cosine blend between peaks with subtle valley saddle in middle
+            iz = z0 + (z1 - z0) * sub_t
+            if idx >= 1 and idx <= len(raw_pts) - 3:
+                iz *= rng.uniform(saddle - 0.06, saddle + 0.08)
+            dense.append((ix, iy, iz))
+    dense.append(raw_pts[-1])
+
+    sections = []
+    n_pts = len(dense)
+    for i, (px, py, pz) in enumerate(dense):
+        if i == 0:
+            tang = Vector((dense[1][0] - px, dense[1][1] - py, 0.0)).normalized()
+        elif i == n_pts - 1:
+            tang = Vector((px - dense[-2][0], py - dense[-2][1], 0.0)).normalized()
+        else:
+            tang = Vector((dense[i + 1][0] - dense[i - 1][0], dense[i + 1][1] - dense[i - 1][1], 0.0)).normalized()
+        perp = Vector((-tang.y, tang.x, 0.0))
+
+        # Smooth taper to sea level at both ends
+        end_t = min(i / 4.0, (n_pts - 1 - i) / 4.0, 1.0)
+        taper = 0.05 + 0.95 * (end_t * end_t * (3.0 - 2.0 * end_t))
+        w_l = width_base * (0.90 + 0.25 * rng.random()) * taper
+        w_r = width_base * (0.90 + 0.25 * rng.random()) * taper
+        h_eff = max(base_z + 0.3, pz)
+        mid_z_l = base_z + (h_eff - base_z) * rng.uniform(0.36, 0.48)
+        mid_z_r = base_z + (h_eff - base_z) * rng.uniform(0.36, 0.48)
+        low_z_l = base_z + (h_eff - base_z) * rng.uniform(0.14, 0.22)
+        low_z_r = base_z + (h_eff - base_z) * rng.uniform(0.14, 0.22)
+
+        pts_sec = [
+            Vector((px, py, base_z)) - perp * w_l,
+            Vector((px, py, low_z_l)) - perp * (w_l * 0.72),
+            Vector((px, py, mid_z_l)) - perp * (w_l * 0.38),
+            Vector((px, py, h_eff)),
+            Vector((px, py, mid_z_r)) + perp * (w_r * 0.38),
+            Vector((px, py, low_z_r)) + perp * (w_r * 0.72),
+            Vector((px, py, base_z)) + perp * w_r,
+        ]
+        verts_sec = [bm.verts.new(pt) for pt in pts_sec]
+        sections.append(verts_sec)
+
+    def set_uv(face):
+        for loop in face.loops:
+            co = loop.vert.co
+            u_val = (co.x + co.y) * 0.004
+            v_val = max(0.02, min(0.98, (co.z - (-1.0)) / max(10.0, peak_max_ref)))
+            loop[uv_layer].uv = (u_val, v_val)
+
+    for s_i in range(len(sections) - 1):
+        v0 = sections[s_i]
+        v1 = sections[s_i + 1]
+        for k in range(6):
+            f = bm.faces.new([v0[k], v1[k], v1[k + 1], v0[k + 1]])
+            set_uv(f)
 
 
 def add_waterfall_cascade(bm, top_center, bot_center, width_top, width_bot, lip_out=2.2, segs_u=12, segs_v=14):
