@@ -149,67 +149,60 @@ def generate_all_textures(out_dir):
     cob_rgb = cob_c * mortar[..., None] + np.array([0.38, 0.44, 0.34]) * (1.0 - mortar[..., None])
     save("tex_cobblestone", cob_rgb)
 
-    # 8. Coastal Cliff Rock Strata (chunky painterly anime sandstone blocks, organic crevices & moss) + Normal Map
-    rock_warp = _fbm(S, (4, 8, 16), (0.55, 0.30, 0.15), seed=71)
-    rock_warp2 = _fbm(S, (4, 12, 24), (0.50, 0.35, 0.15), seed=171)
-    rock_macro = _fbm(S, (4, 8, 16), (0.60, 0.25, 0.15), seed=271)
+    # 8. Clean Matte Hand-Painted Dusty Stone / Warm Grey-Taupe Cliff Texture + Normal Map (refs 03, 04, 05)
+    plane_macro = _fbm(S, (2, 4, 8), (0.62, 0.26, 0.12), seed=71)
+    plane_mid = _fbm(S, (4, 8, 16), (0.58, 0.28, 0.14), seed=171)
+    # Broad flat painterly tonal planes (soft stepped stone facets, zero busy blotches)
+    plane_val = 0.5 + 0.5 * np.tanh((plane_macro - 0.5) * 2.6)
 
-    # Organic broken horizontal sedimentary beds (varied thick/thin sandstone slabs, NO uniform ruled stripes)
-    v_w = vv + (rock_warp - 0.5) * 0.16 + np.sin(uu * np.pi * 2.0 + rock_macro * 2.5) * 0.035
-    strata_a = (v_w * 1.0) % 1.0
-    strata_b = (v_w * 2.0 + 0.43) % 1.0
-    layer_id = np.floor(v_w * 2.0)
-    layer_tone = ((np.sin(layer_id * 19.7 + 2.3) * 4375.5) % 1.0) * 0.16 - 0.08
+    # Subtle, soft horizontal sedimentary strata shading (gentle wide bands, NO dark zebra stripes)
+    v_w = vv + (plane_macro - 0.5) * 0.075 + np.sin(uu * np.pi * 2.0 + plane_mid * 1.4) * 0.016
+    strata_a = (v_w * 3.0) % 1.0
+    layer_id = np.floor(v_w * 3.0)
+    layer_tone = ((np.sin(layer_id * 19.7 + 2.3) * 4375.5) % 1.0) * 0.09 - 0.045
 
-    # Soft shaded undercuts + sunlit upper lip highlights along geological breaks (crisp anime contrast)
-    bed_break_a = np.clip((_tile_noise(S, 8, seed=77) - 0.14) * 1.55, 0.18, 1.0)
-    bed_break_b = np.clip((_tile_noise(S, 12, seed=177) - 0.20) * 1.55, 0.14, 1.0)
-    ledge_a = np.exp(-((strata_a - 0.05) ** 2) / 0.0026) * 0.78 * bed_break_a
-    ledge_b = np.exp(-((strata_b - 0.04) ** 2) / 0.0018) * 0.54 * bed_break_b
-    lip_hi = np.exp(-((strata_a - 0.12) ** 2) / 0.0036) * 0.28 * bed_break_a
-    strata_step = np.clip(strata_a * 0.60 + strata_b * 0.40, 0.0, 1.0)
+    bed_break = np.clip((_tile_noise(S, 6, seed=77) - 0.18) * 1.4, 0.25, 1.0)
+    ledge_shadow = np.exp(-((strata_a - 0.04) ** 2) / 0.0045) * 0.20 * bed_break
+    lip_hi = np.exp(-((strata_a - 0.13) ** 2) / 0.0080) * 0.12 * bed_break
+    strata_grad = (1.0 - strata_a) * 0.08
 
-    # Branching, irregular vertical/diagonal fracture cracks via domain-warped ridge noise (zero grid)
-    ridge_a = 1.0 - np.abs(_fbm(S, (6, 12, 24), (0.55, 0.30, 0.15), seed=75) * 2.0 - 1.0)
-    ridge_b = 1.0 - np.abs(_fbm(S, (8, 16, 32), (0.50, 0.35, 0.15), seed=175) * 2.0 - 1.0)
-    u_frac = (uu * 2.0 + (rock_warp2 - 0.5) * 0.45 + vv * 0.22) % 1.0
-    diag_crack = np.exp(-((u_frac - 0.5) ** 2) / 0.0009) * np.clip((_tile_noise(S, 6, seed=275) - 0.32) * 2.4, 0.0, 1.0)
-    vert_crack = np.clip(np.maximum(ridge_a ** 12.0, (ridge_b ** 16.0) * 0.80) + diag_crack * 0.62, 0.0, 1.0)
+    # Crisp minimal vertical/angled stone joint crevices (NO squiggly marble veins or long blurry streaks!)
+    u_j1 = (uu * 3.0 + (plane_mid - 0.5) * 0.08 + vv * 0.08) % 1.0
+    u_j2 = (uu * 4.0 + 0.37 - (plane_macro - 0.5) * 0.06 - vv * 0.06) % 1.0
+    mask_j1 = np.clip((_tile_noise(S, 6, seed=275) - 0.56) * 2.6, 0.0, 1.0)
+    mask_j2 = np.clip((_tile_noise(S, 8, seed=285) - 0.60) * 2.6, 0.0, 1.0)
+    joint_1 = np.exp(-((u_j1 - 0.5) ** 2) / 0.00014) * mask_j1 * 0.22
+    joint_2 = np.exp(-((u_j2 - 0.5) ** 2) / 0.00012) * mask_j2 * 0.16
+    crisp_crevice = np.clip(joint_1 + joint_2, 0.0, 0.28)
 
-    rock_n = _fbm(S, (6, 16, 36), (0.54, 0.30, 0.16), seed=73)
-    rock_fine = _tile_noise(S, 48, seed=79)
+    rock_soft = _fbm(S, (4, 8, 16), (0.60, 0.28, 0.12), seed=73)
+    rock_grain = _tile_noise(S, 32, seed=79)
     rock_t = np.clip(
-        0.26 * strata_step + 0.42 * rock_n + 0.10 * rock_fine + 0.10 * rock_macro + layer_tone + lip_hi + 0.08,
+        0.34 * plane_val + 0.28 * rock_soft + 0.06 * rock_grain + strata_grad + layer_tone + lip_hi + 0.16,
         0.0, 1.0,
     )
-    crevice_dark = np.clip((ledge_a + ledge_b) * 0.72 + vert_crack * 0.74, 0.0, 0.86)
-    rock_t = np.clip(rock_t * (1.0 - crevice_dark * 0.78), 0.0, 1.0)[..., None]
+    crevice_dark = np.clip(ledge_shadow + crisp_crevice, 0.0, 0.42)
+    rock_t = np.clip(rock_t * (1.0 - crevice_dark * 0.58), 0.0, 1.0)[..., None]
 
-    # Rich Genshin/Wuthering Waves warm golden-tan sandstone palette with deep cool-umber crevice shadows
-    col_shadow = np.array([0.28, 0.22, 0.17], dtype=np.float32)
-    col_mid = np.array([0.62, 0.51, 0.38], dtype=np.float32)
-    col_hi = np.array([0.88, 0.77, 0.59], dtype=np.float32)
+    # Clean, soft, matte warm grey-taupe / dusty stone palette matching reference cliffs
+    col_shadow = np.array([0.34, 0.31, 0.28], dtype=np.float32)
+    col_mid = np.array([0.55, 0.51, 0.46], dtype=np.float32)
+    col_hi = np.array([0.70, 0.66, 0.60], dtype=np.float32)
     low_t = np.clip(rock_t * 2.0, 0.0, 1.0)
     hi_t = np.clip((rock_t - 0.5) * 2.0, 0.0, 1.0)
     rock_rgb = np.where(rock_t < 0.5, col_shadow * (1.0 - low_t) + col_mid * low_t, col_mid * (1.0 - hi_t) + col_hi * hi_t)
-
-    # Subtle weathered coastal moss/lichen tint near damp crevices & shaded pockets
-    moss_patch = np.clip((_fbm(S, (6, 14, 28), (0.55, 0.30, 0.15), seed=183) - 0.58) * 2.6, 0.0, 1.0)
-    moss_tint = (moss_patch * np.clip(0.35 + crevice_dark * 0.85, 0.0, 1.0) * 0.22)[..., None]
-    rock_rgb = rock_rgb * (1.0 - moss_tint) + np.array([0.32, 0.41, 0.24], dtype=np.float32) * moss_tint
     save("tex_cliff_rock", rock_rgb)
 
-    # Matching tileable tangent-space normal map for sandstone strata & rock facets
+    # Gentle tileable tangent-space normal map for broad stone facets & soft strata
     height_map = (
-        0.34 * (1.0 - strata_a)
-        + 0.16 * (1.0 - strata_b)
-        + 0.34 * rock_n
-        + 0.10 * rock_fine
-        - 0.36 * (ledge_a + ledge_b)
-        - 0.34 * vert_crack
+        0.38 * plane_val
+        + 0.22 * (1.0 - strata_a)
+        + 0.22 * rock_soft
+        - 0.26 * ledge_shadow
+        - 0.32 * crisp_crevice
     ).astype(np.float32)
-    dh_du = (np.roll(height_map, -1, axis=1) - np.roll(height_map, 1, axis=1)) * 3.4
-    dh_dv = (np.roll(height_map, -1, axis=0) - np.roll(height_map, 1, axis=0)) * 3.4
+    dh_du = (np.roll(height_map, -1, axis=1) - np.roll(height_map, 1, axis=1)) * 1.65
+    dh_dv = (np.roll(height_map, -1, axis=0) - np.roll(height_map, 1, axis=0)) * 1.65
     nz = np.ones_like(height_map)
     inv_len = 1.0 / np.sqrt(dh_du * dh_du + dh_dv * dh_dv + nz * nz)
     nrm_rgb = np.stack([

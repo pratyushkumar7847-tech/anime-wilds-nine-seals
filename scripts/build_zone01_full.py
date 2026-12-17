@@ -111,14 +111,14 @@ def terrain_height(x, y):
     z_west = z_west * (1.0 - mansion_m) + 9.50 * mansion_m
 
     rim_w = 1.0 - smoothstep(-132.0, -108.0, x)
-    z_west += rim_w * (_terrace_steps(18.0 + n1 * 2.2 + n2 * 1.4, step_h=6.8, sharpness=0.14))
+    z_west += rim_w * (16.0 + smoothstep(-108.0, -138.0, x) * 11.5 + n1 * 2.4 + n2 * 1.3)
 
     z = max(z, -3.4 * (1.0 - west_land) + z_west * west_land)
 
-    # 2. North & North-West Towering Stepped Coastal Waterfall Cliffs (+25m to +40m)
+    # 2. North & North-West Towering Coastal Waterfall Cliffs (+25m to +40m, smooth organic slopes)
     cliff_n = smoothstep(42.0, 62.0, wy) * (1.0 - smoothstep(42.0, 88.0, wx))
-    raw_n = 10.5 + smoothstep(54.0, 84.0, y) * 18.0 + smoothstep(94.0, 125.0, y) * 9.5 + n1 * 1.4 + n2 * 0.9
-    z_cliff_n = _terrace_steps(raw_n, step_h=7.4, sharpness=0.14)
+    raw_n = 10.5 + smoothstep(50.0, 86.0, y) * 17.5 + smoothstep(90.0, 128.0, y) * 10.5 + n1 * 1.8 + n2 * 1.0
+    z_cliff_n = raw_n
     gorge_dist = abs(x + 28.0)
     gorge_m = 1.0 - smoothstep(8.5, 20.5, gorge_dist)
     if gorge_m > 0.01 and y > 36.0:
@@ -129,13 +129,13 @@ def terrain_height(x, y):
     # Flat North-East Waterfall Overlook Terrace (Z=10.50m) for overlook cottages & Torii
     overlook_m = box_mask(x, y, 13.0, 44.0, 53.0, 83.0, feather=2.4)
     z = z * (1.0 - overlook_m) + 10.50 * overlook_m
-    # NE Coastal Promontory Shelf (flat stepped headland jutting into bay at Z~8.5m, ref 04 & 05)
-    ne_headland = box_mask(wx, wy, 42.0, 86.0, 34.0, 76.0, feather=3.0)
-    z_ne_head = _terrace_steps(8.5 + smoothstep(52.0, 78.0, y) * 4.5 + n1 * 0.8, step_h=4.2, sharpness=0.14)
+    # NE Coastal Promontory Shelf (broad sloped headland jutting into bay at Z~8.5..12.5m, ref 04 & 05)
+    ne_headland = box_mask(wx, wy, 42.0, 86.0, 34.0, 76.0, feather=3.5)
+    z_ne_head = 8.5 + smoothstep(50.0, 84.0, y) * 4.8 + n1 * 0.9 + n2 * 0.4
     z = max(z, z_ne_head * ne_headland - 3.4 * (1.0 - ne_headland))
-    # Iconic NE spire rock peak (ref 04 & 05)
-    peak_m = box_mask(wx, wy, -10.0, 16.0, 84.0, 118.0, feather=8.5)
-    z_peak = _terrace_steps(31.0 + n1 * 1.8, step_h=7.0, sharpness=0.14)
+    # Iconic NE spire rock peak terrain base (smooth broad ridge supporting monolithic spire, ref 04 & 05)
+    peak_m = box_mask(wx, wy, -10.0, 16.0, 84.0, 118.0, feather=9.0)
+    z_peak = 24.5 + smoothstep(84.0, 118.0, wy) * 9.5 + n1 * 2.0 + n2 * 0.9
     z = max(z, z_peak * peak_m - 3.4 * (1.0 - peak_m))
 
     # 3. East Cliff Shrine Island Promontory + Land Causeway to Overlook Stairs (Y=20..39)
@@ -157,7 +157,7 @@ def terrain_height(x, y):
 
     # 4. South-East Sea Cave Coastal Headland
     se_cliff = box_mask(wx, wy, 48.0, 118.0, -122.0, -48.0, feather=9.0)
-    z_se = _terrace_steps(18.0 + n1 * 1.8 + n2 * 0.9, step_h=5.5, sharpness=0.14)
+    z_se = 15.0 + smoothstep(50.0, 110.0, wx) * 5.5 + n1 * 2.0 + n2 * 1.0
     cave_ch = box_mask(x, y, 50.0, 68.0, -68.0, -36.0, feather=3.5)
     z_se = z_se * (1.0 - cave_ch) - 2.0 * cave_ch
     z = max(z, z_se * se_cliff - 3.4 * (1.0 - se_cliff))
@@ -234,24 +234,24 @@ def build_280m_terrain_and_water(col, mats):
                 f.material_index = 3
             elif cz < 0.75:
                 f.material_index = 2
-            elif nz < 0.70:
+            elif nz < 0.76 or (cz > 14.0 and nz < 0.88):
                 f.material_index = 1
                 steep_grid[i][j] = True
             else:
                 f.material_index = 0
 
-    # Eliminate sawtooth green triangles along steep diagonal cliff rims (2-pass neighbor cleanup)
-    for _pass in range(2):
+    # Eliminate sawtooth green triangles along steep diagonal cliff rims (3-pass neighbor cleanup)
+    for _pass in range(3):
         to_cliff = []
         for i in range(1, N - 1):
             for j in range(1, N - 1):
                 f = face_grid[i][j]
-                if f.material_index == 0 and f.normal.z < 0.88:
+                if f.material_index == 0:
                     n_steep = (
                         steep_grid[i - 1][j] + steep_grid[i + 1][j]
                         + steep_grid[i][j - 1] + steep_grid[i][j + 1]
                     )
-                    if n_steep >= 2:
+                    if (f.normal.z < 0.90 and n_steep >= 2) or n_steep >= 3:
                         to_cliff.append((i, j))
         for i, j in to_cliff:
             face_grid[i][j].material_index = 1
@@ -287,14 +287,14 @@ def build_280m_terrain_and_water(col, mats):
     bm_cave = bmesh.new()
     bm_cave_grass = bmesh.new()
     for cx, cy, cz, csz, csd, crot, gcap in [
-        (51.4, -49.8, 4.6, (4.4, 6.4, 10.8), 11, 10.0, True),
+        (51.4, -49.8, 4.6, (4.4, 6.4, 10.8), 11, 10.0, False),
         (52.0, -59.0, 5.2, (4.6, 6.6, 11.6), 12, -12.0, False),
-        (66.6, -50.2, 4.8, (4.6, 6.4, 11.0), 13, -14.0, True),
+        (66.6, -50.2, 4.8, (4.6, 6.4, 11.0), 13, -14.0, False),
         (66.0, -59.4, 5.4, (4.6, 6.6, 11.8), 14, 16.0, False),
         (59.0, -66.5, 5.8, (8.6, 3.8, 12.8), 16, 4.0, False),
-        (59.0, -52.2, 11.4, (10.8, 5.8, 4.8), 15, -3.0, True),
-        (59.0, -59.8, 12.2, (11.2, 6.4, 5.6), 17, 7.0, True),
-        # Upper stepped cliff shoulder crowning the sea cave (ref 13 upper right)
+        (59.0, -52.2, 11.4, (10.8, 5.8, 4.8), 15, -3.0, False),
+        (59.0, -59.8, 12.2, (11.2, 6.4, 5.6), 17, 7.0, False),
+        # Upper cliff shoulder crowning the sea cave (ref 13 upper right: grass ONLY at top plateau)
         (64.5, -56.0, 15.8, (8.4, 7.2, 6.2), 18, -18.0, True),
         (54.2, -57.5, 14.4, (6.2, 5.8, 4.6), 19, 14.0, True),
     ]:
@@ -379,21 +379,20 @@ def build_280m_terrain_and_water(col, mats):
         ((-56.0, 82.0, 4.0), (19.0, 16.5, 40.0), 6, 102, -12.0),
         ((-74.0, 74.0, 6.0), (17.5, 16.0, 36.0), 5, 121, 22.0),
         ((-90.0, 52.0, 6.0), (16.5, 15.0, 32.0), 5, 122, -18.0),
-        ((-41.0, 82.0, 11.0), (8.6, 9.4, 22.5), 4, 103, 6.0),
-        ((-16.0, 82.0, 11.0), (8.6, 9.4, 22.5), 4, 104, -8.0),
-        ((-40.5, 52.0, 0.0), (8.2, 8.8, 16.0), 3, 105, 10.0),
-        ((-15.8, 52.0, 0.0), (8.0, 8.8, 15.5), 3, 106, -12.0),
+        ((-41.0, 82.0, 10.5), (8.6, 9.4, 24.5), 5, 103, 6.0),
+        ((-16.0, 82.0, 10.5), (8.6, 9.4, 24.5), 5, 104, -8.0),
+        ((-40.5, 52.0, 0.0), (8.2, 8.8, 14.5), 3, 105, 10.0),
+        ((-15.8, 52.0, 0.0), (8.0, 8.8, 14.5), 3, 106, -12.0),
         # Iconic NE stepped spire rock massif behind waterfall (refs 04, 05, 07: asymmetrical broad-shouldered peak)
         ((0.0, 100.0, 10.0), (19.5, 15.0, 41.0), 6, 107, 16.0),
         ((-11.0, 92.5, 10.0), (12.5, 11.0, 26.5), 4, 108, -18.0),
         ((12.0, 91.5, 9.0), (12.0, 10.5, 24.5), 4, 109, 28.0),
         ((4.0, 117.0, 14.0), (19.0, 16.5, 36.0), 5, 123, -8.0),
         # NE Overlook cliff walls & coastal headland shelves (strictly clear of X[19..25], Y[37.5..55] stairs & Y>=54 plaza!)
-        ((7.0, 44.5, 0.0), (8.0, 7.6, 13.0), 3, 110, 8.0),
-        ((13.6, 46.8, 0.0), (4.2, 5.0, 9.6), 3, 141, -8.0),
-        ((3.0, 54.0, 0.5), (7.0, 6.8, 11.5), 3, 134, -12.0),
-        ((6.8, 57.5, 1.5), (5.8, 5.2, 11.0), 3, 138, 18.0),
-        ((33.5, 46.0, 0.0), (7.4, 5.2, 10.6), 3, 135, 16.0),
+        ((7.5, 45.0, 0.0), (10.5, 8.6, 12.2), 3, 110, 8.0),
+        ((3.0, 54.0, 0.5), (7.5, 7.2, 11.2), 3, 134, -12.0),
+        ((6.8, 57.5, 1.5), (6.2, 5.6, 10.8), 3, 138, 18.0),
+        ((33.5, 46.0, 0.0), (8.6, 6.2, 10.8), 3, 135, 16.0),
         ((46.0, 43.0, -1.0), (10.5, 8.2, 13.2), 3, 111, -10.0),
         ((56.5, 56.0, -1.0), (15.0, 13.5, 14.8), 3, 124, 14.0),
         ((74.5, 48.0, -1.5), (14.5, 11.8, 11.8), 3, 131, -18.0),
@@ -527,20 +526,20 @@ def build_distant_horizon(col, mats):
     bm_d_ridge = bmesh.new()
     bm_d_haze = bmesh.new()
 
-    # 1. Mid-Distance Flat-Topped Cliffed Sea Islands & Coastal Headland Extensions (165m..280m)
+    # 1. Mid-Distance Jagged-Ridge Coastal Sea Islands & Headland Extensions (165m..280m)
     island_specs = [
-        # Iconic Twin-Peak Cliffed Island across the NE Bay (refs 01, 03, 05, 07, 15)
-        ((186.0, 128.0, -3.0), (112.0, 68.0), 14.0, 54.0, 401, 24.0),
-        # East Sea Cliffed Mesa Islands (refs 03 & 05)
-        ((252.0, 44.0, -3.0), (80.0, 50.0), 11.5, 34.0, 402, -16.0),
-        ((228.0, -36.0, -3.0), (82.0, 52.0), 12.0, 40.0, 403, 28.0),
+        # Iconic Twin-Peak Coastal Island across the NE Bay (refs 01, 03, 05, 07, 15)
+        ((186.0, 128.0, -3.0), (126.0, 74.0), 12.0, 56.0, 401, 24.0),
+        # East Sea Jagged-Ridge Coastal Islands (refs 03 & 05)
+        ((252.0, 44.0, -3.0), (96.0, 58.0), 10.0, 38.0, 402, -16.0),
+        ((228.0, -36.0, -3.0), (98.0, 60.0), 10.5, 44.0, 403, 28.0),
         # South-East & South Sea Islands
-        ((188.0, -142.0, -3.0), (82.0, 52.0), 12.5, 38.0, 404, 15.0),
-        ((38.0, -225.0, -3.0), (74.0, 48.0), 11.0, 34.0, 405, -24.0),
-        ((-125.0, -210.0, -3.0), (78.0, 50.0), 12.0, 36.0, 406, 35.0),
-        # Northern & Western Shoreline Headland Extensions (low terraced coastal headlands, NOT tall skinny spires)
-        ((96.0, 162.0, -3.0), (88.0, 56.0), 12.5, 29.0, 407, -12.0),
-        ((-102.0, 164.0, -3.0), (86.0, 56.0), 15.0, 40.0, 408, 18.0),
+        ((188.0, -142.0, -3.0), (92.0, 56.0), 11.0, 40.0, 404, 15.0),
+        ((38.0, -225.0, -3.0), (84.0, 52.0), 10.0, 36.0, 405, -24.0),
+        ((-125.0, -210.0, -3.0), (88.0, 54.0), 10.5, 38.0, 406, 35.0),
+        # Northern & Western Shoreline Headland Extensions (sloped coastal headlands)
+        ((96.0, 162.0, -3.0), (96.0, 60.0), 11.0, 31.0, 407, -12.0),
+        ((-102.0, 164.0, -3.0), (94.0, 60.0), 13.0, 42.0, 408, 18.0),
     ]
     for pos, fxy, ch, ph, sd, rot in island_specs:
         add_distant_cliffed_island(bm_d_rock, bm_d_grass, bm_d_sand, pos, fxy, ch, ph, seed=sd, rot_z_deg=rot)
@@ -1089,11 +1088,11 @@ def main():
         os.makedirs(out_dir, exist_ok=True)
         cam_wide = create_camera(
             "Cam_CliffWideSeaHorizon", col_cam,
-            loc=(-72.0, -80.0, 50.0), target=(16.0, 28.0, 6.0), lens=22.0,
+            loc=(-82.0, -78.0, 48.0), target=(30.0, 26.0, 8.0), lens=20.0,
         )
         cam_close = create_camera(
             "Cam_CliffWaterfallShrineClose", col_cam,
-            loc=(-14.0, -28.0, 10.0), target=(8.0, 36.0, 10.5), lens=20.0,
+            loc=(-12.0, -24.0, 11.0), target=(-4.0, 46.0, 13.0), lens=20.0,
         )
         scene = bpy.context.scene
         scene.render.engine = "CYCLES"
