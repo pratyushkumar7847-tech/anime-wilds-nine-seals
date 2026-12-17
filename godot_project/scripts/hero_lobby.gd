@@ -345,14 +345,20 @@ class NavRailButton extends Button:
 
 class DotsMorePill extends Button:
 	func _ready() -> void:
+		setup_button()
+
+	func setup_button() -> void:
 		flat = true
 		text = ""
 		focus_mode = Control.FOCUS_NONE
 		var empty := StyleBoxEmpty.new()
 		for st in ["normal", "hover", "pressed", "disabled", "focus"]:
 			add_theme_stylebox_override(st, empty)
-		mouse_entered.connect(queue_redraw)
-		mouse_exited.connect(queue_redraw)
+		if not mouse_entered.is_connected(queue_redraw):
+			mouse_entered.connect(queue_redraw)
+		if not mouse_exited.is_connected(queue_redraw):
+			mouse_exited.connect(queue_redraw)
+		queue_redraw()
 
 	func _draw() -> void:
 		var r := Rect2(Vector2.ZERO, size)
@@ -368,14 +374,20 @@ class DotsMorePill extends Button:
 
 class SolidWhiteDotsButton extends Button:
 	func _ready() -> void:
+		setup_button()
+
+	func setup_button() -> void:
 		flat = true
 		text = ""
 		focus_mode = Control.FOCUS_NONE
 		var empty := StyleBoxEmpty.new()
 		for st in ["normal", "hover", "pressed", "disabled", "focus"]:
 			add_theme_stylebox_override(st, empty)
-		mouse_entered.connect(queue_redraw)
-		mouse_exited.connect(queue_redraw)
+		if not mouse_entered.is_connected(queue_redraw):
+			mouse_entered.connect(queue_redraw)
+		if not mouse_exited.is_connected(queue_redraw):
+			mouse_exited.connect(queue_redraw)
+		queue_redraw()
 
 	func _draw() -> void:
 		var c := size * 0.5
@@ -423,6 +435,9 @@ class RoleIconControl extends Control:
 
 class GearIconButton extends Button:
 	func _ready() -> void:
+		setup_button()
+
+	func setup_button() -> void:
 		flat = true
 		text = ""
 		tooltip_text = "Settings"
@@ -430,8 +445,11 @@ class GearIconButton extends Button:
 		var empty := StyleBoxEmpty.new()
 		for st in ["normal", "hover", "pressed", "disabled", "focus"]:
 			add_theme_stylebox_override(st, empty)
-		mouse_entered.connect(queue_redraw)
-		mouse_exited.connect(queue_redraw)
+		if not mouse_entered.is_connected(queue_redraw):
+			mouse_entered.connect(queue_redraw)
+		if not mouse_exited.is_connected(queue_redraw):
+			mouse_exited.connect(queue_redraw)
+		queue_redraw()
 
 	func _draw() -> void:
 		var rect := Rect2(Vector2.ZERO, size)
@@ -532,14 +550,20 @@ class LobbyGlyphButton extends Button:
 	var solid_white_circle: bool = false
 
 	func _ready() -> void:
+		setup_button()
+
+	func setup_button() -> void:
 		flat = true
 		text = ""
 		focus_mode = Control.FOCUS_NONE
 		var empty := StyleBoxEmpty.new()
 		for st in ["normal", "hover", "pressed", "disabled", "focus"]:
 			add_theme_stylebox_override(st, empty)
-		mouse_entered.connect(queue_redraw)
-		mouse_exited.connect(queue_redraw)
+		if not mouse_entered.is_connected(queue_redraw):
+			mouse_entered.connect(queue_redraw)
+		if not mouse_exited.is_connected(queue_redraw):
+			mouse_exited.connect(queue_redraw)
+		queue_redraw()
 
 	func _draw() -> void:
 		var c := size * 0.5
@@ -692,13 +716,13 @@ func _setup_custom_widgets() -> void:
 		rarity_stars.queue_redraw()
 	if stats_more_pill:
 		stats_more_pill.set_script(DotsMorePill)
-		stats_more_pill.queue_redraw()
+		stats_more_pill.call("setup_button")
 	if roles_more_btn:
 		roles_more_btn.set_script(SolidWhiteDotsButton)
-		roles_more_btn.queue_redraw()
+		roles_more_btn.call("setup_button")
 	if settings_btn:
 		settings_btn.set_script(GearIconButton)
-		settings_btn.queue_redraw()
+		settings_btn.call("setup_button")
 	if top_right_spark:
 		top_right_spark.set_script(SparkGlyphControl)
 		top_right_spark.queue_redraw()
@@ -707,13 +731,13 @@ func _setup_custom_widgets() -> void:
 		hide_ui_btn.set_script(LobbyGlyphButton)
 		hide_ui_btn.set("glyph", "eye")
 		hide_ui_btn.set("solid_white_circle", false)
-		hide_ui_btn.queue_redraw()
+		hide_ui_btn.call("setup_button")
 
 	if reset_angle_btn:
 		reset_angle_btn.set_script(LobbyGlyphButton)
 		reset_angle_btn.set("glyph", "grid_reset")
 		reset_angle_btn.set("solid_white_circle", true)
-		reset_angle_btn.queue_redraw()
+		reset_angle_btn.call("setup_button")
 
 
 func _style_lobby_ui() -> void:
