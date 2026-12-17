@@ -10,9 +10,9 @@ uniform float grass_scale : hint_range(0.02, 0.5) = 0.14;
 uniform float normal_depth : hint_range(0.0, 1.5) = 0.52;
 uniform float water_wet_height : hint_range(0.0, 4.0) = 1.8;
 
-uniform vec3 rock_sun_col : source_color = vec3(0.678, 0.627, 0.541);    // #ADA08A Warm sunlit anime cliff
-uniform vec3 rock_mid_col : source_color = vec3(0.463, 0.431, 0.376);    // #766E60 Weathered cliff stone
-uniform vec3 rock_shadow_col : source_color = vec3(0.243, 0.235, 0.224); // #3E3C39 Crevice shadow
+uniform vec3 rock_sun_col : source_color = vec3(0.706, 0.745, 0.776);    // #B4BEC6 Cool light silver-grey
+uniform vec3 rock_mid_col : source_color = vec3(0.463, 0.518, 0.565);    // #768490 Weathered blue-slate stone
+uniform vec3 rock_shadow_col : source_color = vec3(0.302, 0.365, 0.420); // #4D5D6B Soft cool blue-grey crevice/shadow floor
 uniform vec3 grass_shaded_col : source_color = vec3(0.353, 0.561, 0.239); // #5A8F3D
 uniform vec3 grass_sunlit_col : source_color = vec3(0.482, 0.702, 0.278); // #7BB347
 
@@ -60,20 +60,22 @@ void fragment() {
 		texture(rock_normal_tex, uv_y).rgb * blend_w.y +
 		texture(rock_normal_tex, uv_z).rgb * blend_w.z;
 
-	// Stylized sunlit contrast across real 3D rock crevices & chiseled planes
+	// Stylized cool slate-grey anime cliff planes (never muddy brown or pitch-black)
 	vec3 sun_dir = normalize(vec3(0.413, 0.766, 0.492));
 	float sun_face = clamp(dot(wn, sun_dir) * 0.5 + 0.5, 0.0, 1.0);
+	float tex_luma = clamp(dot(rock_tex, vec3(0.299, 0.587, 0.114)), 0.0, 1.0);
+	float tone = clamp(sun_face * 0.74 + (tex_luma - 0.5) * 0.34, 0.0, 1.0);
 	vec3 cliff_grade = mix(
-		mix(rock_shadow_col, rock_mid_col, smoothstep(0.18, 0.54, sun_face)),
+		mix(rock_shadow_col, rock_mid_col, smoothstep(0.14, 0.52, tone)),
 		rock_sun_col,
-		smoothstep(0.54, 0.88, sun_face) * 0.62
+		smoothstep(0.52, 0.88, tone)
 	);
-	float tex_luma = dot(rock_tex, vec3(0.299, 0.587, 0.114));
-	vec3 rock_col = mix(rock_tex * vec3(1.06, 0.98, 0.88), cliff_grade * (0.68 + 0.58 * tex_luma), 0.52);
+	vec3 rock_col = mix(cliff_grade, rock_tex, 0.22);
+	rock_col = max(rock_col, rock_shadow_col * 0.92);
 
-	// Automatic upward-facing slope grass blend on flat cliff tops & wide ledges (above shoreline)
-	float grass_noise = (vnoise(v_world_pos.xz * 0.28) - 0.5) * 0.14 + (rock_tex.r - 0.5) * 0.08;
-	float slope_blend = smoothstep(0.64, 0.84, wn.y + grass_noise);
+	// Clean upward-facing olive-emerald grass blend on flat cliff tops & ledges (above shoreline)
+	float grass_noise = (vnoise(v_world_pos.xz * 0.28) - 0.5) * 0.10 + (tex_luma - 0.5) * 0.06;
+	float slope_blend = smoothstep(0.66, 0.84, wn.y + grass_noise);
 	float above_water = smoothstep(1.25, 2.35, v_world_pos.y);
 	float grass_mask = clamp(slope_blend * above_water, 0.0, 1.0);
 
@@ -82,14 +84,17 @@ void fragment() {
 	vec3 grass_col = mix(grass_shaded_col, grass_sunlit_col, clamp(sun_face * 0.65 + grass_var * 0.35, 0.0, 1.0));
 	grass_col = mix(grass_col, grass_tex, 0.45);
 
-	// Subtle wet stone darkening near water level (world_pos.y < 1.8)
+	// Light wet stone darkening right at water level (world_pos.y < 1.8)
 	float wet_mask = (1.0 - smoothstep(0.0, water_wet_height, v_world_pos.y)) * (1.0 - grass_mask);
-	rock_col *= mix(1.0, 0.56, wet_mask);
+	rock_col *= mix(1.0, 0.72, wet_mask);
 
 	ALBEDO = mix(rock_col, grass_col, grass_mask);
+	// Subtle cool blue-grey ambient lift on shaded cliff backs so shadows stay soft slate, never pitch-black
+	float shade_lift = mix(0.28, 0.08, sun_face) * (1.0 - grass_mask) * (1.0 - wet_mask * 0.35);
+	EMISSION = rock_shadow_col * shade_lift;
 	NORMAL_MAP = mix(rock_nrm, vec3(0.5, 0.5, 1.0), grass_mask * 0.85);
 	NORMAL_MAP_DEPTH = normal_depth * (1.0 - grass_mask * 0.75);
-	ROUGHNESS = mix(mix(0.91, 0.40, wet_mask), 0.88, grass_mask);
+	ROUGHNESS = mix(mix(0.89, 0.42, wet_mask), 0.88, grass_mask);
 	METALLIC = 0.0;
-	SPECULAR = mix(mix(0.16, 0.46, wet_mask), 0.14, grass_mask);
+	SPECULAR = mix(mix(0.16, 0.44, wet_mask), 0.14, grass_mask);
 }

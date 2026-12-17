@@ -17,8 +17,6 @@ var _cam_touch_idx: int = -1
 var _yaw: float = 0.0
 var _pitch: float = -0.32
 var _run_phase: float = 0.0
-var _nearby_portal: Node = null
-var _portal_cooldown: float = 0.0
 var _last_safe_pos: Vector3 = Vector3(-24.0, 2.25, 0.0)
 
 
@@ -155,9 +153,6 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventMouseMotion and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT):
 		_yaw -= event.relative.x * cam_sensitivity
 		_pitch = clamp(_pitch - event.relative.y * cam_sensitivity, -1.05, 0.35)
-	elif event is InputEventKey and event.pressed and not event.echo:
-		if event.keycode == KEY_E or event.keycode == KEY_F:
-			interact_nearby()
 
 
 func trigger_jump() -> void:
@@ -173,14 +168,6 @@ func set_sprint(active: bool) -> void:
 	touch_sprint = active
 
 
-func start_portal_cooldown(seconds: float) -> void:
-	_portal_cooldown = max(_portal_cooldown, seconds)
-
-
-func can_use_portal() -> bool:
-	return _portal_cooldown <= 0.0
-
-
 func set_facing_yaw(yaw_rad: float) -> void:
 	_yaw = yaw_rad
 	if visual_root:
@@ -190,18 +177,7 @@ func set_facing_yaw(yaw_rad: float) -> void:
 		cam_pivot.rotation = Vector3(_pitch, _yaw, 0.0)
 
 
-func set_nearby_portal(portal: Node) -> void:
-	_nearby_portal = portal
-
-
-func interact_nearby() -> void:
-	if _nearby_portal != null and _nearby_portal.has_method("activate"):
-		_nearby_portal.activate(self)
-
-
 func _physics_process(delta: float) -> void:
-	if _portal_cooldown > 0.0:
-		_portal_cooldown = max(0.0, _portal_cooldown - delta)
 
 	if is_on_floor() and global_position.y > 0.2:
 		_last_safe_pos = global_position

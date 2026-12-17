@@ -29,19 +29,28 @@ func _initialize() -> void:
 
 	for _i in 4:
 		await physics_frame
+	await process_frame
 
+	var ext_world := scene_inst.get_node_or_null("ExteriorWorld") as Node3D
 	var player := scene_inst.get_node_or_null("Player")
 	var cam := scene_inst.get_node_or_null("Player/CameraPivot/SpringArm3D/Camera3D") as Camera3D
 	var map_node := scene_inst.get_node_or_null("ExteriorWorld/Zone01Map")
 	var hud := scene_inst.get_node_or_null("MobileHUD")
-	if player == null or cam == null or not cam.current or map_node == null or hud == null:
-		push_error("Missing core scene nodes or non-current camera")
+	if ext_world == null or not ext_world.visible or player == null or cam == null or not cam.current or map_node == null or hud == null:
+		push_error("Missing core scene nodes, hidden ExteriorWorld, or non-current camera")
 		quit(1)
 		return
 
 	var mesh_count := map_node.find_children("*", "MeshInstance3D", true, false).size()
+	var mm_count := map_node.find_children("*", "MultiMeshInstance3D", true, false).size()
 	var body_count := map_node.find_children("*", "StaticBody3D", true, false).size()
-	print("[EXTERIOR OK] meshes=", mesh_count, " colliders=", body_count, " player_pos=", player.global_position)
+	print("[EXTERIOR OK] meshes=", mesh_count, " multimeshes=", mm_count, " colliders=", body_count, " player_pos=", player.global_position)
+
+	# Verify no "ENTER" prompt button exists on HUD
+	if hud.get_node_or_null("TouchLayer/InteractButton") != null:
+		push_error("Legacy InteractButton ENTER prompt still exists on MobileHUD")
+		quit(1)
+		return
 
 	# 2b. Verify Poly Haven cloud sky & fog_sky_affect
 	var wenv := scene_inst.get_node_or_null("WorldEnvironment") as WorldEnvironment
@@ -60,109 +69,50 @@ func _initialize() -> void:
 		return
 	print("[SKY OK] panorama=", psky.panorama.resource_path, " fog_sky_affect=", wenv.environment.fog_sky_affect)
 
-	# 3. Verify exterior portals (5 exterior doors; Mansion has ONLY 1 exterior entrance)
-	var portals := scene_inst.get_node("ExteriorWorld").find_children("*", "DoorPortal", true, false)
-	print("[EXTERIOR PORTALS FOUND] ", portals.size())
-	if portals.size() != 5:
-		push_error("Expected 5 exterior door portals (1 on 3-in-1 Mansion + 4 others), got " + str(portals.size()))
+	# 3. Verify 5 seamless walk-in doors open/close smoothly WITHOUT hiding ExteriorWorld or teleporting
+	var doors := ext_world.find_children("*", "DoorPortal", true, false)
+	print("[WALK-IN DOORS FOUND] ", doors.size())
+	if doors.size() != 5:
+		push_error("Expected 5 walk-in DoorPortals, got " + str(doors.size()))
 		quit(1)
 		return
 
-	for p in portals:
-		var portal := p as DoorPortal
-		portal.activate(player)
-		await process_frame
+	var start_pos: Vector3 = player.global_position
+	for d in doors:
+		var door := d as DoorPortal
+		door.set_open(true)
 		await physics_frame
 		await physics_frame
-		var int_root := scene_inst.get_node("InteriorsRoot")
-		var active_int := int_root.get_node_or_null(portal.target_zone_key) as Node3D
-		if active_int == null or not active_int.visible:
-			push_error("Interior failed to spawn for: " + portal.target_zone_key)
+		if not door.is_open() or not door.is_blocker_disabled():
+			push_error("Walk-in door failed to open & disable blocker at " + str(door.position))
 			quit(1)
 			return
-		var vista := int_root.get_node_or_null("InteriorVistaBackdrop") as Node3D
-		if vista == null or not vista.visible:
-			push_error("InteriorVistaBackdrop missing or hidden inside: " + portal.target_zone_key)
+		if not ext_world.visible or player.global_position.distance_to(start_pos) > 0.2:
+			push_error("Door unexpectedly hid ExteriorWorld or teleported player!")
 			quit(1)
 			return
-		print("[INTERIOR OK] ", portal.target_zone_key, " player_in=", player.global_position)
+		door.set_open(false)
+		await physics_frame
 
-		# Verify interior does NOT use black BG_COLOR void and has solid floor colliders everywhere
-		if wenv.environment.background_mode != Environment.BG_SKY:
-			push_error("Interior switched to non-sky background (black void risk): " + portal.target_zone_key)
+	# 4. Verify solid live-interior floor colliders inside all 5 enterable buildings + Dojo wing in live world coords
+	var space: PhysicsDirectSpaceState3D = scene_inst.get_world_3d().direct_space_state
+	var live_floor_checks := {
+		"Hero_Home": Vector3(-25.0, 2.15, 10.5),
+		"Warrior_Dormitory": Vector3(-51.0, 3.03, -28.0),
+		"Tea_House_Tavern": Vector3(-25.0, 2.25, -16.5),
+		"Cliff_Shrine": Vector3(33.42, 7.80, -12.88),
+		"Sect_Council_Hall": Vector3(-92.5, 12.60, -9.5),
+		"Mansion_Dojo_Wing": Vector3(-95.0, 12.10, 3.5),
+	}
+	for bname in live_floor_checks:
+		var pt: Vector3 = live_floor_checks[bname]
+		var q := PhysicsRayQueryParameters3D.create(pt + Vector3(0.0, 1.5, 0.0), pt + Vector3(0.0, -1.2, 0.0))
+		var hit: Dictionary = space.intersect_ray(q)
+		if hit.is_empty():
+			push_error("Missing live interior floor collision in " + bname + " at " + str(pt))
 			quit(1)
 			return
-		var space: PhysicsDirectSpaceState3D = scene_inst.get_world_3d().direct_space_state
-		var floor_checks := {
-			"Cliff_Shrine_Interior": [Vector2(-6.5, -5.5), Vector2(6.5, -5.5), Vector2(8.5, 0.0), Vector2(0.0, -7.8), Vector2(-6.5, 5.5)],
-			"Sect_Council_Hall": [Vector2(-8.0, -6.5), Vector2(8.0, -6.5), Vector2(10.2, 3.8), Vector2(-10.2, 3.8), Vector2(-8.0, 6.5)],
-			"Tavern_Interior": [Vector2(-7.2, -5.8), Vector2(7.2, -5.8), Vector2(9.2, 0.0), Vector2(2.0, -7.8), Vector2(-7.2, 5.8)],
-			"Warrior_Dormitory": [Vector2(-6.5, -5.5), Vector2(6.5, -5.5), Vector2(8.5, 2.0), Vector2(-6.5, 5.5)],
-			"Hero_Home_Interior": [Vector2(-4.5, -3.8), Vector2(4.5, -3.8), Vector2(0.0, -5.8), Vector2(-4.5, 3.8)],
-		}
-		if floor_checks.has(portal.target_zone_key):
-			for pt in floor_checks[portal.target_zone_key]:
-				var q := PhysicsRayQueryParameters3D.create(Vector3(pt.x, 1.5, pt.y), Vector3(pt.x, -2.0, pt.y))
-				var hit: Dictionary = space.intersect_ray(q)
-				if hit.is_empty():
-					push_error("Missing interior floor collision in " + portal.target_zone_key + " at " + str(pt))
-					quit(1)
-					return
-
-		# Test 3-in-1 connected Mansion internal doors (Dojo Wing & Private Study) from inside Sect_Council_Hall
-		if portal.target_zone_key == "Sect_Council_Hall":
-			var council_portals := int_root.find_children("*", "DoorPortal", true, false)
-			var wing_targets := []
-			for cp in council_portals:
-				var cdp := cp as DoorPortal
-				if cdp.target_zone_key != "EXTERIOR":
-					wing_targets.append(cdp)
-			if wing_targets.size() < 2:
-				push_error("Expected 2 internal wing doors inside Sect_Council_Hall")
-				quit(1)
-				return
-			for wdp in wing_targets:
-				var wkey: String = wdp.target_zone_key
-				wdp.activate(player)
-				await process_frame
-				await physics_frame
-				await physics_frame
-				print("[3-IN-1 WING OK] ", wkey, " player_in=", player.global_position)
-				var wing_pts := [Vector2(-6.5, -5.0), Vector2(6.5, -5.0), Vector2(0.0, 5.0)]
-				if wkey == "Sect_Private_Study":
-					wing_pts = [Vector2(-5.5, -4.5), Vector2(5.5, -4.5), Vector2(7.6, 0.0), Vector2(0.0, 4.5)]
-				for pt in wing_pts:
-					var wq := PhysicsRayQueryParameters3D.create(Vector3(pt.x, 1.5, pt.y), Vector3(pt.x, -2.0, pt.y))
-					var whit: Dictionary = space.intersect_ray(wq)
-					if whit.is_empty():
-						push_error("Missing interior floor collision in " + wkey + " at " + str(pt))
-						quit(1)
-						return
-				var ret_portals := int_root.find_children("*", "DoorPortal", true, false)
-				(ret_portals[0] as DoorPortal).activate(player)
-				await process_frame
-				await physics_frame
-				await physics_frame
-				print("[3-IN-1 RETURN TO COUNCIL OK] ", player.global_position)
-
-		var exit_portals := int_root.find_children("*", "DoorPortal", true, false)
-		var ext_exit: DoorPortal = null
-		for ep in exit_portals:
-			if (ep as DoorPortal).target_zone_key == "EXTERIOR":
-				ext_exit = ep as DoorPortal
-				break
-		if ext_exit == null:
-			push_error("Missing EXTERIOR exit portal inside " + portal.target_zone_key)
-			quit(1)
-			return
-		ext_exit.activate(player)
-		await process_frame
-		await process_frame
-		if player.global_position.y < 1.0:
-			push_error("Player returned too low / void after exiting " + portal.target_zone_key + ": " + str(player.global_position))
-			quit(1)
-			return
-		print("[EXIT OK] ", portal.target_zone_key, " return_pos=", player.global_position)
+		print("[LIVE INTERIOR FLOOR OK] ", bname, " hit_y=", hit.position.y)
 
 	print("[ALL CHECKS PASSED]")
 	quit(0)

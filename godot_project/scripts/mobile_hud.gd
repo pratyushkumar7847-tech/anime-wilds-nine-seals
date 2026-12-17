@@ -1,8 +1,6 @@
 extends CanvasLayer
 class_name MobileHUD
 
-signal portal_requested
-
 @export var player_path: NodePath
 
 var _player: PlayerController = null
@@ -14,7 +12,6 @@ var _joy_radius: float = 78.0
 @onready var joy_overlay: Control = $TouchLayer/JoystickPad
 @onready var location_label: Label = $TopBar/HBox/LocationLabel
 @onready var fps_label: Label = $TopBar/HBox/FPSLabel
-@onready var interact_btn: Button = $TouchLayer/InteractButton
 @onready var jump_btn: Button = $TouchLayer/JumpButton
 @onready var sprint_btn: Button = $TouchLayer/SprintButton
 
@@ -22,12 +19,6 @@ var _joy_radius: float = 78.0
 func _ready() -> void:
 	if not player_path.is_empty():
 		_player = get_node_or_null(player_path) as PlayerController
-	interact_btn.visible = false
-	interact_btn.pressed.connect(func():
-		if _player:
-			_player.interact_nearby()
-		portal_requested.emit()
-	)
 	jump_btn.pressed.connect(func():
 		if _player:
 			_player.trigger_jump()
@@ -54,12 +45,6 @@ func _process(_delta: float) -> void:
 
 func set_location_text(loc_name: String) -> void:
 	location_label.text = loc_name
-
-
-func show_interact_prompt(visible_flag: bool, text_label: String = "Enter") -> void:
-	interact_btn.visible = visible_flag
-	if visible_flag:
-		interact_btn.text = text_label
 
 
 func _input(event: InputEvent) -> void:

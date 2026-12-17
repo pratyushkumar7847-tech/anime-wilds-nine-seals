@@ -1,16 +1,9 @@
 extends Node3D
 class_name DoorPortal
 
-signal triggered(portal: DoorPortal)
-
-@export var target_zone_key: String = "Cliff_Shrine_Interior"
-@export var prompt_text: String = "Cliff Shrine"
-@export var return_position: Vector3 = Vector3.ZERO
-@export var return_yaw: float = 0.0
 @export var door_width: float = 2.4
 @export var door_height: float = 2.6
 @export var door_style: String = "shoji"  # "shoji" (sliding) or "wood" (hinged swing)
-@export var is_exit_portal: bool = false
 
 var _is_open: bool = false
 var _tween: Tween = null
@@ -18,7 +11,7 @@ var _left_leaf: Node3D = null
 var _right_leaf: Node3D = null
 var _blocker_shape: CollisionShape3D = null
 var _prox_area: Area3D = null
-var _enter_area: Area3D = null
+var _tap_area: Area3D = null
 
 var _tex_wood_dark: Texture2D = preload("res://assets/textures/zone01/tex_wood_dark.png")
 var _tex_wood_warm: Texture2D = preload("res://assets/textures/zone01/tex_wood_warm.png")
@@ -57,7 +50,7 @@ func _build_3d_door_assembly() -> void:
 	var post_w := 0.14
 	var leaf_w := (door_width - post_w * 0.4) * 0.5
 
-	# Cedar door jambs & lintel
+	# Cedar door jambs & lintel (unshadowed on Android to minimize shadow pass draw calls)
 	for side in [-1.0, 1.0]:
 		var jamb := MeshInstance3D.new()
 		var jm := BoxMesh.new()
@@ -65,6 +58,7 @@ func _build_3d_door_assembly() -> void:
 		jamb.mesh = jm
 		jamb.material_override = frame_mat
 		jamb.position = Vector3(side * hw, door_height * 0.5, 0.0)
+		jamb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(jamb)
 
 	var lintel := MeshInstance3D.new()
@@ -73,6 +67,7 @@ func _build_3d_door_assembly() -> void:
 	lintel.mesh = lm
 	lintel.material_override = frame_mat
 	lintel.position = Vector3(0.0, door_height + 0.06, 0.0)
+	lintel.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(lintel)
 
 	# Low non-blocking threshold strip
@@ -82,6 +77,7 @@ func _build_3d_door_assembly() -> void:
 	sill.mesh = sm
 	sill.material_override = frame_mat
 	sill.position = Vector3(0.0, 0.015, 0.0)
+	sill.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(sill)
 
 	# Left & Right Door Leaf Pivots (for hinged or sliding animation)
@@ -181,61 +177,63 @@ func _populate_door_leaf(
 
 
 func _build_trigger_areas() -> void:
-	# 1. Outer proximity sensor: smoothly animates doors open as player walks up
+	# 1. Proximity sensor: smoothly opens physical doors when player walks near (zero teleport!)
 	_prox_area = Area3D.new()
 	_prox_area.monitoring = true
 	_prox_area.monitorable = false
 	var pcol := CollisionShape3D.new()
 	var psphere := SphereShape3D.new()
-	psphere.radius = 4.2
+	psphere.radius = 3.2
 	pcol.shape = psphere
-	pcol.position = Vector3(0.0, 1.0, 0.4)
+	pcol.position = Vector3(0.0, 1.0, 0.0)
 	_prox_area.add_child(pcol)
 	_prox_area.body_entered.connect(_on_prox_entered)
 	_prox_area.body_exited.connect(_on_prox_exited)
 	add_child(_prox_area)
 
-	# 2. Inner walk-through threshold trigger: physically walking through the open door transitions inside
-	_enter_area = Area3D.new()
-	_enter_area.monitoring = true
-	_enter_area.monitorable = false
-	var ecol := CollisionShape3D.new()
-	var ebox := BoxShape3D.new()
-	ebox.size = Vector3(door_width * 0.80, door_height * 0.85, 0.80)
-	ecol.shape = ebox
-	ecol.position = Vector3(0.0, door_height * 0.42, -0.45)
-	_enter_area.add_child(ecol)
-	_enter_area.body_entered.connect(_on_walk_through)
-	add_child(_enter_area)
+	# 2. Tap/click hitbox on door panels so player can also tap to toggle open/close
+	_tap_area = Area3D.new()
+	_tap_area.monitoring = false
+	_tap_area.monitorable = false
+	_tap_area.input_ray_pickable = true
+	var tcol := CollisionShape3D.new()
+	var tbox := BoxShape3D.new()
+	tbox.size = Vector3(door_width, door_height, 0.40)
+	tcol.shape = tbox
+	tcol.position = Vector3(0.0, door_height * 0.5, 0.0)
+	_tap_area.add_child(tcol)
+	_tap_area.input_event.connect(_on_door_tapped)
+	add_child(_tap_area)
+
+	# Disable shadows on animated leaf meshes for Android FPS
+	for mi in find_children("*", "MeshInstance3D", true, false):
+		(mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 func _on_prox_entered(body: Node3D) -> void:
 	if body is PlayerController:
-		_set_open(true)
-		body.set_nearby_portal(self)
-		var hud := get_tree().get_first_node_in_group("mobile_hud") as MobileHUD
-		if hud:
-			var label := prompt_text if is_exit_portal else ("Enter " + prompt_text)
-			hud.show_interact_prompt(true, label)
+		set_open(true)
 
 
 func _on_prox_exited(body: Node3D) -> void:
 	if body is PlayerController:
-		_set_open(false)
-		body.set_nearby_portal(null)
-		var hud := get_tree().get_first_node_in_group("mobile_hud") as MobileHUD
-		if hud:
-			hud.show_interact_prompt(false)
+		set_open(false)
 
 
-func _on_walk_through(body: Node3D) -> void:
-	if body is PlayerController:
-		if body.has_method("can_use_portal") and not body.can_use_portal():
-			return
-		activate(body)
+func _on_door_tapped(_cam: Node, event: InputEvent, _pos: Vector3, _norm: Vector3, _shape_idx: int) -> void:
+	if (event is InputEventMouseButton and event.pressed) or (event is InputEventScreenTouch and event.pressed):
+		set_open(not _is_open)
 
 
-func _set_open(open_flag: bool) -> void:
+func is_open() -> bool:
+	return _is_open
+
+
+func is_blocker_disabled() -> bool:
+	return _blocker_shape != null and _blocker_shape.disabled
+
+
+func set_open(open_flag: bool) -> void:
 	if _is_open == open_flag:
 		return
 	_is_open = open_flag
@@ -270,13 +268,3 @@ func force_reset_closed() -> void:
 		var leaf_w := (door_width - 0.14 * 0.4) * 0.5
 		if _left_leaf: _left_leaf.position.x = -leaf_w * 0.5
 		if _right_leaf: _right_leaf.position.x = leaf_w * 0.5
-
-
-func activate(player: Node3D) -> void:
-	if player is PlayerController:
-		if player.has_method("set_nearby_portal"):
-			player.set_nearby_portal(null)
-		var hud := get_tree().get_first_node_in_group("mobile_hud") as MobileHUD
-		if hud:
-			hud.show_interact_prompt(false)
-		triggered.emit(self)

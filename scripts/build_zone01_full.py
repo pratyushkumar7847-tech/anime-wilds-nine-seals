@@ -38,8 +38,9 @@ from zone01_arch_lib import (
     add_box, add_cylinder, add_sphere, add_stairs, add_ramp_wedge, add_stone_lantern,
     add_wooden_market_stall, add_ceramic_jar,
     build_torii_gate, build_arch_bridge_and_piers, build_cliff_shrine_complex,
-    build_sect_mansion_compound, build_village_house, build_tea_house_tavern,
-    build_blacksmith_and_stalls, build_wooden_boat, build_sakura_tree, build_coastal_pine,
+    build_sect_mansion_compound, build_village_house, build_shared_village_house_instance,
+    build_tea_house_tavern, build_blacksmith_and_stalls, build_wooden_boat,
+    build_shared_tree_instance,
 )
 from zone01_interiors_lib import (
     build_cliff_shrine_interior, build_sect_council_hall,
@@ -156,8 +157,8 @@ def terrain_height(x, y):
         stair_cap = 2.15 + (10.50 - 2.15) * t_st - 0.35
         z = min(z, z * (1.0 - stair_corr) + stair_cap * stair_corr)
 
-    # 4. South-East Sea Cave Coastal Headland
-    se_cliff = box_mask(wx, wy, 48.0, 118.0, -122.0, -48.0, feather=9.0)
+    # 4. South-East Sea Cave Coastal Headland (tightened apron so cliff rocks cover entire shore)
+    se_cliff = box_mask(wx, wy, 52.0, 118.0, -122.0, -52.0, feather=5.5)
     z_se = 15.0 + smoothstep(50.0, 110.0, wx) * 5.5 + n1 * 2.0 + n2 * 1.0
     cave_ch = box_mask(x, y, 50.0, 68.0, -68.0, -36.0, feather=3.5)
     z_se = z_se * (1.0 - cave_ch) - 2.0 * cave_ch
@@ -403,7 +404,8 @@ def build_280m_terrain_and_water(col, mats):
         # --- NE Overlook Cliffs & Bay-Facing Stratified Cliff Wall (X=-12..+18, Y=44..58) ---
         ("namaqualand", (-4.5, 48.0, -0.8), (18.0, 9.0, 12.4), (0.0, 0.0, 4.0)),
         ("namaqualand", (8.5, 45.5, -0.8), (16.5, 8.5, 11.8), (0.0, 0.0, 10.0)),
-        ("namaqualand", (-6.0, 62.0, 7.5), (16.0, 9.0, 12.0), (0.0, 0.0, 16.0)),
+        ("namaqualand_01", (-6.0, 62.0, 7.5), (16.0, 9.0, 12.0), (0.0, 0.0, 16.0)),
+        ("namaqualand_01", (3.5, 62.0, 6.2), (14.5, 8.5, 11.5), (0.0, 0.0, -18.0)),
         ("mountainside", (-6.0, 56.0, 1.5), (14.5, 10.5, 13.5), (0.0, 0.0, -12.0)),
         ("rock_face", (4.5, 56.0, 0.4), (11.5, 9.0, 12.2), (0.0, 0.0, 18.0)),
         ("namaqualand", (36.5, 44.5, -0.8), (14.5, 8.0, 11.2), (0.0, 0.0, -14.0)),
@@ -428,6 +430,7 @@ def build_280m_terrain_and_water(col, mats):
         ("namaqualand", (-68.0, -104.0, 0.0), (24.0, 12.0, 12.0), (0.0, 0.0, 166.0)),
         ("namaqualand", (-48.0, -106.0, -0.4), (20.0, 10.5, 9.5), (0.0, 0.0, -170.0)),
         # --- SE Sea Cave Headland NW/West Faces & Backing Cliffs (clothe smooth terrain slope in rock!) ---
+        ("namaqualand_01", (47.5, -51.5, -1.2), (14.0, 9.5, 13.0), (0.0, 0.0, -48.0)),
         ("namaqualand", (76.0, -49.5, -1.2), (22.0, 11.0, 15.5), (0.0, 0.0, -35.0)),
         ("namaqualand", (46.0, -64.0, -1.2), (16.0, 9.0, 13.5), (0.0, 0.0, -92.0)),
         ("namaqualand", (46.0, -82.0, -1.2), (20.0, 10.0, 16.0), (0.0, 0.0, -96.0)),
@@ -504,22 +507,22 @@ def build_280m_terrain_and_water(col, mats):
 def build_distant_horizon(col, mats, rock_lib):
     """
     Build 360-degree distant mountain silhouettes & cliffed sea islands by kitbashing
-    decimated real downloaded Poly Haven mountain/rock meshes facing inward toward the bay
-    (unshadowed, 0 collision, sweeping low anime horizon proportions matching ref 05).
+    decimated real downloaded Poly Haven coastal/cliff ridges seated firmly underwater
+    (no tilted boxy slabs, zero floating edges, low tri budget for Android).
     """
-    # 1. Mid-Distance Cliffed Sea Islands (165m..265m, sculpted tapered peaks + rocky shores)
+    # 1. Mid-Distance Cliffed Sea Islands (165m..265m, grounded firmly below sea level Z=-5..-7m)
     island_specs = [
-        ("distant_moss_1", (190.0, 130.0, -5.0), (118.0, 82.0, 24.0), (0.0, 0.0, 24.0)),
-        ("distant_peak", (184.0, 136.0, -4.0), (54.0, 44.0, 52.0), (0.0, 0.0, -135.0)),
-        ("distant_moss_2", (252.0, 42.0, -5.0), (96.0, 70.0, 20.0), (0.0, 0.0, -18.0)),
-        ("distant_peak", (248.0, 46.0, -4.0), (46.0, 38.0, 40.0), (0.0, 0.0, -100.0)),
-        ("distant_moss_4", (228.0, -38.0, -5.0), (102.0, 74.0, 22.0), (0.0, 0.0, 32.0)),
-        ("distant_peak", (224.0, -34.0, -4.0), (48.0, 40.0, 44.0), (0.0, 0.0, -78.0)),
-        ("distant_moss_1", (188.0, -142.0, -5.0), (96.0, 68.0, 22.0), (0.0, 0.0, 118.0)),
-        ("distant_peak", (42.0, -222.0, -4.0), (76.0, 56.0, 38.0), (0.0, 0.0, 168.0)),
-        ("distant_moss_2", (-125.0, -208.0, -5.0), (98.0, 68.0, 22.0), (0.0, 0.0, 145.0)),
-        ("distant_peak", (98.0, 162.0, -4.0), (62.0, 48.0, 36.0), (0.0, 0.0, -32.0)),
-        ("distant_peak", (-102.0, 164.0, -4.0), (68.0, 52.0, 42.0), (0.0, 0.0, 32.0)),
+        ("distant_ridge", (190.0, 130.0, -5.5), (118.0, 68.0, 26.0), (0.0, 0.0, 32.0)),
+        ("distant_namaqualand_01", (184.0, 136.0, -4.5), (62.0, 44.0, 42.0), (0.0, 0.0, -135.0)),
+        ("distant_ridge", (252.0, 42.0, -5.5), (100.0, 58.0, 22.0), (0.0, 0.0, -18.0)),
+        ("distant_namaqualand_01", (248.0, 46.0, -4.5), (52.0, 38.0, 34.0), (0.0, 0.0, -100.0)),
+        ("distant_ridge", (228.0, -38.0, -5.5), (106.0, 62.0, 24.0), (0.0, 0.0, 28.0)),
+        ("distant_namaqualand_01", (224.0, -34.0, -4.5), (54.0, 40.0, 36.0), (0.0, 0.0, -78.0)),
+        ("distant_ridge", (188.0, -142.0, -5.5), (96.0, 58.0, 24.0), (0.0, 0.0, 118.0)),
+        ("distant_namaqualand_01", (42.0, -222.0, -5.0), (82.0, 56.0, 34.0), (0.0, 0.0, 168.0)),
+        ("distant_ridge", (-125.0, -208.0, -5.5), (98.0, 60.0, 24.0), (0.0, 0.0, 145.0)),
+        ("distant_namaqualand_01", (98.0, 162.0, -5.0), (66.0, 48.0, 34.0), (0.0, 0.0, -32.0)),
+        ("distant_namaqualand_01", (-102.0, 164.0, -5.0), (72.0, 52.0, 38.0), (0.0, 0.0, 32.0)),
     ]
     for idx, (akey, aloc, asz, arot) in enumerate(island_specs):
         place_downloaded_rock(
@@ -527,42 +530,38 @@ def build_distant_horizon(col, mats, rock_lib):
             aloc, target_size=asz, rot_euler_deg=arot, mat=mats["distant_ridge"],
         )
 
-    # 2. Layer-2 Coastal Mountain Range (~330m..380m radius, facing inward: yaw = atan2(-mx, my))
+    # 2. Layer-2 Coastal Mountain Range (~330m..380m radius, seated deep underwater Z=-9.0, upright yaw only)
     coastal_ring = [
-        (355.0, 35.0, 42.0, 135.0), (330.0, 165.0, 48.0, 145.0), (255.0, 275.0, 44.0, 140.0),
-        (130.0, 340.0, 50.0, 145.0), (-20.0, 350.0, 54.0, 150.0), (-165.0, 315.0, 46.0, 140.0),
-        (-285.0, 220.0, 44.0, 135.0), (-345.0, 80.0, 50.0, 145.0), (-340.0, -80.0, 46.0, 140.0),
-        (-270.0, -225.0, 42.0, 135.0), (-145.0, -325.0, 40.0, 130.0), (15.0, -350.0, 44.0, 135.0),
-        (175.0, -310.0, 40.0, 130.0), (305.0, -195.0, 44.0, 135.0), (360.0, -70.0, 42.0, 135.0),
+        (355.0, 35.0, 40.0, 155.0), (330.0, 165.0, 46.0, 165.0), (255.0, 275.0, 42.0, 155.0),
+        (130.0, 340.0, 48.0, 165.0), (-20.0, 350.0, 52.0, 170.0), (-165.0, 315.0, 44.0, 160.0),
+        (-285.0, 220.0, 42.0, 155.0), (-345.0, 80.0, 48.0, 165.0), (-340.0, -80.0, 44.0, 160.0),
+        (-270.0, -225.0, 40.0, 155.0), (-145.0, -325.0, 38.0, 150.0), (15.0, -350.0, 42.0, 155.0),
+        (175.0, -310.0, 38.0, 150.0), (305.0, -195.0, 42.0, 155.0), (360.0, -70.0, 40.0, 155.0),
     ]
     for idx, (mx, my, mh, mw) in enumerate(coastal_ring):
         yaw = math.degrees(math.atan2(-mx, my))
-        tilt_x = 12.0 if idx % 2 == 0 else -10.0
-        tilt_y = 18.0 if idx % 3 == 0 else -16.0
-        akey = "distant_moss_1" if idx % 2 == 0 else "distant_peak"
+        akey = "distant_ridge" if idx % 2 == 0 else "distant_namaqualand_01"
         place_downloaded_rock(
             col, rock_lib, akey, f"Zone01_Distant_Coastal_{idx+1:02d}",
-            (mx, my, -10.0), target_size=(mw, mw * 0.78, mh), rot_euler_deg=(tilt_x, tilt_y, yaw),
+            (mx, my, -9.0), target_size=(mw, mw * 0.56, mh), rot_euler_deg=(0.0, 0.0, yaw),
             mat=mats["distant_ridge"],
         )
 
-    # 3. Layer-3 Dramatic Far Horizon Peaks (~490m..540m radius, tilted sweeping mountain silhouettes)
+    # 3. Layer-3 Dramatic Far Horizon Peaks (~490m..540m radius, upright sweeping mountain ridges)
     far_ring = [
-        (510.0, 60.0, 54.0, 170.0), (460.0, 235.0, 60.0, 180.0), (350.0, 380.0, 56.0, 175.0),
-        (195.0, 475.0, 64.0, 185.0), (15.0, 515.0, 68.0, 190.0), (-165.0, 490.0, 58.0, 180.0),
-        (-330.0, 400.0, 54.0, 175.0), (-455.0, 255.0, 62.0, 185.0), (-515.0, 85.0, 60.0, 180.0),
-        (-510.0, -100.0, 52.0, 175.0), (-435.0, -275.0, 56.0, 180.0), (-290.0, -420.0, 50.0, 170.0),
-        (-110.0, -500.0, 52.0, 175.0), (80.0, -505.0, 56.0, 180.0), (255.0, -440.0, 50.0, 170.0),
-        (415.0, -320.0, 54.0, 175.0), (505.0, -150.0, 52.0, 170.0),
+        (510.0, 60.0, 52.0, 195.0), (460.0, 235.0, 58.0, 205.0), (350.0, 380.0, 54.0, 200.0),
+        (195.0, 475.0, 62.0, 210.0), (15.0, 515.0, 66.0, 215.0), (-165.0, 490.0, 56.0, 205.0),
+        (-330.0, 400.0, 52.0, 195.0), (-455.0, 255.0, 60.0, 210.0), (-515.0, 85.0, 58.0, 205.0),
+        (-510.0, -100.0, 50.0, 195.0), (-435.0, -275.0, 54.0, 200.0), (-290.0, -420.0, 48.0, 190.0),
+        (-110.0, -500.0, 50.0, 195.0), (80.0, -505.0, 54.0, 200.0), (255.0, -440.0, 48.0, 190.0),
+        (415.0, -320.0, 52.0, 195.0), (505.0, -150.0, 50.0, 190.0),
     ]
     for idx, (mx, my, mh, mw) in enumerate(far_ring):
         yaw = math.degrees(math.atan2(-mx, my))
-        tilt_x = -14.0 if idx % 2 == 0 else 10.0
-        tilt_y = 22.0 if idx % 2 == 1 else -20.0
-        akey = "distant_moss_4" if idx % 2 == 0 else "distant_peak"
+        akey = "distant_ridge" if idx % 2 == 0 else "distant_namaqualand_01"
         place_downloaded_rock(
             col, rock_lib, akey, f"Zone01_Distant_Horizon_{idx+1:02d}",
-            (mx, my, -14.0), target_size=(mw, mw * 0.85, mh), rot_euler_deg=(tilt_x, tilt_y, yaw),
+            (mx, my, -13.0), target_size=(mw, mw * 0.62, mh), rot_euler_deg=(0.0, 0.0, yaw),
             mat=mats["distant_mountain"],
         )
 
@@ -898,21 +897,34 @@ def verify_all_clearances(col_world, cliff_groups):
             if _aabb_overlap_3d(cmin, cmax, rmin, rmax, margin=0.25):
                 errors.append(f"[CLIFF-VS-ROAD/STAIR] {cname} ({cmin.x:.1f}..{cmax.x:.1f}, {cmin.y:.1f}..{cmax.y:.1f}) blocks {rname}")
 
-    # 4. Tree-vs-Building & Tree-Trunk-vs-Road checks
+    # 4. Tree-vs-Building, Tree-vs-Road/Stair, & Strict Tree-vs-Downloaded-Rock AABB + Slope checks
     for root_nm, meshes in sorted(tree_roots.items()):
         for m in meshes:
             tmin, tmax = _world_aabb(m)
             for bname, bmin, bmax in bldg_boxes:
                 if _aabb_overlap_3d(tmin, tmax, bmin, bmax, margin=0.35):
                     errors.append(f"[TREE-VS-BLDG] {m.name} overlaps {bname}")
-            if m.name.endswith("_Bark"):
-                # Ensure no tree trunk stands on any cobblestone road or staircase
+            is_trunk = m.name.endswith("_Bark")
+            rock_margin = 0.45 if is_trunk else 0.15
+            for cname, cmin, cmax in cliff_groups:
+                if _aabb_overlap_3d(tmin, tmax, cmin, cmax, margin=rock_margin):
+                    errors.append(f"[TREE-VS-ROCK] {m.name} ({tmin.x:.1f}..{tmax.x:.1f}, {tmin.y:.1f}..{tmax.y:.1f}) clips {cname}")
+            if is_trunk:
+                # Ensure no tree trunk stands on cobblestone road, staircase, water, or steep cliff slope
                 cx = 0.5 * (tmin.x + tmax.x)
                 cy = 0.5 * (tmin.y + tmax.y)
                 cz0, cz1 = tmin.z, tmax.z
                 for rname, rmin, rmax in road_corridors:
                     if rmin.x - 0.8 <= cx <= rmax.x + 0.8 and rmin.y - 0.8 <= cy <= rmax.y + 0.8 and cz0 <= rmax.z and cz1 >= rmin.z:
                         errors.append(f"[TREE-VS-ROAD] {m.name} ({cx:.1f},{cy:.1f}) stands on {rname}")
+                tz = terrain_height(cx, cy)
+                if tz < 1.1:
+                    errors.append(f"[TREE-IN-WATER] {m.name} ({cx:.1f},{cy:.1f}, z={tz:.2f}) in water")
+                dzx = (terrain_height(cx + 1.0, cy) - terrain_height(cx - 1.0, cy)) * 0.5
+                dzy = (terrain_height(cx, cy + 1.0) - terrain_height(cx, cy - 1.0)) * 0.5
+                slope = math.hypot(dzx, dzy)
+                if slope > 0.48:
+                    errors.append(f"[TREE-STEEP-SLOPE] {m.name} ({cx:.1f},{cy:.1f}) slope={slope:.2f} > 0.48")
 
     if errors:
         for e in errors:
@@ -991,12 +1003,18 @@ def main():
     for idx, (hx, hy, hrot, hsc, hvar) in enumerate(house_placements):
         hz = terrain_height(hx, hy)
         pkey = "Hero_Home_Interior" if idx == 0 else ("Warrior_Dormitory" if idx == 3 else None)
-        build_village_house(
-            col_world, mats, f"Village_House_{idx+1:02d}",
-            (hx, hy, hz), hrot, hsc, hvar,
-            has_door_alcove=True,
-            portal_door_key=pkey,
-        )
+        if pkey is not None:
+            build_village_house(
+                col_world, mats, f"Village_House_{idx+1:02d}",
+                (hx, hy, hz), hrot, hsc, hvar,
+                has_door_alcove=True,
+                portal_door_key=pkey,
+            )
+        else:
+            build_shared_village_house_instance(
+                col_world, mats, f"Village_House_{idx+1:02d}",
+                (hx, hy, hz), hrot, hsc, hvar,
+            )
 
     # Print exact Godot world coordinates for all 5 exterior DoorPortals
     print(f"[PORTAL] Tavern_Interior -> pos=({tavern_loc[0] + 4.6:.2f}, {tavern_loc[2] + 0.60:.2f}, {-tavern_loc[1]:.2f})")
@@ -1047,30 +1065,36 @@ def main():
         finish_bmesh(bm_t_shide, f"{tp}_Shide", col_world, mat=mats["shide_white"])
         finish_bmesh(bm_t_glow, f"{tp}_Lanterns", col_world, mat=mats["lantern_glow"])
 
-    # Lush Sakura Tree Forest + Coastal Pines across the 280m x 280m Map (ZERO overlap with buildings/roofs/streets!)
+    # Lush Sakura Tree Forest + Coastal Pines across the 280m x 280m Map (ZERO cliff/rock/building/road/slope overlap!)
     sakura_spots = [
-        (-22.5, 36.5, 1.05), (-34.5, 39.5, 1.05), (-18.5, -36.5, 1.00), (-27.5, -40.0, 0.95),
-        (-75.0, -28.5, 0.95), (-50.0, 40.0, 1.05), (-65.0, 36.5, 1.05), (-72.0, 34.5, 1.05),
-        (-75.0, -17.0, 1.05), (-98.0, -17.0, 1.15), (-98.0, 33.0, 1.15), (-112.0, 8.0, 1.15),
-        (-73.0, -34.0, 1.05), (-73.0, -54.0, 1.05), (-27.0, -56.0, 1.00), (-50.0, -87.0, 1.05),
-        (29.5, 31.0, 0.95), (49.5, 27.5, 1.05), (50.5, -7.0, 1.05), (20.5, -13.5, 0.92),
-        (-81.5, -24.5, 1.05), (-45.0, 44.0, 1.05), (8.5, 62.5, 1.02), (44.0, 64.0, 1.02),
-        (24.5, 85.5, 1.05), (2.0, 96.0, 1.10), (-48.0, 84.0, 1.15), (-85.0, 65.0, 1.25),
-        (62.0, -74.0, 1.10), (82.0, -62.0, 1.15), (-74.0, -79.0, 1.10),
+        (-37.0, -93.0, 1.00), (-76.0, -21.0, 1.02), (-26.5, -39.5, 0.96), (-28.0, -48.0, 0.98),
+        (-74.0, -28.5, 0.96), (-85.0, -30.0, 1.00), (-97.0, 87.0, 1.02), (-106.0, 87.0, 1.00),
+        (-76.0, -18.0, 1.00), (-88.0, -21.0, 1.02), (-109.0, -90.0, 1.02), (-94.0, 90.0, 1.02),
+        (-73.0, -51.0, 1.00), (-73.0, -60.0, 1.00), (-28.0, -57.0, 1.00), (-50.0, -89.0, 1.02),
+        (32.0, 30.0, 0.96), (38.0, 33.0, 0.96), (77.0, 39.0, 0.96), (80.0, 45.0, 0.95),
+        (-82.0, -27.0, 1.00), (-79.0, 90.0, 1.00), (35.0, 87.0, 0.96), (39.5, 59.5, 0.98),
+        (-109.0, -84.0, 0.98), (77.0, 48.0, 1.00), (-28.0, -66.0, 1.02), (-82.0, -18.0, 1.02),
+        (-25.0, -87.0, 1.02), (86.0, 48.0, 1.02), (-73.0, -69.0, 1.02),
     ]
     rng = random.Random(2026)
     for idx, (sx, sy, ssc) in enumerate(sakura_spots):
         sz = terrain_height(sx, sy)
-        build_sakura_tree(col_world, mats, f"Sakura_Tree_{idx+1:02d}", (sx, sy, sz), rng.uniform(0, 360), ssc, seed=100 + idx)
+        build_shared_tree_instance(
+            col_world, mats, "sakura", f"Sakura_Tree_{idx+1:02d}",
+            (sx, sy, sz), rng.uniform(0, 360), ssc, arch_idx=idx % 4,
+        )
 
     pine_spots = [
-        (46, 28, 1.2), (52, 2, 1.1), (36, 31, 1.0), (-58, 48, 1.25), (-16, 62, 1.25),
-        (-42, 74, 1.3), (-8, 92, 1.35), (16, 98, 1.35), (46, 86, 1.25), (72, -88, 1.3),
-        (92, -76, 1.35), (56, -92, 1.2), (-108, -22, 1.3), (-115, 34, 1.4), (-76, -46, 1.15),
+        (-28.0, -75.0, 1.10), (-28.0, -84.0, 1.05), (-22.0, -90.0, 1.00), (-88.0, 90.0, 1.12), (-31.0, -96.0, 1.12),
+        (-25.0, -99.0, 1.15), (-73.0, -33.0, 1.10), (-100.0, 84.0, 1.12), (-112.0, 87.0, 1.12), (-16.0, -99.0, 1.15),
+        (-88.0, -33.0, 1.12), (-109.0, -99.0, 1.15), (-79.0, -33.0, 1.10), (32.0, 90.0, 1.10), (83.0, 42.0, 1.10),
     ]
     for idx, (px, py, psc) in enumerate(pine_spots):
         pz = terrain_height(px, py)
-        build_coastal_pine(col_world, mats, f"Coastal_Pine_{idx+1:02d}", (px, py, pz), rng.uniform(0, 360), psc, seed=300 + idx)
+        build_shared_tree_instance(
+            col_world, mats, "pine", f"Coastal_Pine_{idx+1:02d}",
+            (px, py, pz), rng.uniform(0, 360), psc, arch_idx=idx % 3,
+        )
 
     # Verify ZERO building/cliff/road/stair/tree collisions before exporting!
     verify_all_clearances(col_world, cliff_groups)
@@ -1108,27 +1132,8 @@ def main():
             print(f"[CLIFF PREVIEW] Saved {out_p}")
         return
 
-    # Export Full Exterior World GLB
+    # Export Full Exterior World GLB (now includes seamless live interiors inside the 5 enterable buildings!)
     export_collection_glb("Zone01_Full_Exterior", os.path.join(GLB_DIR, "Zone01_Terrain_And_Props.glb"))
-
-    # ------------------------------------------------------------------
-    # PART 2: Build & Export 6 Separate High-Detail Interior GLBs
-    # ------------------------------------------------------------------
-    col_int = bpy.data.collections.new("Zone01_Interiors")
-    bpy.context.scene.collection.children.link(col_int)
-    col_int.hide_render = True
-
-    interiors = [
-        ("Cliff_Shrine_Interior.glb", build_cliff_shrine_interior(col_int, mats)),
-        ("Sect_Council_Hall.glb", build_sect_council_hall(col_int, mats)),
-        ("Sect_Private_Study.glb", build_sect_private_study(col_int, mats)),
-        ("Tavern_Interior.glb", build_tavern_interior(col_int, mats)),
-        ("Indoor_Dojo.glb", build_indoor_dojo(col_int, mats)),
-        ("Warrior_Dormitory.glb", build_warrior_dormitory(col_int, mats)),
-        ("Hero_Home_Interior.glb", build_hero_home_interior(col_int, mats)),
-    ]
-    for fname, root_obj in interiors:
-        export_hierarchy_glb(root_obj, os.path.join(INT_DIR, fname))
 
     if "--export-only" in sys.argv:
         return

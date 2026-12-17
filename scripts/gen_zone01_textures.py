@@ -181,11 +181,11 @@ def generate_all_textures(out_dir):
     )
     rock_t = np.clip(rock_t * (1.0 - crisp_crevice * 0.72), 0.0, 1.0)[..., None]
 
-    # Warm Anime Cliff Stone Palette (matching refs/zone01/03, 04, 05, 13):
-    # Deep crevices #3E3C39 -> Mid weathered warm stone #766E60 -> Sunlit warm sandstone-grey #ADA08A
-    col_shadow = np.array([0.243, 0.235, 0.224], dtype=np.float32)  # #3E3C39
-    col_mid = np.array([0.463, 0.431, 0.376], dtype=np.float32)     # #766E60
-    col_hi = np.array([0.678, 0.627, 0.541], dtype=np.float32)      # #ADA08A
+    # Cool Wuthering Waves-style Anime Mountain Slate-Grey Stone Palette:
+    # Crevice/shadow floor #4D5D6B -> Mid blue-slate #768490 -> Sunlit silver-grey #B4BEC6
+    col_shadow = np.array([0.302, 0.365, 0.420], dtype=np.float32)  # #4D5D6B
+    col_mid = np.array([0.463, 0.518, 0.565], dtype=np.float32)     # #768490
+    col_hi = np.array([0.706, 0.745, 0.776], dtype=np.float32)      # #B4BEC6
     low_t = np.clip(rock_t * 2.0, 0.0, 1.0)
     hi_t = np.clip((rock_t - 0.5) * 2.0, 0.0, 1.0)
     rock_rgb = np.where(
