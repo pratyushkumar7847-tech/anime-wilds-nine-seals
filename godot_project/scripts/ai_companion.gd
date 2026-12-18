@@ -104,10 +104,33 @@ func _spawn_model() -> void:
 		return
 	_model.name = "CompanionModel"
 	add_child(_model)
+	var soft_mat_cache: Dictionary = {}
 	for node in _model.find_children("*", "MeshInstance3D", true, false):
 		var mi := node as MeshInstance3D
 		if mi != null:
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			# Soft warm self-fill so she reads gently in the 2F bedroom without any dynamic light.
+			if mi.mesh != null:
+				for s_idx in range(mi.mesh.get_surface_count()):
+					var bmat := mi.get_active_material(s_idx) as BaseMaterial3D
+					if bmat == null:
+						continue
+					var mkey := bmat.get_rid().get_id()
+					var lmat: StandardMaterial3D
+					if soft_mat_cache.has(mkey):
+						lmat = soft_mat_cache[mkey] as StandardMaterial3D
+					else:
+						lmat = bmat.duplicate() as StandardMaterial3D
+						lmat.emission_enabled = true
+						lmat.emission_operator = BaseMaterial3D.EMISSION_OP_ADD
+						if lmat.albedo_texture != null:
+							lmat.emission_texture = lmat.albedo_texture
+							lmat.emission = Color(1.0, 0.91, 0.80)
+						else:
+							lmat.emission = lmat.albedo_color * Color(1.0, 0.91, 0.80)
+						lmat.emission_energy_multiplier = 0.14
+						soft_mat_cache[mkey] = lmat
+					mi.set_surface_override_material(s_idx, lmat)
 	for node in _model.find_children("*", "GeometryInstance3D", true, false):
 		var gi := node as GeometryInstance3D
 		if gi != null:

@@ -7,7 +7,6 @@ extends Node3D
 @onready var world_env: WorldEnvironment = $WorldEnvironment
 
 const WINDOW_PROXIMITY_MAX_DIST := 2.2
-const INTERIOR_VISIBLE_MAX_DIST := 22.0
 const COMPANION_BUILDING_ID := "Village_House_14"
 const COMPANION_FUTON_LOCAL := Vector3(-2.02, 3.62, -0.35)
 const COMPANION_DOOR_MARKER_COLOR := Color(1.0, 0.80, 0.40, 1.0)
@@ -23,6 +22,8 @@ var _foliage_mat_cache: Dictionary = {}
 var _interior_mat_cache: Dictionary = {}
 var _near_window: WindowShutter = null
 var _near_window_bid: String = ""
+var _companion_marker: Node3D = null
+var _companion_marker_base_y: float = 0.0
 
 var _ocean_shader: Shader = preload("res://shaders/anime_ocean.gdshader")
 var _wf_shader: Shader = preload("res://shaders/waterfall.gdshader")
@@ -85,6 +86,8 @@ func _spawn_companion_door_marker() -> void:
 		+ outward * 0.22
 		+ Vector3(0.0, door.door_height * 0.72, 0.0)
 	)
+	_companion_marker = marker
+	_companion_marker_base_y = marker.global_position.y
 	var mm := StandardMaterial3D.new()
 	mm.resource_name = "CompanionDoorMarker_Gold"
 	mm.albedo_color = COMPANION_DOOR_MARKER_COLOR
@@ -127,14 +130,12 @@ func _spawn_companion_door_marker() -> void:
 	marker.add_child(halo)
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	_update_window_proximity()
-	_cull_far_interiors()
-
-
-func _cull_far_interiors() -> void:
-	# Distant interior culling is handled by the door-proximity/inside lifecycle in _sync_building_state.
-	pass
+	if _companion_marker != null:
+		var t := Time.get_ticks_msec() * 0.001
+		_companion_marker.global_position.y = _companion_marker_base_y + sin(t * 1.6) * 0.045
+		_companion_marker.rotation.y += delta * 0.55
 
 
 func _get_warm_lantern_mat() -> StandardMaterial3D:
@@ -292,16 +293,10 @@ func _get_foliage_shader_mat(mi: MeshInstance3D, is_sakura: bool) -> ShaderMater
 		fmat.set_shader_parameter("highlight_col", Color(0.985, 0.785, 0.870))
 		fmat.set_shader_parameter("shadow_col", Color(0.765, 0.455, 0.625))
 		fmat.set_shader_parameter("rim_strength", 0.18)
-		fmat.set_shader_parameter("saturation", 1.0)
-		fmat.set_shader_parameter("tint_strength", 0.0)
 	else:
-		fmat.set_shader_parameter("highlight_col", Color(0.545, 0.775, 0.315))
-		fmat.set_shader_parameter("shadow_col", Color(0.175, 0.385, 0.275))
-		fmat.set_shader_parameter("rim_strength", 0.16)
-		fmat.set_shader_parameter("saturation", 1.12)
-		fmat.set_shader_parameter("tint_strength", 0.22)
-		fmat.set_shader_parameter("tint_top", Color(0.74, 0.86, 0.46))
-		fmat.set_shader_parameter("tint_bottom", Color(0.42, 0.58, 0.50))
+		fmat.set_shader_parameter("highlight_col", Color(0.510, 0.740, 0.275))
+		fmat.set_shader_parameter("shadow_col", Color(0.185, 0.380, 0.225))
+		fmat.set_shader_parameter("rim_strength", 0.14)
 	_foliage_mat_cache[cache_key] = fmat
 	return fmat
 
