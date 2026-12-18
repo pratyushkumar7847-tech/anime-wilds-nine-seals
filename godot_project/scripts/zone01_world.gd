@@ -43,6 +43,21 @@ func _ready() -> void:
 	hud.lobby_pressed.connect(_on_hud_lobby_pressed)
 	_prepare_exterior_collisions_and_shaders()
 	_spawn_buildings_doors_windows_and_zones()
+	_spawn_ai_companion_in_hero_home()
+
+
+func _spawn_ai_companion_in_hero_home() -> void:
+	var inode := _interior_roots.get("Hero_Home", null) as Node3D
+	if inode == null:
+		return
+	var comp := AiCompanion.new()
+	comp.name = "AiCompanion"
+	inode.add_child(comp)
+	# 2F bedroom futon in Hero_Home / Village_House_01 (local coords inside the interior root).
+	comp.position = Vector3(-2.02, 3.62, -0.35)
+	comp.rotation_degrees.y = -90.0
+	comp.setup_player(player)
+	inode.visibility_changed.connect(comp.on_interior_visibility_changed)
 
 
 func _process(_delta: float) -> void:

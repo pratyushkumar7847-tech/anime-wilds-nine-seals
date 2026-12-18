@@ -873,5 +873,89 @@ func _initialize() -> void:
 							return
 	print("[INTERIOR MATERIALS OK] Tavern, Sect_Council_Hall & Village Houses solid opaque double-sided verified")
 
+	# 6. Verify AI Companion sleeping on Hero_Home 2F bedroom futon, UI, gating & immersion
+	var hero_home_interior: Node3D = scene_inst.call("get_interior_root", "Hero_Home")
+	var companion_script := load("res://scripts/ai_companion.gd") as Script
+	var companion: Node3D = null
+	if hero_home_interior != null and companion_script != null:
+		for node in hero_home_interior.find_children("*", "Node3D", true, false):
+			if node.get_script() == companion_script:
+				companion = node as Node3D
+				break
+	if companion == null:
+		push_error("Hero_Home interior missing AiCompanion node (must spawn indoors on 2F)")
+		quit(1)
+		return
+	if not hero_home_interior.is_ancestor_of(companion):
+		push_error("AiCompanion must live under Hero_Home interior root, not outdoors")
+		quit(1)
+		return
+	var comp_pos: Vector3 = companion.global_position
+	if comp_pos.y < 4.8 or Vector2(comp_pos.x + 24.8, comp_pos.z - 10.5).length() > 4.5:
+		push_error("AiCompanion not on Hero_Home 2F futon: pos=" + str(comp_pos))
+		quit(1)
+		return
+	var comp_anim := companion.call("get_animation_player") as AnimationPlayer
+	if comp_anim == null:
+		push_error("AiCompanion model missing AnimationPlayer")
+		quit(1)
+		return
+	for anim_name in ["Sleep", "WakeUp", "Idle", "Walk", "LookHands"]:
+		if not comp_anim.has_animation(anim_name):
+			push_error("AiCompanion animation missing: " + anim_name)
+			quit(1)
+			return
+	if str(companion.call("get_state_name")) != "asleep" or comp_anim.current_animation != "Sleep":
+		push_error("AiCompanion must start asleep in Sleep loop (state=%s anim=%s)" % [str(companion.call("get_state_name")), comp_anim.current_animation])
+		quit(1)
+		return
+	for ui_name in ["TalkButton", "ChatBar", "LatestReplyLabel", "PersonaBadge", "InputField", "SendButton", "MuteButton", "MicButton"]:
+		if companion.find_child(ui_name, true, false) == null:
+			push_error("AiCompanion UI missing node: " + ui_name)
+			quit(1)
+			return
+	var comp_prompt := str(companion.call("get_system_prompt"))
+	if bool(companion.call("contains_immersion_breach", comp_prompt)):
+		push_error("AiCompanion system prompt contains a fourth-wall term")
+		quit(1)
+		return
+	if bool(companion.call("contains_immersion_breach", str(companion.call("_fallback_reply")))):
+		push_error("AiCompanion fallback dialogue contains a fourth-wall term")
+		quit(1)
+		return
+	companion.call("speak_text", "Hello")
+	companion.call("set_persona", "sharp")
+	if str(companion.call("get_persona")) != "sharp":
+		push_error("AiCompanion dual persona switch failed")
+		quit(1)
+		return
+	companion.call("set_persona", "soft")
+	if not bool(companion.call("has_valid_api_key")):
+		scene_inst.call("set_building_inside_state", "Hero_Home", true)
+		player.global_position = comp_pos + Vector3(0.0, -0.25, 0.9)
+		await physics_frame
+		await process_frame
+		await process_frame
+		var talk_btn := companion.find_child("TalkButton", true, false) as Button
+		if talk_btn == null or not talk_btn.visible:
+			push_error("AiCompanion Talk button should show only when near her")
+			quit(1)
+			return
+		talk_btn.pressed.emit()
+		await process_frame
+		var wake_hint := companion.find_child("WakeHintLabel", true, false) as Label
+		if wake_hint == null or not wake_hint.visible or wake_hint.text != "Connect an API key in Settings to wake her":
+			push_error("AiCompanion no-key wake hint mismatch")
+			quit(1)
+			return
+		if str(companion.call("get_state_name")) != "asleep" or comp_anim.current_animation != "Sleep":
+			push_error("AiCompanion woke without a configured API key")
+			quit(1)
+			return
+		scene_inst.call("set_building_inside_state", "Hero_Home", false)
+		player.global_position = start_pos
+		await physics_frame
+	print("[AI COMPANION OK] loc=Hero_Home_2F_Futon pos=", comp_pos, " anims=5 start=Sleep UI=8 dual_persona=ok")
+
 	print("[ALL CHECKS PASSED]")
 	quit(0)
