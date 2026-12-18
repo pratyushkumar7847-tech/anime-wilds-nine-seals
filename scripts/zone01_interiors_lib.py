@@ -959,8 +959,8 @@ def build_live_interior_mansion_and_dojo(
     for py in (-5.58, -0.05, 5.58):
         add_box(bm_red, (mx + 7.98, my + py, gz + 2.02), (0.22, 0.22, 3.96))
     add_box(bm_red, (mx + 4.8, my, gz + 3.90), (0.20, 11.2, 0.24))
-    for by in (-3.6, 4.2):
-        add_box(bm_red, (mx, my + by, gz + 3.90), (15.8, 0.20, 0.24))
+    add_box(bm_red, (3.10, my - 3.6, gz + 3.90), (12.6, 0.20, 0.24))
+    add_box(bm_red, (mx, my + 4.2, gz + 3.90), (15.8, 0.20, 0.24))
     add_box(bm_red, (5.6, 6.9, gz + 3.90), (8.0, 0.20, 0.24))
 
     # 2. Connected West Dojo Wing (X[dx-3.7..dx+3.7], Y[dy-5.8..dy+5.8], Z=dz) (Dojo Props Sheet)
@@ -984,7 +984,7 @@ def build_live_interior_mansion_and_dojo(
 
     # 3. 2F Royal Council Quarters (u2z=8.90, East Lounge X[+2.0..+7.6] & South Walkway Y[+2.5..+4.0])
     _add_tatami_grid(bm_tatami, bm_wood, 4.85, 6.50, u2z, 3, 7, 1.80, 1.00, add_subfloor=False)
-    add_box(bm_tatami, (-1.6, 3.2, u2z + 0.02), (5.4, 1.45, 0.04))
+    add_box(bm_tatami, (-0.4, 3.2, u2z + 0.02), (4.8, 1.45, 0.04))
     _add_futon_bed(bm_plaster, bm_futon, 5.65, 8.35, u2z, rot_90=False)
     add_box(bm_gold, (6.95, 8.35, u2z + 0.90), (0.10, 2.4, 1.80), (0.0, 0.0, 0.14))
     _add_study_desk_set(bm_dark, bm_plaster, bm_gold, bm_futon, bm_glow, bm_blossom, 4.75, 5.15, u2z)

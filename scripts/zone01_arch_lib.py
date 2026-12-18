@@ -748,10 +748,11 @@ def add_ramp_wedge(bm, start_center, width, run_len, total_rise, direction="+Y",
     # Slight upward lift above step noses (+0.04m) so capsule contacts smooth slope, not step riser
     z0 = sz - 0.05
     if flush:
-        z1 = sz + total_rise
-        start_top_z = sz
-        lead_in = 0.0
-        end_overshoot = 0.0
+        # Ride flush over every step nose with a short lead-in so capsule glides up with ZERO jumping
+        lead_in = min(0.28, run_len * 0.25)
+        start_top_z = sz + 0.01
+        z1 = sz + total_rise + 0.02
+        end_overshoot = -lead_in
     else:
         z1 = sz + total_rise + 0.04
         start_top_z = sz + 0.02
@@ -1534,11 +1535,11 @@ def build_sect_mansion_compound(col, mats, location=(0, 0, 0), rot_z_deg=0.0):
 
     # Ground Story (16.6m x 11.8m, height 4.2m) with Open Walk-In Council Door, 2F Stairwell & Connected Dojo Gallery!
     gz = mz + 1.10
-    # 1F ceiling slab (Z=7.20) with stairwell cutout X[-4.9..+1.45], Y[4.2..9.2] for unobstructed 2F stair headroom
-    add_box(bm_wood, (-5.80, my, gz + 4.10), (1.80, 11.6, 0.14))
-    add_box(bm_wood, (-1.725, 2.45, gz + 4.10), (6.35, 3.50, 0.14))
-    add_box(bm_wood, (-1.725, 10.75, gz + 4.10), (6.35, 3.10, 0.14))
-    add_box(bm_wood, (5.575, my, gz + 4.10), (8.25, 11.6, 0.14))
+    # 1F ceiling slab (Z=7.20) with West-side stairwell cutout X[-5.02..-3.30], Y[2.30..9.50]
+    add_box(bm_wood, (-5.86, my, gz + 4.10), (1.68, 11.6, 0.14))
+    add_box(bm_wood, (-4.16, 1.50, gz + 4.10), (1.72, 1.60, 0.14))
+    add_box(bm_wood, (-4.16, 10.90, gz + 4.10), (1.72, 2.80, 0.14))
+    add_box(bm_wood, (3.20, my, gz + 4.10), (13.00, 11.6, 0.14))
     # Front wall split left/right leaving 2.8m doorway open at (mx, my - 5.8) + openable window cutouts
     for side in (-1.0, 1.0):
         add_box(bm_plaster, (mx + side * 2.15, my - 5.8, gz + 2.1), (1.50, 0.22, 4.2))
@@ -1612,38 +1613,37 @@ def build_sect_mansion_compound(col, mats, location=(0, 0, 0), rot_z_deg=0.0):
     add_box(bm_gold, (mx, my - 8.7, gz + 4.45), (2.3, 0.16, 0.50))
     add_shimenawa_rope(bm_rope, bm_shide, (mx - 1.95, my - 6.65, gz + 3.22), (mx + 1.95, my - 6.65, gz + 3.22), sag=0.22, max_r=0.14)
 
-    # --- Walkable 2-Flight Grand Staircase from 1F (Z=3.10) to 2F (Z=8.90) ---
+    # --- Walkable Straight Side-Wall Staircase from 1F (Z=3.10) to 2F (Z=8.90) along West side ---
+    # Starts right near front doorway line (Y=1.25) & rises +Y; open-riser Flight 2 keeps Dojo passage Y[6.8..9.6] 100% clear!
     u2z = r1z + 1.65  # 8.90
-    add_stairs(bm_wood, (-3.8, 3.0, gz), 1.8, 4.2, 2.90, 11, direction="+Y", bm_ramp=bm_ramp, ramp_flush=True)
-    add_box(bm_wood, (-3.8, 8.15, gz + 2.78), (2.0, 1.9, 0.24))  # Mid-landing top at Z=6.00
-    for px, py in [(-4.7, 7.3), (-2.9, 7.3), (-4.7, 9.0), (-2.9, 9.0)]:
-        add_box(bm_dark, (px, py, gz + 1.39), (0.16, 0.16, 2.78))
-    add_stairs(bm_wood, (-2.8, 8.15, gz + 2.90), 1.8, 4.25, 2.90, 11, direction="+X", bm_ramp=bm_ramp, ramp_flush=True, open_riser=True)
-    for sy_st in (7.30, 9.00):
-        add_box(bm_dark, (-0.675, sy_st, gz + 4.18), (5.15, 0.14, 0.24), (0.0, -0.599, 0.0))
-    add_connected_railing(bm_red, (-2.85, 3.05, gz), (-2.85, 7.25, gz + 2.90), 0.88, 5)
-    add_connected_railing(bm_red, (-4.75, 7.25, gz + 2.90), (-4.75, 9.05, gz + 2.90), 0.88, 3)
-    add_connected_railing(bm_red, (-4.75, 9.05, gz + 2.90), (-2.80, 9.05, gz + 2.90), 0.88, 3)
-    for sy_rail in (7.28, 9.02):
-        add_connected_railing(bm_red, (-2.80, sy_rail, gz + 2.90), (1.45, sy_rail, u2z), 0.88, 5)
+    add_stairs(bm_wood, (-4.20, 1.25, gz), 1.60, 3.55, 2.85, 11, direction="+Y", bm_ramp=bm_ramp, ramp_flush=True)
+    add_box(bm_wood, (-4.20, 5.45, gz + 2.75), (1.64, 1.30, 0.20))  # Mid-landing top at Z=5.95
+    add_box(bm_ramp, (-4.20, 5.45, gz + 2.81), (1.60, 1.26, 0.08))
+    for px, py in [(-4.94, 4.86), (-3.46, 4.86), (-4.94, 6.04), (-3.46, 6.04)]:
+        add_box(bm_dark, (px, py, gz + 1.37), (0.14, 0.14, 2.74))
+    add_stairs(bm_wood, (-4.20, 6.10, gz + 2.85), 1.60, 3.40, 2.95, 11, direction="+Y", bm_ramp=bm_ramp, ramp_flush=True, open_riser=True)
+    for sx_st in (-4.95, -3.45):
+        add_box(bm_dark, (sx_st, 7.80, gz + 4.18), (0.14, 4.45, 0.24), (0.715, 0.0, 0.0))
+    # Crimson railings along hall-facing East edge & lower West drop edge
+    add_connected_railing(bm_red, (-3.36, 1.30, gz), (-3.36, 4.80, gz + 2.85), 0.88, 5)
+    add_connected_railing(bm_red, (-3.36, 4.80, gz + 2.85), (-3.36, 6.10, gz + 2.85), 0.88, 2)
+    add_connected_railing(bm_red, (-3.36, 6.10, gz + 2.85), (-3.36, 9.50, u2z), 0.88, 5)
+    add_connected_railing(bm_red, (-5.04, 1.30, gz), (-5.04, 4.80, gz + 2.85), 0.88, 5)
+    add_connected_railing(bm_red, (-5.04, 4.80, gz + 2.85), (-5.04, 6.10, gz + 2.85), 0.88, 2)
 
     # --- Hollow Walkable Upper Story (2F at u2z=8.90, X[-5.1..+8.1], Y[2.2..10.8], H=3.30) ---
-    # 2F floor slabs flush at Z = u2z (8.90) with stairwell cutout X[-4.9..+1.45], Y[4.2..9.2]
-    add_box(bm_wood, (-5.00, my, u2z - 0.07), (0.20, 8.6, 0.14))
-    add_box(bm_wood, (-1.725, 3.20, u2z - 0.07), (6.35, 2.0, 0.14))
-    add_box(bm_wood, (-1.725, 10.00, u2z - 0.07), (6.35, 1.6, 0.14))
-    add_box(bm_wood, (4.775, my, u2z - 0.07), (6.65, 8.6, 0.14))
+    # 2F floor slabs flush at Z = u2z (8.90) with West-side stairwell cutout X[-5.02..-3.30], Y[2.30..9.50]
+    add_box(bm_wood, (-5.06, my, u2z - 0.07), (0.08, 8.6, 0.14))
+    add_box(bm_wood, (-4.16, 10.15, u2z - 0.07), (1.72, 1.30, 0.14))
+    add_box(bm_wood, (2.40, my, u2z - 0.07), (11.40, 8.6, 0.14))
     # 2F balcony decks flush at u2z
     add_box(bm_wood, (mx, my - 4.65, u2z - 0.07), (14.4, 0.80, 0.14))
     add_box(bm_wood, (mx - 6.90, my - 0.35, u2z - 0.07), (0.60, 9.3, 0.14))
     add_box(bm_wood, (mx + 6.90, my - 0.35, u2z - 0.07), (0.60, 9.3, 0.14))
-    # 2F stairwell guard railings on open drop edges ONLY (East landing Y[7.20..9.15] left 100% OPEN!)
-    add_box(bm_red, (-1.725, 4.25, u2z + 0.84), (6.35, 0.11, 0.10))
-    add_box(bm_red, (-1.725, 9.15, u2z + 0.84), (6.35, 0.11, 0.10))
-    add_box(bm_red, (-4.85, 6.70, u2z + 0.84), (0.11, 4.90, 0.10))
-    add_box(bm_red, (1.45, 5.725, u2z + 0.84), (0.11, 2.95, 0.10))
-    for rx, ry in [(-4.85, 4.25), (-2.75, 4.25), (-0.65, 4.25), (1.45, 4.25), (1.45, 5.75), (1.45, 7.20), (-4.85, 6.70), (-4.85, 9.15), (-2.75, 9.15), (-0.65, 9.15), (1.45, 9.15)]:
-        add_box(bm_red, (rx, ry, u2z + 0.42), (0.11, 0.11, 0.84))
+    # 2F stairwell guard railing along open East edge X=-3.30 ONLY (North landing Y=9.50 left 100% OPEN!)
+    add_box(bm_red, (-3.30, 5.90, u2z + 0.84), (0.11, 7.20, 0.10))
+    for ry in (2.35, 3.80, 5.25, 6.70, 8.15, 9.50):
+        add_box(bm_red, (-3.30, ry, u2z + 0.42), (0.11, 0.11, 0.84))
 
     # Hollow 2F Perimeter Walls (reach cleanly to ceiling u2z+3.60; zero sky gaps!)
     uh2 = 3.55
@@ -2074,9 +2074,10 @@ def build_tea_house_tavern(col, mats, location=(0, 0, 0), rot_z_deg=0.0):
     # Walkable 2-flight Staircase from 1F (gz=0.60) to 2F (uz=4.95) + flush RampCols
     # Flight 1 ends at X=-4.30 where the mid-landing begins (zero overlap/lip), Flight 2 starts flush on landing.
     add_stairs(bm_wood, (-1.2, 3.35, gz), 1.50, 3.10, 2.25, 10, direction="-X", bm_ramp=bm_ramp, ramp_flush=True, open_riser=True)
-    add_box(bm_wood, (-5.025, 3.25, gz + 2.15), (1.50, 1.85, 0.20))
-    add_box(bm_ramp, (-5.025, 3.25, gz + 2.21), (1.46, 1.80, 0.08))
-    for px, py in [(-5.70, 2.40), (-4.32, 2.40), (-5.70, 4.10), (-4.32, 4.10)]:
+    # Mid-landing extended flush to 1F West wall (X=-6.49) to close side gap completely
+    add_box(bm_wood, (-5.3825, 3.25, gz + 2.15), (2.215, 1.85, 0.20))
+    add_box(bm_ramp, (-5.3825, 3.25, gz + 2.21), (2.16, 1.80, 0.08))
+    for px, py in [(-6.40, 2.40), (-4.32, 2.40), (-6.40, 4.10), (-4.32, 4.10)]:
         add_box(bm_dark, (px, py, gz + 1.07), (0.14, 0.14, 2.14))
     add_stairs(bm_wood, (-5.0, 2.35, gz + 2.25), 1.50, 3.05, 2.10, 10, direction="-Y", bm_ramp=bm_ramp, ramp_flush=True, open_riser=True)
     for sy_st in (2.64, 4.06):
@@ -2085,6 +2086,8 @@ def build_tea_house_tavern(col, mats, location=(0, 0, 0), rot_z_deg=0.0):
         add_box(bm_dark, (sx_st, 0.825, gz + 3.18), (0.12, 3.72, 0.22), (-0.603, 0.0, 0.0))
     add_connected_railing(bm_dark, (-1.22, 2.58, gz), (-4.22, 2.58, gz + 2.25), 0.88, 4)
     add_connected_railing(bm_dark, (-4.22, 2.35, gz + 2.25), (-4.22, -0.70, uz), 0.88, 4)
+    add_connected_railing(bm_dark, (-5.72, 2.35, gz + 2.25), (-5.72, -0.70, uz), 0.88, 4)
+    add_connected_railing(bm_dark, (-6.42, 2.35, gz + 2.25), (-5.72, 2.35, gz + 2.25), 0.88, 2)
 
     # Back (+Y) wall with wide openable rear vista bay [-2.6..+2.6] (wood wainscot + cream plaster upper wall)
     for side in (-1.0, 1.0):
