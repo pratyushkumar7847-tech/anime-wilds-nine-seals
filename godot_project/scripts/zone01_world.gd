@@ -799,6 +799,8 @@ func get_futon_world_pos(bid: String) -> Variant:
 
 func _update_futon_proximity() -> void:
 	var active_bid := get_active_inside_building_id()
+	if player != null:
+		player.set_indoors(not active_bid.is_empty())
 	if active_bid.is_empty() or player == null:
 		hud.set_sleep_button_visible(false, _is_night)
 		return

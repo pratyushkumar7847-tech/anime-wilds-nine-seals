@@ -806,13 +806,13 @@ def build_live_interior_tavern(col, mats, parent, gz=0.60, uz=4.95):
     bm_tatami, bm_futon, bm_blossom = bmesh.new(), bmesh.new(), bmesh.new()
     bm_glow, bm_blue, bm_red, bm_gold = bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new()
 
-    # 1F Left Bar Counter, 4 round stools, back shelving, jars & 3 Noren curtains (clear of Flight 1 & 2 stairs!)
-    add_box(bm_dark, (-3.85, -1.05, gz + 0.54), (0.95, 5.4, 1.12))
-    add_box(bm_wood, (-3.85, -1.05, gz + 1.16), (1.15, 5.6, 0.10))
-    add_box(bm_dark, (-5.90, -1.05, gz + 1.22), (0.75, 5.4, 2.40))
-    for sy in (-2.95, -1.75, -0.55, 0.65):
+    # 1F Left Bar Counter, 4 round stools, back shelving & jars (kept South Y <= -1.05 so Flight 2 stairs are 100% clear!)
+    add_box(bm_dark, (-3.85, -2.55, gz + 0.54), (0.95, 2.8, 1.12))
+    add_box(bm_wood, (-3.85, -2.55, gz + 1.16), (1.15, 3.0, 0.10))
+    add_box(bm_dark, (-5.95, -2.55, gz + 1.10), (0.65, 2.8, 2.20))
+    for sy in (-3.45, -2.80, -2.15, -1.50):
         add_cylinder(bm_wood, (-2.80, sy, gz - 0.01), (-2.80, sy, gz + 0.68), 0.15, 0.22, 8)
-        add_ceramic_jar(bm_dark, (-5.60, sy, gz + 1.35), scale=0.60)
+        add_ceramic_jar(bm_dark, (-5.75, sy, gz + 1.22), scale=0.55)
     for idx, ny in enumerate((-2.95, -1.75)):
         bm_t = bm_blue if idx == 0 else bm_red
         add_box(bm_t, (-3.85, ny, gz + 2.55), (0.08, 1.15, 0.88))
@@ -927,7 +927,6 @@ def build_live_interior_mansion_and_dojo(
     add_box(bm_dark, (mx, my + 4.15, gz + 0.85), (1.2, 1.0, 0.7))
     add_box(bm_dark, (mx, my + 4.60, gz + 1.65), (1.2, 0.18, 1.5))
     add_box(bm_gold, (mx, my + 4.55, gz + 2.20), (0.85, 0.12, 0.45))
-    add_curved_roof_shell(bm_roof, (mx, my + 4.35), gz + 3.10, 4.6, 1.8, 0.85, 0.3, 0.10, 8, 5, 0.20, 0.12)
     add_box(bm_red, (mx, my + 5.35, gz + 2.1), (2.0, 0.08, 2.4))
     add_box(bm_gold, (mx, my + 5.30, gz + 2.1), (1.2, 0.06, 1.7))
 

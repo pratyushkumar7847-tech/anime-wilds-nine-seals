@@ -19,7 +19,7 @@ signal stair_climb_mode_changed(climbing: bool)
 
 const HERO_MODEL_PATH := "res://assets/characters/hero_sakura_player.glb"
 const CLOTH_SHADER_PATH := "res://shaders/hero_dynamic_cloth.gdshader"
-const STAND_PIVOT_Y := 1.82
+const STAND_PIVOT_Y := 1.52
 const SIT_PIVOT_Y := 1.24
 const LOOPING_ANIMS := ["Idle", "Walk", "Run", "Sit", "Climb", "ClimbDown", "ClimbIdle"]
 const STAIR_DETECT_RADIUS := 2.2
@@ -32,7 +32,8 @@ var touch_sprint: bool = false
 var is_sitting: bool = false
 var _cam_touch_idx: int = -1
 var _yaw: float = 0.0
-var _pitch: float = -0.32
+var _pitch: float = -0.16
+var _indoors: bool = false
 var _last_safe_pos: Vector3 = Vector3(-24.0, 2.25, 0.0)
 var _anim_player: AnimationPlayer = null
 var _cloth_physics: Skeleton3D = null
@@ -69,6 +70,8 @@ func _ready() -> void:
 	cam_pivot.top_level = true
 	cam_pivot.global_position = Vector3(global_position.x, _cam_y_smoothed, global_position.z)
 	spring_arm.add_excluded_object(get_rid())
+	spring_arm.margin = 0.32
+	spring_arm.spring_length = 4.6
 	_setup_character_visual()
 
 
@@ -164,10 +167,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			_cam_touch_idx = -1
 	elif event is InputEventScreenDrag and event.index == _cam_touch_idx:
 		_yaw -= event.relative.x * cam_sensitivity
-		_pitch = clamp(_pitch - event.relative.y * cam_sensitivity, -1.05, 0.35)
+		_pitch = clamp(_pitch - event.relative.y * cam_sensitivity, -0.36 if _indoors else -0.85, 0.28 if _indoors else 0.35)
 	elif event is InputEventMouseMotion and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT):
 		_yaw -= event.relative.x * cam_sensitivity
-		_pitch = clamp(_pitch - event.relative.y * cam_sensitivity, -1.05, 0.35)
+		_pitch = clamp(_pitch - event.relative.y * cam_sensitivity, -0.36 if _indoors else -0.85, 0.28 if _indoors else 0.35)
 	elif event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_C:
 		toggle_sit()
 
@@ -367,6 +370,10 @@ func _apply_visual_glide(delta: float) -> void:
 	visual_root.scale = Vector3.ONE
 
 
+func set_indoors(flag: bool) -> void:
+	_indoors = flag
+
+
 func _update_camera_follow(delta: float, target_pivot_y: float) -> void:
 	var target_y := global_position.y + target_pivot_y
 	_cam_y_smoothed = lerpf(_cam_y_smoothed, target_y, 1.0 - exp(-6.0 * delta))
@@ -374,7 +381,13 @@ func _update_camera_follow(delta: float, target_pivot_y: float) -> void:
 	var cam_x := lerpf(cam_pivot.global_position.x, global_position.x, horiz_t)
 	var cam_z := lerpf(cam_pivot.global_position.z, global_position.z, horiz_t)
 	cam_pivot.global_position = Vector3(cam_x, _cam_y_smoothed, cam_z)
-	cam_pivot.rotation = Vector3(clampf(_pitch + _stair_cam_pitch_offset, -1.05, 0.42), _yaw, 0.0)
+	var min_p := -0.36 if _indoors else -0.85
+	var max_p := 0.28 if _indoors else 0.42
+	_pitch = clampf(_pitch, min_p, max_p)
+	cam_pivot.rotation = Vector3(clampf(_pitch + _stair_cam_pitch_offset, min_p, max_p), _yaw, 0.0)
+	if spring_arm != null:
+		var target_arm := 2.65 if _indoors else 4.60
+		spring_arm.spring_length = lerpf(spring_arm.spring_length, target_arm, 1.0 - exp(-7.0 * delta))
 
 
 func _physics_process(delta: float) -> void:

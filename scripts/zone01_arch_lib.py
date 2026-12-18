@@ -1582,9 +1582,14 @@ def build_sect_mansion_compound(col, mats, location=(0, 0, 0), rot_z_deg=0.0):
     # Lower Tier Curved Roof (21.8m x 16.0m, cutout inside upper story [-5.0..+8.0] x [2.3..10.7]) + Front Kara-hafu + Shimenawa
     r1z = gz + 4.15
     add_curved_roof_shell(
-        bm_roof, (mx, my), r1z, 21.8, 16.0, 2.9, 13.0, 0.18, 16, 10, 0.82, 0.45,
-        cutout_rect=(-5.0, 8.0, 2.3, 10.7),
+        bm_roof, (mx, my), r1z + 0.22, 21.8, 16.0, 2.9, 13.0, 0.18, 16, 10, 0.82, 0.18,
+        cutout_rect=(-6.6, 9.6, 0.8, 12.2),
     )
+    # Seal 1.65m transition skirt between 1F ceiling (gz+4.10) and 2F floor (u2z=8.90)
+    for sx_s in (-5.10, 8.10):
+        add_box(bm_plaster, (sx_s, my, gz + 4.98), (0.22, 8.80, 1.85))
+    for sy_s in (2.20, 10.80):
+        add_box(bm_plaster, (1.50, sy_s, gz + 4.98), (13.40, 0.22, 1.85))
     add_curved_roof_shell(bm_roof, (mx, my - 7.3), gz + 3.6, 6.4, 3.5, 1.95, 0.3, 0.14, 10, 6, 0.40, 0.22)
     add_box(bm_gold, (mx, my - 8.7, gz + 4.45), (2.3, 0.16, 0.50))
     add_shimenawa_rope(bm_rope, bm_shide, (mx - 1.95, my - 6.65, gz + 3.22), (mx + 1.95, my - 6.65, gz + 3.22), sag=0.22, max_r=0.14)
@@ -1854,30 +1859,30 @@ def build_village_house(
         uh = VILLAGE_HOUSE_2F_HEIGHT
         # Stairwell footprint (authored pre-plan-scale): wider opening + deep top landing.
         # Stair starts flush at gz and ends exactly at stairwell north edge Y=1.80 (top flush at uz).
-        st_x, st_w = 2.25, 1.60
+        st_x, st_w = 2.72, 1.60
         st_y0, st_run = -2.10, 3.90
         st_y1 = st_y0 + st_run  # 1.80
-        open_x0, open_x1 = 1.40, 3.10
+        open_x0, open_x1 = 1.85, 3.55
         open_y0, open_y1 = -2.20, st_y1
 
-        # 1F ceiling / 2F floor slab (top flush at uz=3.65) with widened stairwell cutout
-        add_box(bm_wood, (-1.125, 0.0, uz - 0.07), (5.05, 6.20, 0.14))  # west of opening X[-3.65..1.40]
-        add_box(bm_wood, (3.375, 0.0, uz - 0.07), (0.55, 6.20, 0.14))   # east strip X[3.10..3.65]
-        add_box(bm_wood, (2.25, -2.65, uz - 0.07), (1.70, 0.90, 0.14))  # south lip Y[-3.10..-2.20]
-        add_box(bm_wood, (2.25, 2.45, uz - 0.07), (1.70, 1.30, 0.14))   # spacious north top landing Y[1.80..3.10]
+        # 1F ceiling / 2F floor slab flush to East wall (zero narrow side gap)
+        add_box(bm_wood, (-0.90, 0.0, uz - 0.07), (5.50, 6.20, 0.14))
+        add_box(bm_wood, (3.60, 0.0, uz - 0.07), (0.12, 6.20, 0.14))
+        add_box(bm_wood, (2.70, -2.65, uz - 0.07), (1.70, 0.90, 0.14))
+        add_box(bm_wood, (2.70, 2.45, uz - 0.07), (1.70, 1.30, 0.14))
 
-        # Walkable wooden staircase from 1F (gz=0.50) to 2F (uz) + flush RampCol + handrail
+        # Walkable wooden staircase flush along East wall + RampCol + handrail
         add_stairs(bm_wood, (st_x, st_y0, gz), st_w, st_run, gh, 12, direction="+Y", bm_ramp=bm_ramp, ramp_flush=True)
         rail_len = math.hypot(st_run, gh)
         rail_ang = math.atan2(gh, st_run)
-        add_box(bm_dark, (1.55, st_y0, gz + 0.46), (0.11, 0.11, 0.92))
-        add_box(bm_dark, (1.55, 0.5 * (st_y0 + st_y1), gz + gh * 0.5 + 0.88), (0.09, rail_len, 0.09), (rail_ang, 0.0, 0.0))
+        add_box(bm_dark, (1.92, st_y0, gz + 0.46), (0.11, 0.11, 0.92))
+        add_box(bm_dark, (1.92, 0.5 * (st_y0 + st_y1), gz + gh * 0.5 + 0.88), (0.09, rail_len, 0.09), (rail_ang, 0.0, 0.0))
         for sy_p, sz_p in [
             (st_y0 + st_run * 0.33, gz + gh * 0.33),
             (st_y0 + st_run * 0.66, gz + gh * 0.66),
             (st_y1 - 0.05, uz),
         ]:
-            add_box(bm_dark, (1.55, sy_p, sz_p + 0.44), (0.09, 0.09, 0.88))
+            add_box(bm_dark, (1.92, sy_p, sz_p + 0.44), (0.09, 0.09, 0.88))
 
         # 2F stairwell guard railings on open drop edges ONLY (North landing Y>=+1.80 left 100% OPEN!)
         add_box(bm_dark, (open_x0, 0.5 * (open_y0 + open_y1), uz + 0.84), (0.10, open_y1 - open_y0, 0.09))
@@ -1889,12 +1894,12 @@ def build_village_house(
             add_box(bm_dark, (rx, ry, uz + 0.42), (0.09, 0.09, 0.84))
 
         # Hollow 2F walls (X[-3.10..+3.10], Y[-2.80..+3.00], height uh)
-        # Back (+Y = +3.00) & Side walls (X = +-3.10, with wide open shoji window on West wall -3.10)
-        add_box(bm_wood, (0.0, 3.00, uz + 0.42), (6.20, 0.18, 0.84))
-        add_box(bm_plaster, (0.0, 3.00, uz + 0.84 + (uh - 0.84) * 0.5), (6.20, 0.18, uh - 0.84))
-        # East wall (+3.10) solid wood lower + plaster upper
-        add_box(bm_wood, (3.10, 0.10, uz + 0.42), (0.18, 5.80, 0.84))
-        add_box(bm_plaster, (3.10, 0.10, uz + 0.84 + (uh - 0.84) * 0.5), (0.18, 5.80, uh - 0.84))
+        # Back (+Y = +3.00) & Side walls (X[-3.10..+3.55] flush with stairs)
+        add_box(bm_wood, (0.225, 3.00, uz + 0.42), (6.65, 0.18, 0.84))
+        add_box(bm_plaster, (0.225, 3.00, uz + 0.84 + (uh - 0.84) * 0.5), (6.65, 0.18, uh - 0.84))
+        # East wall (+3.55) flush over stairwell edge
+        add_box(bm_wood, (3.55, 0.10, uz + 0.42), (0.18, 5.80, 0.84))
+        add_box(bm_plaster, (3.55, 0.10, uz + 0.84 + (uh - 0.84) * 0.5), (0.18, 5.80, uh - 0.84))
         # West wall (-3.10) with wide-open shoji window bay Y[-1.0..+1.2], Z[uz+0.68..uz+2.05]
         add_box(bm_wood, (-3.10, -1.90, uz + 0.42), (0.18, 1.80, 0.84))
         add_box(bm_plaster, (-3.10, -1.90, uz + 0.84 + (uh - 0.84) * 0.5), (0.18, 1.80, uh - 0.84))
@@ -1909,9 +1914,10 @@ def build_village_house(
             add_box(bm_dark, (-3.10, sy_w, uz + 1.36), (0.08, 0.05, 1.34))
 
         # 2F Front wall (Y = -2.80): open sliding shoji doorway to balcony (variant 0) or wide open shoji window (variant 1)
-        for side in (-1.0, 1.0):
-            add_box(bm_wood, (side * 2.15, -2.80, uz + 0.42), (1.90, 0.18, 0.84))
-            add_box(bm_plaster, (side * 2.15, -2.80, uz + 0.84 + (uh - 0.84) * 0.5), (1.90, 0.18, uh - 0.84))
+        add_box(bm_wood, (-2.15, -2.80, uz + 0.42), (1.90, 0.18, 0.84))
+        add_box(bm_plaster, (-2.15, -2.80, uz + 0.84 + (uh - 0.84) * 0.5), (1.90, 0.18, uh - 0.84))
+        add_box(bm_wood, (2.375, -2.80, uz + 0.42), (2.35, 0.18, 0.84))
+        add_box(bm_plaster, (2.375, -2.80, uz + 0.84 + (uh - 0.84) * 0.5), (2.35, 0.18, uh - 0.84))
         if variant == 0:
             # Balcony deck flush at uz + perimeter railing + wide-open sliding shoji doorway (no blocking bars!)
             add_box(bm_wood, (0.0, -3.35, uz - 0.06), (6.4, 1.10, 0.12))
@@ -2101,7 +2107,7 @@ def build_tea_house_tavern(col, mats, location=(0, 0, 0), rot_z_deg=0.0):
         add_box(bm_dark, (bx, -5.7, gz + 0.20), (1.7, 0.50, 0.40))
 
     # Lower front eaves awning
-    add_curved_roof_shell(bm_roof, (0.0, -5.1), gz + 3.65, 14.8, 2.4, 0.72, 12.6, 0.14, 12, 5, 0.26, 0.12)
+    add_curved_roof_shell(bm_roof, (0.0, -5.50), gz + 3.65, 14.8, 1.6, 0.72, 12.6, 0.14, 12, 5, 0.26, 0.12)
 
     # --- Hollow Walkable Upper Story (2F at uz=4.95, X[-5.8..+5.8], Y[-3.9..+4.3], H=3.20 + wood ceiling slab!) ---
     uh_tav = 3.20
