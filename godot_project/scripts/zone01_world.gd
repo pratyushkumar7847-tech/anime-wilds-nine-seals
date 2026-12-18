@@ -57,6 +57,7 @@ func _ready() -> void:
 	_prepare_exterior_collisions_and_shaders()
 	_spawn_buildings_doors_windows_and_zones()
 	_spawn_ai_companion_and_door_marker()
+	_spawn_mansion_royal_lift()
 
 
 func _spawn_ai_companion_and_door_marker() -> void:
@@ -875,3 +876,13 @@ func _apply_time_of_day(night: bool) -> void:
 		env.adjustment_saturation = 1.14 if night else 1.24
 	_get_warm_lantern_mat().emission_energy_multiplier = 3.2 if night else 2.0
 	_update_futon_proximity()
+
+
+func _spawn_mansion_royal_lift() -> void:
+	var mnode := _interior_roots.get("Sect_Council_Hall", null) as Node3D
+	if mnode == null:
+		return
+	var lift := RoyalLift.new()
+	lift.name = "MansionRoyalLift"
+	mnode.add_child(lift)
+	lift.setup(player, Vector2(-89.25, -14.60))

@@ -1535,11 +1535,11 @@ def build_sect_mansion_compound(col, mats, location=(0, 0, 0), rot_z_deg=0.0):
 
     # Ground Story (16.6m x 11.8m, height 4.2m) with Open Walk-In Council Door, 2F Stairwell & Connected Dojo Gallery!
     gz = mz + 1.10
-    # 1F ceiling slab (Z=7.20) with West-side stairwell cutout X[-5.02..-3.30], Y[2.30..9.50]
-    add_box(bm_wood, (-5.86, my, gz + 4.10), (1.68, 11.6, 0.14))
-    add_box(bm_wood, (-4.16, 1.50, gz + 4.10), (1.72, 1.60, 0.14))
-    add_box(bm_wood, (-4.16, 10.90, gz + 4.10), (1.72, 2.80, 0.14))
-    add_box(bm_wood, (3.20, my, gz + 4.10), (13.00, 11.6, 0.14))
+    # 1F ceiling slab (Z=7.20) solid across hall, split ONLY around Royal Lift shaft X[5.55..7.65], Y[2.30..4.20]
+    add_box(bm_wood, (-0.575, my, gz + 4.10), (12.25, 11.6, 0.14))
+    add_box(bm_wood, (6.60, 1.50, gz + 4.10), (2.10, 1.60, 0.14))
+    add_box(bm_wood, (6.60, 8.25, gz + 4.10), (2.10, 8.10, 0.14))
+    add_box(bm_wood, (8.675, my, gz + 4.10), (2.05, 11.6, 0.14))
     # Front wall split left/right leaving 2.8m doorway open at (mx, my - 5.8) + openable window cutouts
     for side in (-1.0, 1.0):
         add_box(bm_plaster, (mx + side * 2.15, my - 5.8, gz + 2.1), (1.50, 0.22, 4.2))
@@ -1613,37 +1613,18 @@ def build_sect_mansion_compound(col, mats, location=(0, 0, 0), rot_z_deg=0.0):
     add_box(bm_gold, (mx, my - 8.7, gz + 4.45), (2.3, 0.16, 0.50))
     add_shimenawa_rope(bm_rope, bm_shide, (mx - 1.95, my - 6.65, gz + 3.22), (mx + 1.95, my - 6.65, gz + 3.22), sag=0.22, max_r=0.14)
 
-    # --- Walkable Straight Side-Wall Staircase from 1F (Z=3.10) to 2F (Z=8.90) along West side ---
-    # Starts right near front doorway line (Y=1.25) & rises +Y; open-riser Flight 2 keeps Dojo passage Y[6.8..9.6] 100% clear!
+    # --- Indoor staircase removed: 1F <-> 2F served by Royal Palace Lift (X[5.55..7.65], Y[2.30..4.20]) ---
     u2z = r1z + 1.65  # 8.90
-    add_stairs(bm_wood, (-4.20, 1.25, gz), 1.60, 3.55, 2.85, 11, direction="+Y", bm_ramp=bm_ramp, ramp_flush=True)
-    add_box(bm_wood, (-4.20, 5.45, gz + 2.75), (1.64, 1.30, 0.20))  # Mid-landing top at Z=5.95
-    add_box(bm_ramp, (-4.20, 5.45, gz + 2.81), (1.60, 1.26, 0.08))
-    for px, py in [(-4.94, 4.86), (-3.46, 4.86), (-4.94, 6.04), (-3.46, 6.04)]:
-        add_box(bm_dark, (px, py, gz + 1.37), (0.14, 0.14, 2.74))
-    add_stairs(bm_wood, (-4.20, 6.10, gz + 2.85), 1.60, 3.40, 2.95, 11, direction="+Y", bm_ramp=bm_ramp, ramp_flush=True, open_riser=True)
-    for sx_st in (-4.95, -3.45):
-        add_box(bm_dark, (sx_st, 7.80, gz + 4.18), (0.14, 4.45, 0.24), (0.715, 0.0, 0.0))
-    # Crimson railings along hall-facing East edge & lower West drop edge
-    add_connected_railing(bm_red, (-3.36, 1.30, gz), (-3.36, 4.80, gz + 2.85), 0.88, 5)
-    add_connected_railing(bm_red, (-3.36, 4.80, gz + 2.85), (-3.36, 6.10, gz + 2.85), 0.88, 2)
-    add_connected_railing(bm_red, (-3.36, 6.10, gz + 2.85), (-3.36, 9.50, u2z), 0.88, 5)
-    add_connected_railing(bm_red, (-5.04, 1.30, gz), (-5.04, 4.80, gz + 2.85), 0.88, 5)
-    add_connected_railing(bm_red, (-5.04, 4.80, gz + 2.85), (-5.04, 6.10, gz + 2.85), 0.88, 2)
 
     # --- Hollow Walkable Upper Story (2F at u2z=8.90, X[-5.1..+8.1], Y[2.2..10.8], H=3.30) ---
-    # 2F floor slabs flush at Z = u2z (8.90) with West-side stairwell cutout X[-5.02..-3.30], Y[2.30..9.50]
-    add_box(bm_wood, (-5.06, my, u2z - 0.07), (0.08, 8.6, 0.14))
-    add_box(bm_wood, (-4.16, 10.15, u2z - 0.07), (1.72, 1.30, 0.14))
-    add_box(bm_wood, (2.40, my, u2z - 0.07), (11.40, 8.6, 0.14))
+    # 2F floor slabs flush at Z = u2z (8.90), solid everywhere except Royal Lift shaft X[5.55..7.65], Y[2.30..4.20]
+    add_box(bm_wood, (0.225, my, u2z - 0.07), (10.65, 8.6, 0.14))
+    add_box(bm_wood, (6.60, 7.50, u2z - 0.07), (2.10, 6.60, 0.14))
+    add_box(bm_wood, (7.875, my, u2z - 0.07), (0.45, 8.6, 0.14))
     # 2F balcony decks flush at u2z
     add_box(bm_wood, (mx, my - 4.65, u2z - 0.07), (14.4, 0.80, 0.14))
     add_box(bm_wood, (mx - 6.90, my - 0.35, u2z - 0.07), (0.60, 9.3, 0.14))
     add_box(bm_wood, (mx + 6.90, my - 0.35, u2z - 0.07), (0.60, 9.3, 0.14))
-    # 2F stairwell guard railing along open East edge X=-3.30 ONLY (North landing Y=9.50 left 100% OPEN!)
-    add_box(bm_red, (-3.30, 5.90, u2z + 0.84), (0.11, 7.20, 0.10))
-    for ry in (2.35, 3.80, 5.25, 6.70, 8.15, 9.50):
-        add_box(bm_red, (-3.30, ry, u2z + 0.42), (0.11, 0.11, 0.84))
 
     # Hollow 2F Perimeter Walls (reach cleanly to ceiling u2z+3.60; zero sky gaps!)
     uh2 = 3.55
