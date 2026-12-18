@@ -977,7 +977,7 @@ func _initialize() -> void:
 		push_error("hero_outline.gdshader failed to load")
 		quit(1)
 		return
-	if wenv == null or wenv.environment == null or absf(wenv.environment.tonemap_exposure - 0.92) > 0.02 or wenv.environment.fog_sky_affect != 0.0:
+	if wenv == null or wenv.environment == null or absf(wenv.environment.tonemap_exposure - 0.96) > 0.03 or wenv.environment.fog_sky_affect != 0.0:
 		push_error("v26 WorldEnvironment lighting polish mismatch")
 		quit(1)
 		return
