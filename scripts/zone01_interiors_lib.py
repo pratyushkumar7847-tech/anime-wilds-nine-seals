@@ -915,7 +915,8 @@ def build_live_interior_mansion_and_dojo(
     add_stairs(bm_wood, (mx, my + 1.80, gz), 3.6, 0.70, 0.50, 2, direction="+Y", bm_ramp=bm_ramp, ramp_flush=True)
     for side in (-1.0, 1.0):
         add_box(bm_red, (mx + side * 2.9, my + 2.48, gz + 0.92), (2.2, 0.12, 0.10))
-        add_box(bm_red, (mx + side * 2.9, my + 2.48, gz + 0.70), (0.12, 0.12, 0.45))
+        for dx_p in (-1.04, 0.0, 1.04):
+            add_box(bm_red, (mx + side * 2.9 + dx_p, my + 2.48, gz + 0.71), (0.12, 0.12, 0.44))
         add_box(bm_dark, (mx + side * 1.15, my + 4.15, gz + 0.85), (0.75, 0.65, 0.68))  # Side tables
         add_box(bm_red, (mx + side * 1.8, my + 5.35, gz + 2.2), (0.70, 0.06, 1.85))     # Flanking banners
         add_box(bm_gold, (mx + side * 4.4, my + 4.6, gz + 1.35), (2.0, 0.10, 1.65), (0, 0, side * 0.20))

@@ -770,8 +770,8 @@ def add_ramp_wedge(bm, start_center, width, run_len, total_rise, direction="+Y",
         d = Vector((-1.0, 0.0, 0.0))
         side = Vector((0.0, 1.0, 0.0))
 
-    p_start = Vector((sx, sy, z0)) - d * lead_in
-    p_end_bot = Vector((sx, sy, z0)) + d * (run_len + end_overshoot)
+    p_start = Vector((sx, sy, start_top_z - 0.16)) - d * lead_in
+    p_end_bot = Vector((sx, sy, z1 - 0.16)) + d * (run_len + end_overshoot)
     p_end_top = Vector((sx, sy, z1)) + d * (run_len + end_overshoot)
     p_start_top = Vector((sx, sy, start_top_z)) - d * lead_in
 
@@ -792,6 +792,23 @@ def add_ramp_wedge(bm, start_center, width, run_len, total_rise, direction="+Y",
     bm.faces.new([v00, v01, v31, v30])
     bm.faces.new([v10, v20, v21, v11])
 
+
+
+
+def add_connected_railing(bm, p0, p1, rail_h=0.88, num_posts=4, r=0.055):
+    v0 = Vector(p0)
+    v1 = Vector(p1)
+    top0 = v0 + Vector((0.0, 0.0, rail_h))
+    top1 = v1 + Vector((0.0, 0.0, rail_h))
+    mid0 = v0 + Vector((0.0, 0.0, rail_h * 0.50))
+    mid1 = v1 + Vector((0.0, 0.0, rail_h * 0.50))
+    add_cylinder(bm, top0, top1, r, r, 8)
+    add_cylinder(bm, mid0, mid1, r * 0.72, r * 0.72, 8)
+    steps = max(2, num_posts)
+    for i in range(steps):
+        t = i / float(steps - 1)
+        b = v0.lerp(v1, t)
+        add_cylinder(bm, b - Vector((0.0, 0.0, 0.04)), b + Vector((0.0, 0.0, rail_h + 0.03)), r * 0.88, r * 0.88, 8)
 
 def add_stairs(bm, start_center, width, run_len, total_rise, num_steps, direction="+Y", bm_ramp=None, ramp_flush=False, open_riser=False):
     step_d = run_len / num_steps
@@ -1591,7 +1608,7 @@ def build_sect_mansion_compound(col, mats, location=(0, 0, 0), rot_z_deg=0.0):
         add_box(bm_plaster, (sx_s, my, gz + 4.98), (0.22, 8.80, 1.85))
     for sy_s in (2.20, 10.80):
         add_box(bm_plaster, (1.50, sy_s, gz + 4.98), (13.40, 0.22, 1.85))
-    add_curved_roof_shell(bm_roof, (mx, my - 7.3), gz + 3.6, 6.4, 3.5, 1.95, 0.3, 0.14, 10, 6, 0.40, 0.22)
+    add_curved_roof_shell(bm_roof, (mx, my - 7.75), gz + 3.6, 6.4, 3.1, 1.95, 0.3, 0.14, 10, 6, 0.40, 0.22)
     add_box(bm_gold, (mx, my - 8.7, gz + 4.45), (2.3, 0.16, 0.50))
     add_shimenawa_rope(bm_rope, bm_shide, (mx - 1.95, my - 6.65, gz + 3.22), (mx + 1.95, my - 6.65, gz + 3.22), sag=0.22, max_r=0.14)
 
@@ -1604,17 +1621,11 @@ def build_sect_mansion_compound(col, mats, location=(0, 0, 0), rot_z_deg=0.0):
     add_stairs(bm_wood, (-2.8, 8.15, gz + 2.90), 1.8, 4.25, 2.90, 11, direction="+X", bm_ramp=bm_ramp, ramp_flush=True, open_riser=True)
     for sy_st in (7.30, 9.00):
         add_box(bm_dark, (-0.675, sy_st, gz + 4.18), (5.15, 0.14, 0.24), (0.0, -0.599, 0.0))
-    # Stair guard handrails (open edges only; NEVER across bottom entrance or 2F landing!)
-    add_box(bm_red, (-2.85, 5.1, gz + 2.32), (0.10, 4.3, 0.10), (0.60, 0.0, 0.0))
-    add_box(bm_red, (-3.8, 9.05, gz + 3.68), (2.0, 0.10, 0.10))
-    add_box(bm_red, (-4.75, 8.15, gz + 3.68), (0.10, 1.8, 0.10))
-    for rx, ry, rz_b in [(-2.85, 3.1, gz), (-2.85, 5.1, gz + 1.45), (-2.85, 7.2, gz + 2.90), (-4.75, 7.3, gz + 2.90), (-4.75, 9.0, gz + 2.90)]:
-        add_box(bm_red, (rx, ry, rz_b + 0.44), (0.11, 0.11, 0.88))
+    add_connected_railing(bm_red, (-2.85, 3.05, gz), (-2.85, 7.25, gz + 2.90), 0.88, 5)
+    add_connected_railing(bm_red, (-4.75, 7.25, gz + 2.90), (-4.75, 9.05, gz + 2.90), 0.88, 3)
+    add_connected_railing(bm_red, (-4.75, 9.05, gz + 2.90), (-2.80, 9.05, gz + 2.90), 0.88, 3)
     for sy_rail in (7.28, 9.02):
-        add_box(bm_red, (-0.7, sy_rail, gz + 5.20), (4.3, 0.10, 0.10), (0.0, -0.60, 0.0))
-        add_box(bm_red, (-2.7, sy_rail, gz + 3.34), (0.11, 0.11, 0.88))
-        add_box(bm_red, (-0.7, sy_rail, gz + 4.79), (0.11, 0.11, 0.88))
-        add_box(bm_red, (1.3, sy_rail, u2z + 0.44), (0.11, 0.11, 0.88))
+        add_connected_railing(bm_red, (-2.80, sy_rail, gz + 2.90), (1.45, sy_rail, u2z), 0.88, 5)
 
     # --- Hollow Walkable Upper Story (2F at u2z=8.90, X[-5.1..+8.1], Y[2.2..10.8], H=3.30) ---
     # 2F floor slabs flush at Z = u2z (8.90) with stairwell cutout X[-4.9..+1.45], Y[4.2..9.2]
@@ -1697,7 +1708,7 @@ def build_sect_mansion_compound(col, mats, location=(0, 0, 0), rot_z_deg=0.0):
     for gy in (6.7, 9.7):
         add_box(bm_plaster, (-7.15, gy, cz + 2.45), (1.4, 0.22, 4.3))
     add_box(bm_plaster, (-7.15, 8.2, cz + 4.05), (1.4, 3.2, 0.70))
-    add_box(bm_roof, (-7.15, 8.2, cz + 4.55), (2.2, 4.4, 0.28))
+    add_box(bm_roof, (-7.18, 8.2, cz + 4.55), (0.92, 4.4, 0.28))
     # Perimeter walls with open passage to Council Hall (Y[6.8..9.6]) + openable west window bays
     # West wall (dx - 3.9) with 2 openable window cutouts at dy +- 2.4
     add_box(bm_plaster, (dx - 3.9, dy - 4.9, cz + 2.55), (0.22, 2.2, 3.90))
@@ -1714,7 +1725,7 @@ def build_sect_mansion_compound(col, mats, location=(0, 0, 0), rot_z_deg=0.0):
     add_box(bm_plaster, (dx + 3.9, 8.2, cz + 4.05), (0.22, 2.8, 0.70))
     for py in (-5.8, -2.25, 0.65, 5.8):
         add_box(bm_dark, (dx + 3.9, dy + py, cz + 2.55), (0.24, 0.24, 3.90))
-    add_curved_roof_shell(bm_roof, (dx, dy), cz + 4.50, 10.6, 14.6, 2.9, 1.0, 0.16, 12, 10, 0.56, 0.30)
+    add_curved_roof_shell(bm_roof, (dx - 0.45, dy), cz + 4.50, 9.2, 14.6, 2.9, 1.0, 0.16, 12, 10, 0.56, 0.30)
 
     finish_bmesh(bm_stone, "Mansion_Stone_Plinth_Gate", col, parent=root, mat=mats["stone"])
     finish_bmesh(bm_wood, "Mansion_Wood_Decks", col, parent=root, mat=mats["wood"])
@@ -2058,22 +2069,18 @@ def build_tea_house_tavern(col, mats, location=(0, 0, 0), rot_z_deg=0.0):
 
     # Walkable 2-flight Staircase from 1F (gz=0.60) to 2F (uz=4.95) + flush RampCols
     # Flight 1 ends at X=-4.30 where the mid-landing begins (zero overlap/lip), Flight 2 starts flush on landing.
-    add_stairs(bm_wood, (-1.2, 3.35, gz), 1.50, 3.10, 2.25, 10, direction="-X", bm_ramp=bm_ramp, ramp_flush=False, open_riser=True)
-    add_box(bm_wood, (-5.025, 3.25, gz + 2.15), (1.60, 1.90, 0.20))
-    add_box(bm_ramp, (-5.025, 3.25, gz + 2.21), (1.60, 1.90, 0.08))
-    for px, py in [(-5.72, 2.38), (-4.32, 2.38), (-5.72, 4.12), (-4.32, 4.12)]:
+    add_stairs(bm_wood, (-1.2, 3.35, gz), 1.50, 3.10, 2.25, 10, direction="-X", bm_ramp=bm_ramp, ramp_flush=True, open_riser=True)
+    add_box(bm_wood, (-5.025, 3.25, gz + 2.15), (1.50, 1.85, 0.20))
+    add_box(bm_ramp, (-5.025, 3.25, gz + 2.21), (1.46, 1.80, 0.08))
+    for px, py in [(-5.70, 2.40), (-4.32, 2.40), (-5.70, 4.10), (-4.32, 4.10)]:
         add_box(bm_dark, (px, py, gz + 1.07), (0.14, 0.14, 2.14))
-    add_stairs(bm_wood, (-5.0, 2.35, gz + 2.25), 1.50, 3.05, 2.10, 10, direction="-Y", bm_ramp=bm_ramp, ramp_flush=False, open_riser=True)
+    add_stairs(bm_wood, (-5.0, 2.35, gz + 2.25), 1.50, 3.05, 2.10, 10, direction="-Y", bm_ramp=bm_ramp, ramp_flush=True, open_riser=True)
     for sy_st in (2.64, 4.06):
         add_box(bm_dark, (-2.75, sy_st, gz + 0.98), (3.85, 0.12, 0.22), (0.0, 0.628, 0.0))
     for sx_st in (-5.70, -4.30):
         add_box(bm_dark, (sx_st, 0.825, gz + 3.18), (0.12, 3.72, 0.22), (-0.603, 0.0, 0.0))
-    # Stair handrails along open sides (South of Flight 1, East of Flight 2; 2F South landing Y=-0.70 left 100% OPEN!)
-    add_box(bm_dark, (-2.75, 2.55, gz + 2.005), (3.83, 0.10, 0.09), (0.0, 0.628, 0.0))
-    add_box(bm_dark, (-1.25, 2.55, gz + 0.46), (0.10, 0.10, 0.92))
-    add_box(bm_dark, (-2.75, 2.55, gz + 1.565), (0.10, 0.10, 0.88))
-    add_box(bm_dark, (-4.25, 2.55, gz + 2.65), (0.10, 0.10, 0.88))
-    add_box(bm_dark, (-4.18, 0.825, gz + 4.18), (0.10, 3.70, 0.09), (-0.603, 0.0, 0.0))
+    add_connected_railing(bm_dark, (-1.22, 2.58, gz), (-4.22, 2.58, gz + 2.25), 0.88, 4)
+    add_connected_railing(bm_dark, (-4.22, 2.35, gz + 2.25), (-4.22, -0.70, uz), 0.88, 4)
 
     # Back (+Y) wall with wide openable rear vista bay [-2.6..+2.6] (wood wainscot + cream plaster upper wall)
     for side in (-1.0, 1.0):
