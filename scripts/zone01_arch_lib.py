@@ -1792,31 +1792,33 @@ def build_village_house(
     # Ground wood floor flush at Z = gz (0.50)
     add_box(bm_wood, (0.0, 0.0, gz - 0.04), (7.3, 6.2, 0.08))
 
-    # Front wall (-3.10): wood wainscot (0.80m) + cream plaster upper (gh-0.80); wide doorway [-2.25..-0.15] & front window [0.85..2.75]
+    # Front wall (-3.10): doorway [-2.25..-0.15] & compact front window [1.10..2.50] (1.40 x 1.05m)
     add_box(bm_wood, (-2.95, -3.10, gz + 0.40), (1.40, 0.22, 0.80))
     add_box(bm_plaster, (-2.95, -3.10, gz + 0.80 + (gh - 0.80) * 0.5), (1.40, 0.22, gh - 0.80))
     add_box(bm_plaster, (-1.20, -3.10, gz + 2.825), (2.10, 0.22, 0.65))
-    add_box(bm_wood, (0.35, -3.10, gz + 0.40), (1.00, 0.22, 0.80))
-    add_box(bm_plaster, (0.35, -3.10, gz + 0.80 + (gh - 0.80) * 0.5), (1.00, 0.22, gh - 0.80))
-    add_box(bm_wood, (1.80, -3.10, gz + 0.36), (1.90, 0.22, 0.72))
-    add_box(bm_plaster, (1.80, -3.10, gz + 2.60), (1.90, 0.22, 1.10))
-    add_box(bm_wood, (3.20, -3.10, gz + 0.40), (0.90, 0.22, 0.80))
-    add_box(bm_plaster, (3.20, -3.10, gz + 0.80 + (gh - 0.80) * 0.5), (0.90, 0.22, gh - 0.80))
-    # Back wall (+3.10): openable rear window bay at [-2.75..-0.85] & solid wall [-0.85..+3.65] behind shelf/oshiire
-    add_box(bm_wood, (-3.20, 3.10, gz + 0.40), (0.90, 0.22, 0.80))
-    add_box(bm_plaster, (-3.20, 3.10, gz + 0.80 + (gh - 0.80) * 0.5), (0.90, 0.22, gh - 0.80))
-    add_box(bm_wood, (-1.80, 3.10, gz + 0.36), (1.90, 0.22, 0.72))
-    add_box(bm_plaster, (-1.80, 3.10, gz + 2.65), (1.90, 0.22, 1.00))
-    add_box(bm_wood, (1.40, 3.10, gz + 0.40), (4.50, 0.22, 0.80))
-    add_box(bm_plaster, (1.40, 3.10, gz + 0.80 + (gh - 0.80) * 0.5), (4.50, 0.22, gh - 0.80))
-    # Left & Right walls (+-3.65) with openable side window bays [-1.40..+1.40]
-    for sx in (-3.65, 3.65):
-        add_box(bm_wood, (sx, -2.25, gz + 0.40), (0.22, 1.70, 0.80))
-        add_box(bm_plaster, (sx, -2.25, gz + 0.80 + (gh - 0.80) * 0.5), (0.22, 1.70, gh - 0.80))
-        add_box(bm_wood, (sx, 2.25, gz + 0.40), (0.22, 1.70, 0.80))
-        add_box(bm_plaster, (sx, 2.25, gz + 0.80 + (gh - 0.80) * 0.5), (0.22, 1.70, gh - 0.80))
-        add_box(bm_wood, (sx, 0.0, gz + 0.39), (0.22, 2.80, 0.78))
-        add_box(bm_plaster, (sx, 0.0, gz + 2.615), (0.22, 2.80, 1.07))
+    add_box(bm_wood, (0.475, -3.10, gz + 0.40), (1.25, 0.22, 0.80))
+    add_box(bm_plaster, (0.475, -3.10, gz + 0.80 + (gh - 0.80) * 0.5), (1.25, 0.22, gh - 0.80))
+    add_box(bm_wood, (1.80, -3.10, gz + 0.475), (1.40, 0.22, 0.95))
+    add_box(bm_plaster, (1.80, -3.10, gz + 2.575), (1.40, 0.22, 1.15))
+    add_box(bm_wood, (3.075, -3.10, gz + 0.40), (1.15, 0.22, 0.80))
+    add_box(bm_plaster, (3.075, -3.10, gz + 0.80 + (gh - 0.80) * 0.5), (1.15, 0.22, gh - 0.80))
+    # Back wall (+3.10): compact rear window [-2.50..-1.10] (1.40 x 1.05m) & solid wall [-1.10..+3.65]
+    add_box(bm_wood, (-3.075, 3.10, gz + 0.40), (1.15, 0.22, 0.80))
+    add_box(bm_plaster, (-3.075, 3.10, gz + 0.80 + (gh - 0.80) * 0.5), (1.15, 0.22, gh - 0.80))
+    add_box(bm_wood, (-1.80, 3.10, gz + 0.475), (1.40, 0.22, 0.95))
+    add_box(bm_plaster, (-1.80, 3.10, gz + 2.575), (1.40, 0.22, 1.15))
+    add_box(bm_wood, (1.275, 3.10, gz + 0.40), (4.75, 0.22, 0.80))
+    add_box(bm_plaster, (1.275, 3.10, gz + 0.80 + (gh - 0.80) * 0.5), (4.75, 0.22, gh - 0.80))
+    # West wall (-3.65): compact side window [-0.85..+0.85] (1.70 x 1.05m)
+    add_box(bm_wood, (-3.65, -1.975, gz + 0.40), (0.22, 2.25, 0.80))
+    add_box(bm_plaster, (-3.65, -1.975, gz + 0.80 + (gh - 0.80) * 0.5), (0.22, 2.25, gh - 0.80))
+    add_box(bm_wood, (-3.65, 1.975, gz + 0.40), (0.22, 2.25, 0.80))
+    add_box(bm_plaster, (-3.65, 1.975, gz + 0.80 + (gh - 0.80) * 0.5), (0.22, 2.25, gh - 0.80))
+    add_box(bm_wood, (-3.65, 0.0, gz + 0.475), (0.22, 1.70, 0.95))
+    add_box(bm_plaster, (-3.65, 0.0, gz + 2.575), (0.22, 1.70, 1.15))
+    # East wall (+3.65): 100% SOLID wall behind staircase (no blocked window!)
+    add_box(bm_wood, (3.65, 0.0, gz + 0.40), (0.22, 6.20, 0.80))
+    add_box(bm_plaster, (3.65, 0.0, gz + 0.80 + (gh - 0.80) * 0.5), (0.22, 6.20, gh - 0.80))
 
     # Wide-open sliding shoji doorway (leaves slid 92% open to sides in Blender; Godot replaces with DoorPortal)
     bm_pf, bm_pp, bm_pg = bmesh.new(), bmesh.new(), bmesh.new()
@@ -1845,9 +1847,11 @@ def build_village_house(
         add_box(bm_dark, (rx, 3.12, gz + 0.82), (rw, 0.24, 0.10))
     for px in (-3.65, 3.65):
         add_box(bm_dark, (px, 0, gz + gh - 0.15), (0.24, 6.4, 0.18))
-        # Side horizontal mid-rail ONLY on solid wall segments (never crossing side windows [-1.40..1.40])
-        for ry, rd in [(-2.25, 1.68), (2.25, 1.68)]:
-            add_box(bm_dark, (px, ry, gz + 0.82), (0.24, rd, 0.10))
+        if px > 0:
+            add_box(bm_dark, (px, 0.0, gz + 0.82), (0.24, 6.20, 0.10))
+        else:
+            for ry, rd in [(-1.975, 2.23), (1.975, 2.23)]:
+                add_box(bm_dark, (px, ry, gz + 0.82), (0.24, rd, 0.10))
 
     # Lower hisashi eaves + curved entry canopy hood + hanging lantern + timber signboard
     add_box(bm_roof, (0.0, -3.75, gz + 2.75), (8.4, 1.50, 0.15), (0.34, 0, 0))

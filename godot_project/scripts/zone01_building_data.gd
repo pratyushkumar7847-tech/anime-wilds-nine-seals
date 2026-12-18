@@ -56,10 +56,9 @@ const BUILDINGS := [
 		"interior_node": "Interior_Hero_Home",
 		"door": {"pos": Vector3(-21.404, 2.150, 11.892), "rot_y": 90.00, "w": 2.436, "h": 2.500, "style": "shoji"},
 		"windows": [
-			{"pos": Vector3(-21.404, 2.870, 8.412), "rot_y": 90.00, "w": 2.204, "h": 1.330, "style": "shoji"},
-			{"pos": Vector3(-28.596, 2.870, 12.588), "rot_y": 270.00, "w": 2.204, "h": 1.430, "style": "shoji"},
-			{"pos": Vector3(-25.000, 2.930, 14.734), "rot_y": 0.00, "w": 3.248, "h": 1.300, "style": "shoji"},
-			{"pos": Vector3(-25.000, 2.930, 6.266), "rot_y": 180.00, "w": 3.248, "h": 1.300, "style": "shoji"},
+			{"pos": Vector3(-21.404, 3.100, 8.412), "rot_y": 90.00, "w": 1.624, "h": 1.050, "style": "shoji"},
+			{"pos": Vector3(-28.596, 3.100, 12.588), "rot_y": 270.00, "w": 1.624, "h": 1.050, "style": "shoji"},
+			{"pos": Vector3(-25.000, 3.100, 14.734), "rot_y": 0.00, "w": 1.972, "h": 1.050, "style": "shoji"},
 		],
 		"boxes": [
 			{"pos": Vector3(-24.768, 5.250, 10.500), "rot_y": 90.00, "size": Vector3(8.120, 6.600, 7.424)},
@@ -70,10 +69,9 @@ const BUILDINGS := [
 		"interior_node": "Interior_Village_House_02",
 		"door": {"pos": Vector3(-21.677, 2.130, 26.132), "rot_y": 85.00, "w": 2.339, "h": 2.400, "style": "shoji"},
 		"windows": [
-			{"pos": Vector3(-21.386, 2.821, 22.804), "rot_y": 85.00, "w": 2.116, "h": 1.277, "style": "shoji"},
-			{"pos": Vector3(-28.614, 2.821, 26.196), "rot_y": 265.00, "w": 2.116, "h": 1.373, "style": "shoji"},
-			{"pos": Vector3(-25.354, 2.879, 28.549), "rot_y": -5.00, "w": 3.118, "h": 1.248, "style": "shoji"},
-			{"pos": Vector3(-24.646, 2.879, 20.451), "rot_y": 175.00, "w": 3.118, "h": 1.248, "style": "shoji"},
+			{"pos": Vector3(-21.386, 3.042, 22.804), "rot_y": 85.00, "w": 1.559, "h": 1.008, "style": "shoji"},
+			{"pos": Vector3(-28.614, 3.042, 26.196), "rot_y": 265.00, "w": 1.559, "h": 1.008, "style": "shoji"},
+			{"pos": Vector3(-25.354, 3.042, 28.549), "rot_y": -5.00, "w": 1.893, "h": 1.008, "style": "shoji"},
 		],
 		"boxes": [
 			{"pos": Vector3(-24.778, 5.106, 24.519), "rot_y": 85.00, "size": Vector3(7.795, 6.336, 7.127)},
@@ -84,10 +82,9 @@ const BUILDINGS := [
 		"interior_node": "Interior_Village_House_03",
 		"door": {"pos": Vector3(-39.392, 3.000, -25.904), "rot_y": 0.00, "w": 2.436, "h": 2.500, "style": "shoji"},
 		"windows": [
-			{"pos": Vector3(-35.912, 3.720, -25.904), "rot_y": 0.00, "w": 2.204, "h": 1.330, "style": "shoji"},
-			{"pos": Vector3(-40.088, 3.720, -33.096), "rot_y": 180.00, "w": 2.204, "h": 1.430, "style": "shoji"},
-			{"pos": Vector3(-42.234, 3.780, -29.500), "rot_y": -90.00, "w": 3.248, "h": 1.300, "style": "shoji"},
-			{"pos": Vector3(-33.766, 3.780, -29.500), "rot_y": 90.00, "w": 3.248, "h": 1.300, "style": "shoji"},
+			{"pos": Vector3(-35.912, 3.950, -25.904), "rot_y": 0.00, "w": 1.624, "h": 1.050, "style": "shoji"},
+			{"pos": Vector3(-40.088, 3.950, -33.096), "rot_y": 180.00, "w": 1.624, "h": 1.050, "style": "shoji"},
+			{"pos": Vector3(-42.234, 3.950, -29.500), "rot_y": -90.00, "w": 1.972, "h": 1.050, "style": "shoji"},
 		],
 		"boxes": [
 			{"pos": Vector3(-38.000, 6.100, -29.268), "rot_y": 0.00, "size": Vector3(8.120, 6.600, 7.424)},
@@ -98,10 +95,9 @@ const BUILDINGS := [
 		"interior_node": "Interior_Warrior_Dormitory",
 		"door": {"pos": Vector3(-52.462, 3.025, -24.224), "rot_y": 0.00, "w": 2.558, "h": 2.625, "style": "shoji"},
 		"windows": [
-			{"pos": Vector3(-48.808, 3.781, -24.224), "rot_y": 0.00, "w": 2.314, "h": 1.397, "style": "shoji"},
-			{"pos": Vector3(-53.192, 3.781, -31.776), "rot_y": 180.00, "w": 2.314, "h": 1.502, "style": "shoji"},
-			{"pos": Vector3(-55.446, 3.844, -28.000), "rot_y": -90.00, "w": 3.410, "h": 1.365, "style": "shoji"},
-			{"pos": Vector3(-46.554, 3.844, -28.000), "rot_y": 90.00, "w": 3.410, "h": 1.365, "style": "shoji"},
+			{"pos": Vector3(-48.808, 4.022, -24.224), "rot_y": 0.00, "w": 1.705, "h": 1.103, "style": "shoji"},
+			{"pos": Vector3(-53.192, 4.022, -31.776), "rot_y": 180.00, "w": 1.705, "h": 1.103, "style": "shoji"},
+			{"pos": Vector3(-55.446, 4.022, -28.000), "rot_y": -90.00, "w": 2.071, "h": 1.103, "style": "shoji"},
 		],
 		"boxes": [
 			{"pos": Vector3(-51.000, 6.280, -27.756), "rot_y": 0.00, "size": Vector3(8.526, 6.930, 7.795)},
@@ -112,10 +108,9 @@ const BUILDINGS := [
 		"interior_node": "Interior_Village_House_05",
 		"door": {"pos": Vector3(-58.084, 2.975, 80.822), "rot_y": 90.00, "w": 2.314, "h": 2.375, "style": "shoji"},
 		"windows": [
-			{"pos": Vector3(-58.084, 3.659, 77.516), "rot_y": 90.00, "w": 2.094, "h": 1.264, "style": "shoji"},
-			{"pos": Vector3(-64.916, 3.659, 81.484), "rot_y": 270.00, "w": 2.094, "h": 1.358, "style": "shoji"},
-			{"pos": Vector3(-61.500, 3.716, 83.522), "rot_y": 0.00, "w": 3.086, "h": 1.235, "style": "shoji"},
-			{"pos": Vector3(-61.500, 3.716, 75.478), "rot_y": 180.00, "w": 3.086, "h": 1.235, "style": "shoji"},
+			{"pos": Vector3(-58.084, 3.877, 77.516), "rot_y": 90.00, "w": 1.543, "h": 0.997, "style": "shoji"},
+			{"pos": Vector3(-64.916, 3.877, 81.484), "rot_y": 270.00, "w": 1.543, "h": 0.997, "style": "shoji"},
+			{"pos": Vector3(-61.500, 3.877, 83.522), "rot_y": 0.00, "w": 1.873, "h": 0.997, "style": "shoji"},
 		],
 		"boxes": [
 			{"pos": Vector3(-61.280, 5.065, 79.500), "rot_y": 90.00, "size": Vector3(7.714, 4.560, 7.053)},
@@ -126,10 +121,9 @@ const BUILDINGS := [
 		"interior_node": "Interior_Village_House_06",
 		"door": {"pos": Vector3(-42.096, 3.000, 39.608), "rot_y": -90.00, "w": 2.436, "h": 2.500, "style": "shoji"},
 		"windows": [
-			{"pos": Vector3(-42.096, 3.720, 43.088), "rot_y": -90.00, "w": 2.204, "h": 1.330, "style": "shoji"},
-			{"pos": Vector3(-34.904, 3.720, 38.912), "rot_y": 90.00, "w": 2.204, "h": 1.430, "style": "shoji"},
-			{"pos": Vector3(-38.500, 3.780, 36.766), "rot_y": -180.00, "w": 3.248, "h": 1.300, "style": "shoji"},
-			{"pos": Vector3(-38.500, 3.780, 45.234), "rot_y": 0.00, "w": 3.248, "h": 1.300, "style": "shoji"},
+			{"pos": Vector3(-42.096, 3.950, 43.088), "rot_y": -90.00, "w": 1.624, "h": 1.050, "style": "shoji"},
+			{"pos": Vector3(-34.904, 3.950, 38.912), "rot_y": 90.00, "w": 1.624, "h": 1.050, "style": "shoji"},
+			{"pos": Vector3(-38.500, 3.950, 36.766), "rot_y": -180.00, "w": 1.972, "h": 1.050, "style": "shoji"},
 		],
 		"boxes": [
 			{"pos": Vector3(-38.732, 6.100, 41.000), "rot_y": -90.00, "size": Vector3(8.120, 6.600, 7.424)},
@@ -140,10 +134,9 @@ const BUILDINGS := [
 		"interior_node": "Interior_Village_House_07",
 		"door": {"pos": Vector3(-57.904, 3.000, 22.392), "rot_y": 90.00, "w": 2.436, "h": 2.500, "style": "shoji"},
 		"windows": [
-			{"pos": Vector3(-57.904, 3.720, 18.912), "rot_y": 90.00, "w": 2.204, "h": 1.330, "style": "shoji"},
-			{"pos": Vector3(-65.096, 3.720, 23.088), "rot_y": 270.00, "w": 2.204, "h": 1.430, "style": "shoji"},
-			{"pos": Vector3(-61.500, 3.780, 25.234), "rot_y": 0.00, "w": 3.248, "h": 1.300, "style": "shoji"},
-			{"pos": Vector3(-61.500, 3.780, 16.766), "rot_y": 180.00, "w": 3.248, "h": 1.300, "style": "shoji"},
+			{"pos": Vector3(-57.904, 3.950, 18.912), "rot_y": 90.00, "w": 1.624, "h": 1.050, "style": "shoji"},
+			{"pos": Vector3(-65.096, 3.950, 23.088), "rot_y": 270.00, "w": 1.624, "h": 1.050, "style": "shoji"},
+			{"pos": Vector3(-61.500, 3.950, 25.234), "rot_y": 0.00, "w": 1.972, "h": 1.050, "style": "shoji"},
 		],
 		"boxes": [
 			{"pos": Vector3(-61.268, 6.100, 21.000), "rot_y": 90.00, "size": Vector3(8.120, 6.600, 7.424)},
@@ -154,10 +147,9 @@ const BUILDINGS := [
 		"interior_node": "Interior_Village_House_08",
 		"door": {"pos": Vector3(-58.084, 2.975, 37.322), "rot_y": 90.00, "w": 2.314, "h": 2.375, "style": "shoji"},
 		"windows": [
-			{"pos": Vector3(-58.084, 3.659, 34.016), "rot_y": 90.00, "w": 2.094, "h": 1.264, "style": "shoji"},
-			{"pos": Vector3(-64.916, 3.659, 37.984), "rot_y": 270.00, "w": 2.094, "h": 1.358, "style": "shoji"},
-			{"pos": Vector3(-61.500, 3.716, 40.022), "rot_y": 0.00, "w": 3.086, "h": 1.235, "style": "shoji"},
-			{"pos": Vector3(-61.500, 3.716, 31.978), "rot_y": 180.00, "w": 3.086, "h": 1.235, "style": "shoji"},
+			{"pos": Vector3(-58.084, 3.877, 34.016), "rot_y": 90.00, "w": 1.543, "h": 0.997, "style": "shoji"},
+			{"pos": Vector3(-64.916, 3.877, 37.984), "rot_y": 270.00, "w": 1.543, "h": 0.997, "style": "shoji"},
+			{"pos": Vector3(-61.500, 3.877, 40.022), "rot_y": 0.00, "w": 1.873, "h": 0.997, "style": "shoji"},
 		],
 		"boxes": [
 			{"pos": Vector3(-61.280, 5.920, 36.000), "rot_y": 90.00, "size": Vector3(7.714, 6.270, 7.053)},
@@ -168,10 +160,9 @@ const BUILDINGS := [
 		"interior_node": "Interior_Village_House_09",
 		"door": {"pos": Vector3(-42.168, 3.010, 53.080), "rot_y": -90.00, "w": 2.485, "h": 2.550, "style": "shoji"},
 		"windows": [
-			{"pos": Vector3(-42.168, 3.744, 56.630), "rot_y": -90.00, "w": 2.248, "h": 1.357, "style": "shoji"},
-			{"pos": Vector3(-34.832, 3.744, 52.370), "rot_y": 90.00, "w": 2.248, "h": 1.459, "style": "shoji"},
-			{"pos": Vector3(-38.500, 3.806, 50.181), "rot_y": -180.00, "w": 3.313, "h": 1.326, "style": "shoji"},
-			{"pos": Vector3(-38.500, 3.806, 58.819), "rot_y": 0.00, "w": 3.313, "h": 1.326, "style": "shoji"},
+			{"pos": Vector3(-42.168, 3.979, 56.630), "rot_y": -90.00, "w": 1.656, "h": 1.071, "style": "shoji"},
+			{"pos": Vector3(-34.832, 3.979, 52.370), "rot_y": 90.00, "w": 1.656, "h": 1.071, "style": "shoji"},
+			{"pos": Vector3(-38.500, 3.979, 50.181), "rot_y": -180.00, "w": 2.011, "h": 1.071, "style": "shoji"},
 		],
 		"boxes": [
 			{"pos": Vector3(-38.737, 6.172, 54.500), "rot_y": -90.00, "size": Vector3(8.282, 6.732, 7.572)},
@@ -182,10 +173,9 @@ const BUILDINGS := [
 		"interior_node": "Interior_Village_House_10",
 		"door": {"pos": Vector3(-57.976, 2.990, 52.364), "rot_y": 90.00, "w": 2.387, "h": 2.450, "style": "shoji"},
 		"windows": [
-			{"pos": Vector3(-57.976, 3.696, 48.954), "rot_y": 90.00, "w": 2.160, "h": 1.303, "style": "shoji"},
-			{"pos": Vector3(-65.024, 3.696, 53.046), "rot_y": 270.00, "w": 2.160, "h": 1.401, "style": "shoji"},
-			{"pos": Vector3(-61.500, 3.754, 55.149), "rot_y": 0.00, "w": 3.183, "h": 1.274, "style": "shoji"},
-			{"pos": Vector3(-61.500, 3.754, 46.851), "rot_y": 180.00, "w": 3.183, "h": 1.274, "style": "shoji"},
+			{"pos": Vector3(-57.976, 3.921, 48.954), "rot_y": 90.00, "w": 1.592, "h": 1.029, "style": "shoji"},
+			{"pos": Vector3(-65.024, 3.921, 53.046), "rot_y": 270.00, "w": 1.592, "h": 1.029, "style": "shoji"},
+			{"pos": Vector3(-61.500, 3.921, 55.149), "rot_y": 0.00, "w": 1.933, "h": 1.029, "style": "shoji"},
 		],
 		"boxes": [
 			{"pos": Vector3(-61.273, 5.146, 51.000), "rot_y": 90.00, "size": Vector3(7.958, 4.704, 7.276)},
@@ -196,10 +186,9 @@ const BUILDINGS := [
 		"interior_node": "Interior_Village_House_11",
 		"door": {"pos": Vector3(-42.755, 3.000, 67.122), "rot_y": -82.00, "w": 2.436, "h": 2.500, "style": "shoji"},
 		"windows": [
-			{"pos": Vector3(-42.270, 3.720, 70.568), "rot_y": -82.00, "w": 2.204, "h": 1.330, "style": "shoji"},
-			{"pos": Vector3(-35.730, 3.720, 65.432), "rot_y": 98.00, "w": 2.204, "h": 1.430, "style": "shoji"},
-			{"pos": Vector3(-39.589, 3.780, 63.807), "rot_y": -172.00, "w": 3.248, "h": 1.300, "style": "shoji"},
-			{"pos": Vector3(-38.411, 3.780, 72.193), "rot_y": 8.00, "w": 3.248, "h": 1.300, "style": "shoji"},
+			{"pos": Vector3(-42.270, 3.950, 70.568), "rot_y": -82.00, "w": 1.624, "h": 1.050, "style": "shoji"},
+			{"pos": Vector3(-35.730, 3.950, 65.432), "rot_y": 98.00, "w": 1.624, "h": 1.050, "style": "shoji"},
+			{"pos": Vector3(-39.589, 3.950, 63.807), "rot_y": -172.00, "w": 1.972, "h": 1.050, "style": "shoji"},
 		],
 		"boxes": [
 			{"pos": Vector3(-39.230, 6.100, 68.032), "rot_y": -82.00, "size": Vector3(8.120, 6.600, 7.424)},
@@ -210,10 +199,9 @@ const BUILDINGS := [
 		"interior_node": "Interior_Village_House_12",
 		"door": {"pos": Vector3(-57.539, 3.000, 67.200), "rot_y": 85.00, "w": 2.436, "h": 2.500, "style": "shoji"},
 		"windows": [
-			{"pos": Vector3(-57.236, 3.720, 63.733), "rot_y": 85.00, "w": 2.204, "h": 1.330, "style": "shoji"},
-			{"pos": Vector3(-64.764, 3.720, 67.267), "rot_y": 265.00, "w": 2.204, "h": 1.430, "style": "shoji"},
-			{"pos": Vector3(-61.369, 3.780, 69.718), "rot_y": -5.00, "w": 3.248, "h": 1.300, "style": "shoji"},
-			{"pos": Vector3(-60.631, 3.780, 61.282), "rot_y": 175.00, "w": 3.248, "h": 1.300, "style": "shoji"},
+			{"pos": Vector3(-57.236, 3.950, 63.733), "rot_y": 85.00, "w": 1.624, "h": 1.050, "style": "shoji"},
+			{"pos": Vector3(-64.764, 3.950, 67.267), "rot_y": 265.00, "w": 1.624, "h": 1.050, "style": "shoji"},
+			{"pos": Vector3(-61.369, 3.950, 69.718), "rot_y": -5.00, "w": 1.972, "h": 1.050, "style": "shoji"},
 		],
 		"boxes": [
 			{"pos": Vector3(-60.769, 6.100, 65.520), "rot_y": 85.00, "size": Vector3(8.120, 6.600, 7.424)},
@@ -224,10 +212,9 @@ const BUILDINGS := [
 		"interior_node": "Interior_Village_House_13",
 		"door": {"pos": Vector3(17.935, 10.960, -63.998), "rot_y": 12.00, "w": 2.241, "h": 2.300, "style": "shoji"},
 		"windows": [
-			{"pos": Vector3(21.067, 11.622, -64.663), "rot_y": 12.00, "w": 2.028, "h": 1.224, "style": "shoji"},
-			{"pos": Vector3(15.933, 11.622, -70.337), "rot_y": 192.00, "w": 2.028, "h": 1.316, "style": "shoji"},
-			{"pos": Vector3(14.690, 11.678, -66.690), "rot_y": -78.00, "w": 2.988, "h": 1.196, "style": "shoji"},
-			{"pos": Vector3(22.310, 11.678, -68.310), "rot_y": 102.00, "w": 2.988, "h": 1.196, "style": "shoji"},
+			{"pos": Vector3(21.067, 11.834, -64.663), "rot_y": 12.00, "w": 1.494, "h": 0.966, "style": "shoji"},
+			{"pos": Vector3(15.933, 11.834, -70.337), "rot_y": 192.00, "w": 1.494, "h": 0.966, "style": "shoji"},
+			{"pos": Vector3(14.690, 11.834, -66.690), "rot_y": -78.00, "w": 1.814, "h": 0.966, "style": "shoji"},
 		],
 		"boxes": [
 			{"pos": Vector3(18.544, 12.984, -67.291), "rot_y": 12.00, "size": Vector3(7.470, 4.416, 6.830)},
@@ -238,10 +225,9 @@ const BUILDINGS := [
 		"interior_node": "Interior_Village_House_14",
 		"door": {"pos": Vector3(30.452, 10.950, -69.698), "rot_y": -15.00, "w": 2.192, "h": 2.250, "style": "shoji"},
 		"windows": [
-			{"pos": Vector3(33.478, 11.598, -68.888), "rot_y": -15.00, "w": 1.984, "h": 1.197, "style": "shoji"},
-			{"pos": Vector3(31.522, 11.598, -76.112), "rot_y": 165.00, "w": 1.984, "h": 1.287, "style": "shoji"},
-			{"pos": Vector3(28.819, 11.652, -73.486), "rot_y": -105.00, "w": 2.923, "h": 1.170, "style": "shoji"},
-			{"pos": Vector3(36.181, 11.652, -71.514), "rot_y": 75.00, "w": 2.923, "h": 1.170, "style": "shoji"},
+			{"pos": Vector3(33.478, 11.805, -68.888), "rot_y": -15.00, "w": 1.462, "h": 0.945, "style": "shoji"},
+			{"pos": Vector3(31.522, 11.805, -76.112), "rot_y": 165.00, "w": 1.462, "h": 0.945, "style": "shoji"},
+			{"pos": Vector3(28.819, 11.805, -73.486), "rot_y": -105.00, "w": 1.775, "h": 0.945, "style": "shoji"},
 		],
 		"boxes": [
 			{"pos": Vector3(32.446, 13.740, -72.298), "rot_y": -15.00, "size": Vector3(7.308, 5.940, 6.682)},
@@ -252,10 +238,9 @@ const BUILDINGS := [
 		"interior_node": "Interior_Village_House_15",
 		"door": {"pos": Vector3(-42.096, 3.000, 78.608), "rot_y": -90.00, "w": 2.436, "h": 2.500, "style": "shoji"},
 		"windows": [
-			{"pos": Vector3(-42.096, 3.720, 82.088), "rot_y": -90.00, "w": 2.204, "h": 1.330, "style": "shoji"},
-			{"pos": Vector3(-34.904, 3.720, 77.912), "rot_y": 90.00, "w": 2.204, "h": 1.430, "style": "shoji"},
-			{"pos": Vector3(-38.500, 3.780, 75.766), "rot_y": -180.00, "w": 3.248, "h": 1.300, "style": "shoji"},
-			{"pos": Vector3(-38.500, 3.780, 84.234), "rot_y": 0.00, "w": 3.248, "h": 1.300, "style": "shoji"},
+			{"pos": Vector3(-42.096, 3.950, 82.088), "rot_y": -90.00, "w": 1.624, "h": 1.050, "style": "shoji"},
+			{"pos": Vector3(-34.904, 3.950, 77.912), "rot_y": 90.00, "w": 1.624, "h": 1.050, "style": "shoji"},
+			{"pos": Vector3(-38.500, 3.950, 75.766), "rot_y": -180.00, "w": 1.972, "h": 1.050, "style": "shoji"},
 		],
 		"boxes": [
 			{"pos": Vector3(-38.732, 6.100, 80.000), "rot_y": -90.00, "size": Vector3(8.120, 6.600, 7.424)},
@@ -266,10 +251,9 @@ const BUILDINGS := [
 		"interior_node": "Interior_Village_House_16",
 		"door": {"pos": Vector3(-41.108, 3.000, 5.904), "rot_y": 180.00, "w": 2.436, "h": 2.500, "style": "shoji"},
 		"windows": [
-			{"pos": Vector3(-44.588, 3.720, 5.904), "rot_y": 180.00, "w": 2.204, "h": 1.330, "style": "shoji"},
-			{"pos": Vector3(-40.412, 3.720, 13.096), "rot_y": 360.00, "w": 2.204, "h": 1.430, "style": "shoji"},
-			{"pos": Vector3(-38.266, 3.780, 9.500), "rot_y": 90.00, "w": 3.248, "h": 1.300, "style": "shoji"},
-			{"pos": Vector3(-46.734, 3.780, 9.500), "rot_y": 270.00, "w": 3.248, "h": 1.300, "style": "shoji"},
+			{"pos": Vector3(-44.588, 3.950, 5.904), "rot_y": 180.00, "w": 1.624, "h": 1.050, "style": "shoji"},
+			{"pos": Vector3(-40.412, 3.950, 13.096), "rot_y": 360.00, "w": 1.624, "h": 1.050, "style": "shoji"},
+			{"pos": Vector3(-38.266, 3.950, 9.500), "rot_y": 90.00, "w": 1.972, "h": 1.050, "style": "shoji"},
 		],
 		"boxes": [
 			{"pos": Vector3(-42.500, 6.100, 9.268), "rot_y": 180.00, "size": Vector3(8.120, 6.600, 7.424)},

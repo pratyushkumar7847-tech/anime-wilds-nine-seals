@@ -1026,10 +1026,9 @@ def write_building_data_gd(shrine_z, tavern_loc, house_records):
             "b_loc": h_loc, "b_rot": h_rot, "b_sc": h_sc,
             "door": ((-1.2 * plan_s, -3.10 * plan_s, 0.50), 0.0, 2.10 * plan_s * h_sc, 2.50 * h_sc, "shoji"),
             "windows": [
-                ((1.80 * plan_s, -3.10 * plan_s, 0.50 + 0.72), 0.0, 1.90 * plan_s * h_sc, 1.33 * h_sc, "shoji"),
-                ((-1.80 * plan_s, +3.10 * plan_s, 0.50 + 0.72), 180.0, 1.90 * plan_s * h_sc, 1.43 * h_sc, "shoji"),
-                ((-3.65 * plan_s, 0.0, 0.50 + 0.78), -90.0, 2.80 * plan_s * h_sc, 1.30 * h_sc, "shoji"),
-                ((+3.65 * plan_s, 0.0, 0.50 + 0.78), +90.0, 2.80 * plan_s * h_sc, 1.30 * h_sc, "shoji"),
+                ((1.80 * plan_s, -3.10 * plan_s, 0.50 + 0.95), 0.0, 1.40 * plan_s * h_sc, 1.05 * h_sc, "shoji"),
+                ((-1.80 * plan_s, +3.10 * plan_s, 0.50 + 0.95), 180.0, 1.40 * plan_s * h_sc, 1.05 * h_sc, "shoji"),
+                ((-3.65 * plan_s, 0.0, 0.50 + 0.95), -90.0, 1.70 * plan_s * h_sc, 1.05 * h_sc, "shoji"),
             ],
             "boxes": [((0.0, -0.2 * plan_s, box_cz), (7.0 * plan_s * h_sc, 6.4 * plan_s * h_sc, box_h * h_sc))],
         })
