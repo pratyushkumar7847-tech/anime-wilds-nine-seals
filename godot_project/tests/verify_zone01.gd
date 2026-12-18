@@ -595,6 +595,13 @@ func _initialize() -> void:
 		quit(1)
 		return
 
+	var building_centers := {
+		"Hero_Home": Vector3(-25.0, 2.15, 10.5),
+		"Warrior_Dormitory": Vector3(-51.0, 3.03, -28.0),
+		"Tavern": Vector3(-25.0, 2.25, -16.5),
+		"Cliff_Shrine": Vector3(33.425, 7.80, -12.885),
+		"Sect_Council_Hall": Vector3(-92.5, 12.60, -9.5),
+	}
 	var start_pos: Vector3 = player.global_position
 	for bid in bids:
 		var inode: Node3D = scene_inst.call("get_interior_root", bid)
@@ -677,12 +684,12 @@ func _initialize() -> void:
 				push_error("WindowButton unexpectedly opened distant window across room in " + bid)
 				quit(1)
 				return
-		# Step > 2.2m away (2.6m) -> WindowButton hides
-		player.global_position = Vector3(w0.global_position.x, win_floor_y, w0.global_position.z) + win_inward * 2.6
+		# Step across the room to building center (> 2.2m from ALL windows) -> WindowButton hides
+		player.global_position = building_centers[bid]
 		await physics_frame
 		await process_frame
 		if win_btn.visible or scene_inst.call("get_near_window") != null:
-			push_error("WindowButton stayed visible beyond 2.2m in " + bid)
+			push_error("WindowButton stayed visible across the room (> 2.2m) in " + bid)
 			quit(1)
 			return
 		player.global_position = start_pos
