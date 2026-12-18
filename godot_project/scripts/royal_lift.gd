@@ -34,6 +34,8 @@ func _make_mat(col: Color, rough: float = 0.45, metal: float = 0.0, emit: Color 
 	m.albedo_color = col
 	m.roughness = rough
 	m.metallic = metal
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
 	if emit_e > 0.0:
 		m.emission_enabled = true
 		m.emission = emit
