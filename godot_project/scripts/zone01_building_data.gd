@@ -31,7 +31,7 @@ const BUILDINGS := [
 			{"pos": Vector3(-97.400, 12.820, 7.400), "rot_y": 0.00, "w": 2.800, "h": 1.720, "style": "shoji"},
 		],
 		"boxes": [
-			{"pos": Vector3(-92.500, 14.600, -9.500), "rot_y": 90.00, "size": Vector3(16.000, 4.200, 11.200)},
+			{"pos": Vector3(-92.300, 17.300, -9.500), "rot_y": 90.00, "size": Vector3(16.400, 9.800, 12.200)},
 			{"pos": Vector3(-94.200, 13.900, -0.850), "rot_y": 90.00, "size": Vector3(2.200, 3.600, 3.000)},
 			{"pos": Vector3(-95.000, 13.900, 3.500), "rot_y": 90.00, "size": Vector3(7.600, 3.800, 11.600)},
 		],
@@ -48,35 +48,231 @@ const BUILDINGS := [
 			{"pos": Vector3(-25.000, 3.090, -23.100), "rot_y": 180.00, "w": 5.200, "h": 2.000, "style": "shoji"},
 		],
 		"boxes": [
-			{"pos": Vector3(-25.000, 4.450, -16.500), "rot_y": 90.00, "size": Vector3(12.800, 4.600, 8.800)},
+			{"pos": Vector3(-24.800, 6.250, -16.500), "rot_y": 90.00, "size": Vector3(12.800, 8.400, 9.600)},
 		],
 	},
 	{
 		"id": "Hero_Home",
 		"interior_node": "Interior_Hero_Home",
-		"door": {"pos": Vector3(-21.900, 2.150, 11.700), "rot_y": 90.00, "w": 2.100, "h": 2.250, "style": "shoji"},
+		"door": {"pos": Vector3(-21.900, 2.150, 11.700), "rot_y": 90.00, "w": 2.100, "h": 2.500, "style": "shoji"},
 		"windows": [
 			{"pos": Vector3(-21.900, 2.870, 8.700), "rot_y": 90.00, "w": 1.900, "h": 1.330, "style": "shoji"},
-			{"pos": Vector3(-28.100, 2.870, 10.500), "rot_y": 270.00, "w": 4.400, "h": 1.430, "style": "shoji"},
+			{"pos": Vector3(-28.100, 2.870, 12.300), "rot_y": 270.00, "w": 1.900, "h": 1.430, "style": "shoji"},
 			{"pos": Vector3(-25.000, 2.930, 14.150), "rot_y": 0.00, "w": 2.800, "h": 1.300, "style": "shoji"},
 			{"pos": Vector3(-25.000, 2.930, 6.850), "rot_y": 180.00, "w": 2.800, "h": 1.300, "style": "shoji"},
 		],
 		"boxes": [
-			{"pos": Vector3(-25.000, 3.550, 10.500), "rot_y": 90.00, "size": Vector3(7.000, 3.000, 5.900)},
+			{"pos": Vector3(-24.800, 5.150, 10.500), "rot_y": 90.00, "size": Vector3(7.000, 6.400, 6.400)},
+		],
+	},
+	{
+		"id": "Village_House_02",
+		"interior_node": "Interior_Village_House_02",
+		"door": {"pos": Vector3(-22.136, 2.130, 25.907), "rot_y": 85.00, "w": 2.016, "h": 2.400, "style": "shoji"},
+		"windows": [
+			{"pos": Vector3(-21.885, 2.821, 23.038), "rot_y": 85.00, "w": 1.824, "h": 1.277, "style": "shoji"},
+			{"pos": Vector3(-28.115, 2.821, 25.962), "rot_y": 265.00, "w": 1.824, "h": 1.373, "style": "shoji"},
+			{"pos": Vector3(-25.305, 2.879, 27.991), "rot_y": -5.00, "w": 2.688, "h": 1.248, "style": "shoji"},
+			{"pos": Vector3(-24.695, 2.879, 21.009), "rot_y": 175.00, "w": 2.688, "h": 1.248, "style": "shoji"},
+		],
+		"boxes": [
+			{"pos": Vector3(-24.809, 5.010, 24.517), "rot_y": 85.00, "size": Vector3(6.720, 6.144, 6.144)},
+		],
+	},
+	{
+		"id": "Village_House_03",
+		"interior_node": "Interior_Village_House_03",
+		"door": {"pos": Vector3(-39.200, 3.000, -26.400), "rot_y": 0.00, "w": 2.100, "h": 2.500, "style": "shoji"},
+		"windows": [
+			{"pos": Vector3(-36.200, 3.720, -26.400), "rot_y": 0.00, "w": 1.900, "h": 1.330, "style": "shoji"},
+			{"pos": Vector3(-39.800, 3.720, -32.600), "rot_y": 180.00, "w": 1.900, "h": 1.430, "style": "shoji"},
+			{"pos": Vector3(-41.650, 3.780, -29.500), "rot_y": -90.00, "w": 2.800, "h": 1.300, "style": "shoji"},
+			{"pos": Vector3(-34.350, 3.780, -29.500), "rot_y": 90.00, "w": 2.800, "h": 1.300, "style": "shoji"},
+		],
+		"boxes": [
+			{"pos": Vector3(-38.000, 6.000, -29.300), "rot_y": 0.00, "size": Vector3(7.000, 6.400, 6.400)},
 		],
 	},
 	{
 		"id": "Warrior_Dormitory",
 		"interior_node": "Interior_Warrior_Dormitory",
-		"door": {"pos": Vector3(-52.260, 3.025, -24.745), "rot_y": 0.00, "w": 2.205, "h": 2.363, "style": "shoji"},
+		"door": {"pos": Vector3(-52.260, 3.025, -24.745), "rot_y": 0.00, "w": 2.205, "h": 2.625, "style": "shoji"},
 		"windows": [
 			{"pos": Vector3(-49.110, 3.781, -24.745), "rot_y": 0.00, "w": 1.995, "h": 1.397, "style": "shoji"},
-			{"pos": Vector3(-51.000, 3.781, -31.255), "rot_y": 180.00, "w": 4.620, "h": 1.502, "style": "shoji"},
+			{"pos": Vector3(-52.890, 3.781, -31.255), "rot_y": 180.00, "w": 1.995, "h": 1.502, "style": "shoji"},
 			{"pos": Vector3(-54.833, 3.844, -28.000), "rot_y": -90.00, "w": 2.940, "h": 1.365, "style": "shoji"},
 			{"pos": Vector3(-47.167, 3.844, -28.000), "rot_y": 90.00, "w": 2.940, "h": 1.365, "style": "shoji"},
 		],
 		"boxes": [
-			{"pos": Vector3(-51.000, 4.495, -28.000), "rot_y": 0.00, "size": Vector3(7.350, 3.150, 6.195)},
+			{"pos": Vector3(-51.000, 6.175, -27.790), "rot_y": 0.00, "size": Vector3(7.350, 6.720, 6.720)},
+		],
+	},
+	{
+		"id": "Village_House_05",
+		"interior_node": "Interior_Village_House_05",
+		"door": {"pos": Vector3(-58.555, 2.975, 80.640), "rot_y": 90.00, "w": 1.995, "h": 2.375, "style": "shoji"},
+		"windows": [
+			{"pos": Vector3(-58.555, 3.659, 77.790), "rot_y": 90.00, "w": 1.805, "h": 1.264, "style": "shoji"},
+			{"pos": Vector3(-64.445, 3.659, 81.210), "rot_y": 270.00, "w": 1.805, "h": 1.358, "style": "shoji"},
+			{"pos": Vector3(-61.500, 3.716, 82.968), "rot_y": 0.00, "w": 2.660, "h": 1.235, "style": "shoji"},
+			{"pos": Vector3(-61.500, 3.716, 76.032), "rot_y": 180.00, "w": 2.660, "h": 1.235, "style": "shoji"},
+		],
+		"boxes": [
+			{"pos": Vector3(-61.310, 4.875, 79.500), "rot_y": 90.00, "size": Vector3(6.650, 4.180, 6.080)},
+		],
+	},
+	{
+		"id": "Village_House_06",
+		"interior_node": "Interior_Village_House_06",
+		"door": {"pos": Vector3(-41.600, 3.000, 39.800), "rot_y": -90.00, "w": 2.100, "h": 2.500, "style": "shoji"},
+		"windows": [
+			{"pos": Vector3(-41.600, 3.720, 42.800), "rot_y": -90.00, "w": 1.900, "h": 1.330, "style": "shoji"},
+			{"pos": Vector3(-35.400, 3.720, 39.200), "rot_y": 90.00, "w": 1.900, "h": 1.430, "style": "shoji"},
+			{"pos": Vector3(-38.500, 3.780, 37.350), "rot_y": -180.00, "w": 2.800, "h": 1.300, "style": "shoji"},
+			{"pos": Vector3(-38.500, 3.780, 44.650), "rot_y": 0.00, "w": 2.800, "h": 1.300, "style": "shoji"},
+		],
+		"boxes": [
+			{"pos": Vector3(-38.700, 6.000, 41.000), "rot_y": -90.00, "size": Vector3(7.000, 6.400, 6.400)},
+		],
+	},
+	{
+		"id": "Village_House_07",
+		"interior_node": "Interior_Village_House_07",
+		"door": {"pos": Vector3(-58.400, 3.000, 22.200), "rot_y": 90.00, "w": 2.100, "h": 2.500, "style": "shoji"},
+		"windows": [
+			{"pos": Vector3(-58.400, 3.720, 19.200), "rot_y": 90.00, "w": 1.900, "h": 1.330, "style": "shoji"},
+			{"pos": Vector3(-64.600, 3.720, 22.800), "rot_y": 270.00, "w": 1.900, "h": 1.430, "style": "shoji"},
+			{"pos": Vector3(-61.500, 3.780, 24.650), "rot_y": 0.00, "w": 2.800, "h": 1.300, "style": "shoji"},
+			{"pos": Vector3(-61.500, 3.780, 17.350), "rot_y": 180.00, "w": 2.800, "h": 1.300, "style": "shoji"},
+		],
+		"boxes": [
+			{"pos": Vector3(-61.300, 6.000, 21.000), "rot_y": 90.00, "size": Vector3(7.000, 6.400, 6.400)},
+		],
+	},
+	{
+		"id": "Village_House_08",
+		"interior_node": "Interior_Village_House_08",
+		"door": {"pos": Vector3(-58.555, 2.975, 37.140), "rot_y": 90.00, "w": 1.995, "h": 2.375, "style": "shoji"},
+		"windows": [
+			{"pos": Vector3(-58.555, 3.659, 34.290), "rot_y": 90.00, "w": 1.805, "h": 1.264, "style": "shoji"},
+			{"pos": Vector3(-64.445, 3.659, 37.710), "rot_y": 270.00, "w": 1.805, "h": 1.358, "style": "shoji"},
+			{"pos": Vector3(-61.500, 3.716, 39.468), "rot_y": 0.00, "w": 2.660, "h": 1.235, "style": "shoji"},
+			{"pos": Vector3(-61.500, 3.716, 32.532), "rot_y": 180.00, "w": 2.660, "h": 1.235, "style": "shoji"},
+		],
+		"boxes": [
+			{"pos": Vector3(-61.310, 5.825, 36.000), "rot_y": 90.00, "size": Vector3(6.650, 6.080, 6.080)},
+		],
+	},
+	{
+		"id": "Village_House_09",
+		"interior_node": "Interior_Village_House_09",
+		"door": {"pos": Vector3(-41.662, 3.010, 53.276), "rot_y": -90.00, "w": 2.142, "h": 2.550, "style": "shoji"},
+		"windows": [
+			{"pos": Vector3(-41.662, 3.744, 56.336), "rot_y": -90.00, "w": 1.938, "h": 1.357, "style": "shoji"},
+			{"pos": Vector3(-35.338, 3.744, 52.664), "rot_y": 90.00, "w": 1.938, "h": 1.459, "style": "shoji"},
+			{"pos": Vector3(-38.500, 3.806, 50.777), "rot_y": -180.00, "w": 2.856, "h": 1.326, "style": "shoji"},
+			{"pos": Vector3(-38.500, 3.806, 58.223), "rot_y": 0.00, "w": 2.856, "h": 1.326, "style": "shoji"},
+		],
+		"boxes": [
+			{"pos": Vector3(-38.704, 6.070, 54.500), "rot_y": -90.00, "size": Vector3(7.140, 6.528, 6.528)},
+		],
+	},
+	{
+		"id": "Village_House_10",
+		"interior_node": "Interior_Village_House_10",
+		"door": {"pos": Vector3(-58.462, 2.990, 52.176), "rot_y": 90.00, "w": 2.058, "h": 2.450, "style": "shoji"},
+		"windows": [
+			{"pos": Vector3(-58.462, 3.696, 49.236), "rot_y": 90.00, "w": 1.862, "h": 1.303, "style": "shoji"},
+			{"pos": Vector3(-64.538, 3.696, 52.764), "rot_y": 270.00, "w": 1.862, "h": 1.401, "style": "shoji"},
+			{"pos": Vector3(-61.500, 3.754, 54.577), "rot_y": 0.00, "w": 2.744, "h": 1.274, "style": "shoji"},
+			{"pos": Vector3(-61.500, 3.754, 47.423), "rot_y": 180.00, "w": 2.744, "h": 1.274, "style": "shoji"},
+		],
+		"boxes": [
+			{"pos": Vector3(-61.304, 4.950, 51.000), "rot_y": 90.00, "size": Vector3(6.860, 4.312, 6.272)},
+		],
+	},
+	{
+		"id": "Village_House_11",
+		"interior_node": "Interior_Village_House_11",
+		"door": {"pos": Vector3(-42.237, 3.000, 67.243), "rot_y": -82.00, "w": 2.100, "h": 2.500, "style": "shoji"},
+		"windows": [
+			{"pos": Vector3(-41.819, 3.720, 70.214), "rot_y": -82.00, "w": 1.900, "h": 1.330, "style": "shoji"},
+			{"pos": Vector3(-36.181, 3.720, 65.786), "rot_y": 98.00, "w": 1.900, "h": 1.430, "style": "shoji"},
+			{"pos": Vector3(-39.508, 3.780, 64.386), "rot_y": -172.00, "w": 2.800, "h": 1.300, "style": "shoji"},
+			{"pos": Vector3(-38.492, 3.780, 71.614), "rot_y": 8.00, "w": 2.800, "h": 1.300, "style": "shoji"},
+		],
+		"boxes": [
+			{"pos": Vector3(-39.198, 6.000, 68.028), "rot_y": -82.00, "size": Vector3(7.000, 6.400, 6.400)},
+		],
+	},
+	{
+		"id": "Village_House_12",
+		"interior_node": "Interior_Village_House_12",
+		"door": {"pos": Vector3(-58.016, 3.000, 66.966), "rot_y": 85.00, "w": 2.100, "h": 2.500, "style": "shoji"},
+		"windows": [
+			{"pos": Vector3(-57.755, 3.720, 63.977), "rot_y": 85.00, "w": 1.900, "h": 1.330, "style": "shoji"},
+			{"pos": Vector3(-64.245, 3.720, 67.023), "rot_y": 265.00, "w": 1.900, "h": 1.430, "style": "shoji"},
+			{"pos": Vector3(-61.318, 3.780, 69.136), "rot_y": -5.00, "w": 2.800, "h": 1.300, "style": "shoji"},
+			{"pos": Vector3(-60.682, 3.780, 61.864), "rot_y": 175.00, "w": 2.800, "h": 1.300, "style": "shoji"},
+		],
+		"boxes": [
+			{"pos": Vector3(-60.801, 6.000, 65.517), "rot_y": 85.00, "size": Vector3(7.000, 6.400, 6.400)},
+		],
+	},
+	{
+		"id": "Village_House_13",
+		"interior_node": "Interior_Village_House_13",
+		"door": {"pos": Vector3(18.013, 10.960, -64.481), "rot_y": 12.00, "w": 1.932, "h": 2.300, "style": "shoji"},
+		"windows": [
+			{"pos": Vector3(20.713, 11.622, -65.055), "rot_y": 12.00, "w": 1.748, "h": 1.224, "style": "shoji"},
+			{"pos": Vector3(16.287, 11.622, -69.945), "rot_y": 192.00, "w": 1.748, "h": 1.316, "style": "shoji"},
+			{"pos": Vector3(15.215, 11.678, -66.802), "rot_y": -78.00, "w": 2.576, "h": 1.196, "style": "shoji"},
+			{"pos": Vector3(21.785, 11.678, -68.198), "rot_y": 102.00, "w": 2.576, "h": 1.196, "style": "shoji"},
+		],
+		"boxes": [
+			{"pos": Vector3(18.538, 12.800, -67.320), "rot_y": 12.00, "size": Vector3(6.440, 4.048, 5.888)},
+		],
+	},
+	{
+		"id": "Village_House_14",
+		"interior_node": "Interior_Village_House_14",
+		"door": {"pos": Vector3(30.735, 10.950, -70.085), "rot_y": -15.00, "w": 1.890, "h": 2.250, "style": "shoji"},
+		"windows": [
+			{"pos": Vector3(33.343, 11.598, -69.386), "rot_y": -15.00, "w": 1.710, "h": 1.197, "style": "shoji"},
+			{"pos": Vector3(31.657, 11.598, -75.614), "rot_y": 165.00, "w": 1.710, "h": 1.287, "style": "shoji"},
+			{"pos": Vector3(29.327, 11.652, -73.350), "rot_y": -105.00, "w": 2.520, "h": 1.170, "style": "shoji"},
+			{"pos": Vector3(35.673, 11.652, -71.650), "rot_y": 75.00, "w": 2.520, "h": 1.170, "style": "shoji"},
+		],
+		"boxes": [
+			{"pos": Vector3(32.453, 13.650, -72.326), "rot_y": -15.00, "size": Vector3(6.300, 5.760, 5.760)},
+		],
+	},
+	{
+		"id": "Village_House_15",
+		"interior_node": "Interior_Village_House_15",
+		"door": {"pos": Vector3(-41.600, 3.000, 78.800), "rot_y": -90.00, "w": 2.100, "h": 2.500, "style": "shoji"},
+		"windows": [
+			{"pos": Vector3(-41.600, 3.720, 81.800), "rot_y": -90.00, "w": 1.900, "h": 1.330, "style": "shoji"},
+			{"pos": Vector3(-35.400, 3.720, 78.200), "rot_y": 90.00, "w": 1.900, "h": 1.430, "style": "shoji"},
+			{"pos": Vector3(-38.500, 3.780, 76.350), "rot_y": -180.00, "w": 2.800, "h": 1.300, "style": "shoji"},
+			{"pos": Vector3(-38.500, 3.780, 83.650), "rot_y": 0.00, "w": 2.800, "h": 1.300, "style": "shoji"},
+		],
+		"boxes": [
+			{"pos": Vector3(-38.700, 6.000, 80.000), "rot_y": -90.00, "size": Vector3(7.000, 6.400, 6.400)},
+		],
+	},
+	{
+		"id": "Village_House_16",
+		"interior_node": "Interior_Village_House_16",
+		"door": {"pos": Vector3(-41.300, 3.000, 6.400), "rot_y": 180.00, "w": 2.100, "h": 2.500, "style": "shoji"},
+		"windows": [
+			{"pos": Vector3(-44.300, 3.720, 6.400), "rot_y": 180.00, "w": 1.900, "h": 1.330, "style": "shoji"},
+			{"pos": Vector3(-40.700, 3.720, 12.600), "rot_y": 360.00, "w": 1.900, "h": 1.430, "style": "shoji"},
+			{"pos": Vector3(-38.850, 3.780, 9.500), "rot_y": 90.00, "w": 2.800, "h": 1.300, "style": "shoji"},
+			{"pos": Vector3(-46.150, 3.780, 9.500), "rot_y": 270.00, "w": 2.800, "h": 1.300, "style": "shoji"},
+		],
+		"boxes": [
+			{"pos": Vector3(-42.500, 6.000, 9.300), "rot_y": 180.00, "size": Vector3(7.000, 6.400, 6.400)},
 		],
 	},
 ]

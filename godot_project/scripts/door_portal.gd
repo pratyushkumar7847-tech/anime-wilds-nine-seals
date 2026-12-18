@@ -255,7 +255,7 @@ func set_open(open_flag: bool) -> void:
 		_tween.tween_property(_right_leaf, "rotation:y", -target_rad, 0.48)
 	else:
 		var leaf_w := (door_width - 0.14 * 0.4) * 0.5
-		var slide := leaf_w * 0.88 if open_flag else 0.0
+		var slide := leaf_w * 0.95 if open_flag else 0.0
 		_tween.tween_property(_left_leaf, "position:x", -leaf_w * 0.5 - slide, 0.42)
 		_tween.tween_property(_right_leaf, "position:x", leaf_w * 0.5 + slide, 0.42)
 

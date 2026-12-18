@@ -792,7 +792,8 @@ def add_stairs(bm, start_center, width, run_len, total_rise, num_steps, directio
 
 def add_curved_roof_shell(
     bm, center_xy, z_eaves, width_x, depth_y, ridge_height, ridge_len_x,
-    thickness=0.16, nx=16, ny=10, corner_lift=0.55, eave_sag=0.35
+    thickness=0.16, nx=16, ny=10, corner_lift=0.55, eave_sag=0.35,
+    cutout_rect=None, bm_underside=None
 ):
     cx, cy = center_xy
     half_x, half_y = width_x * 0.5, depth_y * 0.5
@@ -812,21 +813,36 @@ def add_curved_roof_shell(
         return x + cx, y + cy, z
 
     top_g, bot_g = [], []
+    under_g = [] if bm_underside is not None else None
+    coords_g = []
     for i in range(nx + 1):
         u = -1.0 + 2.0 * (i / nx)
-        tr, br = [], []
+        tr, br, ur, cr = [], [], [], []
         for j in range(ny + 1):
             v = -1.0 + 2.0 * (j / ny)
             px, py, pz = eval_z(u, v)
             tr.append(bm.verts.new((px, py, pz + thickness * 0.5)))
             br.append(bm.verts.new((px, py, pz - thickness * 0.5)))
+            if under_g is not None:
+                ur.append(bm_underside.verts.new((px, py, pz - thickness * 0.5 - 0.025)))
+            cr.append((px, py))
         top_g.append(tr)
         bot_g.append(br)
+        if under_g is not None:
+            under_g.append(ur)
+        coords_g.append(cr)
 
     for i in range(nx):
         for j in range(ny):
+            if cutout_rect is not None:
+                qx = 0.25 * (coords_g[i][j][0] + coords_g[i + 1][j][0] + coords_g[i + 1][j + 1][0] + coords_g[i][j + 1][0])
+                qy = 0.25 * (coords_g[i][j][1] + coords_g[i + 1][j][1] + coords_g[i + 1][j + 1][1] + coords_g[i][j + 1][1])
+                if cutout_rect[0] < qx < cutout_rect[1] and cutout_rect[2] < qy < cutout_rect[3]:
+                    continue
             bm.faces.new([top_g[i][j], top_g[i + 1][j], top_g[i + 1][j + 1], top_g[i][j + 1]])
             bm.faces.new([bot_g[i][j], bot_g[i][j + 1], bot_g[i + 1][j + 1], bot_g[i + 1][j]])
+            if under_g is not None:
+                bm_underside.faces.new([under_g[i][j], under_g[i][j + 1], under_g[i + 1][j + 1], under_g[i + 1][j]])
     for i in range(nx):
         bm.faces.new([top_g[i][0], bot_g[i][0], bot_g[i + 1][0], top_g[i + 1][0]])
         bm.faces.new([top_g[i + 1][ny], bot_g[i + 1][ny], bot_g[i][ny], top_g[i][ny]])
@@ -941,12 +957,13 @@ def add_wooden_market_stall(bm_wood, bm_dark, bm_glow, bm_green, pos, rot_z_deg=
 
 def add_physical_door_assembly(
     bm_frame, bm_panel, bm_gold, center, width=2.2, height=2.3,
-    facing="-Y", style="shoji", add_jambs=True
+    facing="-Y", style="shoji", add_jambs=True, open_ratio=0.0
 ):
     """
     Build real 3D physical double Japanese door leaves (sliding shoji lattice or
     hinged paneled wood) + optional carved jambs, lintel, sill, and brass pulls.
     facing: '-Y', '+Y', '-X', '+X' in parent's local coordinates.
+    open_ratio: 0.0 (closed) .. 1.0 (wide open, leaves slid/swung clear of doorway).
     """
     cx, cy, cz = center
     rot_map = {"-Y": 0.0, "+X": 90.0, "+Y": 180.0, "-X": -90.0}
@@ -966,11 +983,36 @@ def add_physical_door_assembly(
         for side in (-1.0, 1.0):
             add_box(bm_frame, xf(side * hw, 0.0, height * 0.5), (post_w, 0.22, height + 0.10), eul)
         add_box(bm_frame, xf(0.0, 0.0, height + 0.06), (width + post_w * 2.0, 0.26, 0.18), eul)
-        add_box(bm_frame, xf(0.0, 0.0, 0.02), (width, 0.22, 0.04), eul)
+        add_box(bm_frame, xf(0.0, 0.0, 0.015), (width, 0.22, 0.03), eul)
 
     for idx, side in enumerate((-1.0, 1.0)):
-        lx_c = side * (leaf_w * 0.5)
-        ly_off = 0.025 if (style == "shoji" and idx == 0) else (-0.025 if style == "shoji" else 0.0)
+        if style == "wood" and open_ratio > 0.01:
+            # Swing hinged wood doors inward (+Y in local frame) around outer jamb pivots
+            hinge_x = side * (hw - post_w * 0.45)
+            swing_rad = -side * math.radians(85.0 * min(1.0, open_ratio))
+            eul_leaf = (0.0, 0.0, math.radians(rot_deg) + swing_rad)
+            rot_leaf = Matrix.Rotation(math.radians(rot_deg) + swing_rad, 4, "Z")
+
+            def xfl(lx, ly, lz):
+                v = Matrix.Rotation(math.radians(rot_deg), 4, "Z") @ Vector((hinge_x, 0.0, 0.0))
+                v2 = rot_leaf @ Vector((lx - hinge_x, ly, lz))
+                return (cx + v.x + v2.x, cy + v.y + v2.y, cz + v.z + v2.z)
+
+            lx_c = side * (leaf_w * 0.5)
+            lx_off = -side * (leaf_w * 0.5)
+            add_box(bm_panel, xfl(hinge_x + lx_off, 0.0, height * 0.5), (leaf_w - 0.02, 0.05, height - 0.08), eul_leaf)
+            for sx in (-leaf_w * 0.46, leaf_w * 0.46):
+                add_box(bm_frame, xfl(hinge_x + lx_off + sx, 0.0, height * 0.5), (0.075, 0.075, height - 0.04), eul_leaf)
+            add_box(bm_frame, xfl(hinge_x + lx_off, 0.0, height - 0.06), (leaf_w, 0.075, 0.08), eul_leaf)
+            add_box(bm_frame, xfl(hinge_x + lx_off, 0.0, 0.30), (leaf_w - 0.02, 0.08, 0.54), eul_leaf)
+            add_box(bm_frame, xfl(hinge_x + lx_off, 0.0, height * 0.52), (leaf_w - 0.06, 0.085, 0.11), eul_leaf)
+            inner_x = hinge_x + lx_off - side * (leaf_w * 0.34)
+            add_box(bm_gold, xfl(inner_x, 0.0, 1.05), (0.08, 0.11, 0.18), eul_leaf)
+            continue
+
+        slide = side * (leaf_w * open_ratio) if style == "shoji" else 0.0
+        lx_c = side * (leaf_w * 0.5) + slide
+        ly_off = 0.03 if (style == "shoji" and idx == 0) else (-0.03 if style == "shoji" else 0.0)
         # Main backing panel (rice paper or warm cedar planks)
         add_box(bm_panel, xf(lx_c, ly_off, height * 0.5), (leaf_w - 0.02, 0.05, height - 0.08), eul)
         # Perimeter stiles & rails
@@ -1316,7 +1358,7 @@ def build_cliff_shrine_complex(col, mats, location=(0, 0, 0), rot_z_deg=0.0):
     bm_pdoor_f = bmesh.new()
     bm_pdoor_p = bmesh.new()
     bm_pdoor_g = bmesh.new()
-    add_physical_door_assembly(bm_pdoor_f, bm_pdoor_p, bm_pdoor_g, (0.0, sy - 2.92, ez), 2.55, 2.75, facing="-Y", style="shoji", add_jambs=True)
+    add_physical_door_assembly(bm_pdoor_f, bm_pdoor_p, bm_pdoor_g, (0.0, sy - 2.92, ez), 2.55, 2.75, facing="-Y", style="shoji", add_jambs=True, open_ratio=0.92)
     finish_bmesh(bm_pdoor_f, "PortalDoor_Cliff_Shrine_Frame", col, parent=root, mat=mats["wood_dark"])
     finish_bmesh(bm_pdoor_p, "PortalDoor_Cliff_Shrine_Panel", col, parent=root, mat=mats["shoji"])
     finish_bmesh(bm_pdoor_g, "PortalDoor_Cliff_Shrine_Gold", col, parent=root, mat=mats["gold"])
@@ -1437,15 +1479,21 @@ def build_sect_mansion_compound(col, mats, location=(0, 0, 0), rot_z_deg=0.0):
 
     # --- Main 2-Story Sect Leader Mansion Hall (centered at X=1.5, Y=+6.5) ---
     mx, my, mz = 1.5, 6.5, cz
-    add_box(bm_stone, (mx, my, mz + 0.50), (18.4, 13.6, 1.00))
+    # Stone plinth split cleanly around West Dojo connecting gallery (X[-7.7..-6.7], Y[6.7..9.7])
+    add_box(bm_stone, (2.0, my, mz + 0.50), (17.4, 13.6, 1.00))
+    add_box(bm_stone, (-7.2, 3.2, mz + 0.50), (1.0, 7.0, 1.00))
+    add_box(bm_stone, (-7.2, 11.5, mz + 0.50), (1.0, 3.6, 1.00))
     add_stairs(bm_stone, (mx, my - 8.9, mz), 5.0, 2.2, 1.10, 5, direction="+Y", bm_ramp=bm_ramp)
     for side in (-1.0, 1.0):
         add_stone_lantern(bm_stone, bm_glow, (mx + side * 3.1, my - 8.5, mz), scale=0.95)
 
-    # Ground Story (16.6m x 11.8m, height 4.2m) with Open Walk-In Council Door & Connected Dojo Gallery!
+    # Ground Story (16.6m x 11.8m, height 4.2m) with Open Walk-In Council Door, 2F Stairwell & Connected Dojo Gallery!
     gz = mz + 1.10
-    # Interior ceiling slab (floor uses shared veranda wood deck cleanly flush at Z = gz)
-    add_box(bm_wood, (mx, my, gz + 4.10), (16.4, 11.6, 0.14))
+    # 1F ceiling slab (Z=7.20) with stairwell cutout X[-4.9..+1.45], Y[4.2..9.2] for unobstructed 2F stair headroom
+    add_box(bm_wood, (-5.80, my, gz + 4.10), (1.80, 11.6, 0.14))
+    add_box(bm_wood, (-1.725, 2.45, gz + 4.10), (6.35, 3.50, 0.14))
+    add_box(bm_wood, (-1.725, 10.75, gz + 4.10), (6.35, 3.10, 0.14))
+    add_box(bm_wood, (5.575, my, gz + 4.10), (8.25, 11.6, 0.14))
     # Front wall split left/right leaving 2.8m doorway open at (mx, my - 5.8) + openable window cutouts
     for side in (-1.0, 1.0):
         add_box(bm_plaster, (mx + side * 2.15, my - 5.8, gz + 2.1), (1.50, 0.22, 4.2))
@@ -1472,41 +1520,107 @@ def build_sect_mansion_compound(col, mats, location=(0, 0, 0), rot_z_deg=0.0):
         add_box(bm_dark, (mx + px, my - 5.8, gz + 2.1), (0.26, 0.28, 4.2))
     for px in (-8.2, -4.1, -1.4, 1.4, 4.1, 8.2):
         add_box(bm_dark, (mx + px, my + 5.8, gz + 2.1), (0.26, 0.28, 4.2))
-    # Ground veranda wood deck flush at Z = gz (top=3.10) + crimson perimeter veranda railings + kara-hafu porch pillars
-    add_box(bm_wood, (mx, my, gz - 0.05), (18.4, 13.6, 0.10))
+    # Ground veranda wood deck flush at Z = gz (top=3.10), carved around Dojo connecting gallery Y[6.7..9.7]
+    add_box(bm_wood, (2.0, my, gz - 0.05), (17.4, 13.6, 0.10))
+    add_box(bm_wood, (-7.2, 3.2, gz - 0.05), (1.0, 7.0, 0.10))
+    add_box(bm_wood, (-7.2, 11.5, gz - 0.05), (1.0, 3.6, 0.10))
     for side in (-1.0, 1.0):
         add_box(bm_red, (mx + side * 5.8, my - 6.72, gz + 0.76), (6.4, 0.14, 0.11))
         add_box(bm_red, (mx + side * 5.8, my - 6.72, gz + 0.40), (6.4, 0.10, 0.08))
         for bx in (2.65, 4.05, 5.45, 6.85, 8.15, 9.05):
             add_box(bm_red, (mx + side * bx, my - 6.72, gz + 0.40), (0.13, 0.13, 0.76))
-        # Side veranda railings
-        add_box(bm_red, (mx + side * 9.10, my - 0.4, gz + 0.76), (0.14, 12.6, 0.11))
-        add_box(bm_red, (mx + side * 9.10, my - 0.4, gz + 0.40), (0.10, 12.6, 0.08))
-        for by in (-5.0, -3.2, -1.4, 0.4, 2.2, 4.0, 5.8):
-            add_box(bm_red, (mx + side * 9.10, my + by, gz + 0.40), (0.13, 0.13, 0.76))
         # Front Kara-hafu porch columns flanking grand entrance stairs (ref 07)
         add_box(bm_stone, (mx + side * 2.25, my - 6.72, gz + 0.12), (0.38, 0.38, 0.24))
         add_box(bm_red, (mx + side * 2.25, my - 6.72, gz + 1.92), (0.26, 0.26, 3.40))
+    # East side veranda railing (continuous)
+    add_box(bm_red, (mx + 9.10, my - 0.4, gz + 0.76), (0.14, 12.6, 0.11))
+    add_box(bm_red, (mx + 9.10, my - 0.4, gz + 0.40), (0.10, 12.6, 0.08))
+    for by in (-5.0, -3.2, -1.4, 0.4, 2.2, 4.0, 5.8):
+        add_box(bm_red, (mx + 9.10, my + by, gz + 0.40), (0.13, 0.13, 0.76))
+    # West side veranda railing split cleanly around Dojo passage Y[6.55..9.85] (ZERO blocking bars!)
+    add_box(bm_red, (-7.60, 3.175, gz + 0.76), (0.14, 6.75, 0.11))
+    add_box(bm_red, (-7.60, 3.175, gz + 0.40), (0.10, 6.75, 0.08))
+    for y_post in (1.5, 3.3, 5.1, 6.50):
+        add_box(bm_red, (-7.60, y_post, gz + 0.40), (0.13, 0.13, 0.76))
+    add_box(bm_red, (-7.60, 11.125, gz + 0.76), (0.14, 2.55, 0.11))
+    add_box(bm_red, (-7.60, 11.125, gz + 0.40), (0.10, 2.55, 0.08))
+    for y_post in (9.90, 11.1, 12.3):
+        add_box(bm_red, (-7.60, y_post, gz + 0.40), (0.13, 0.13, 0.76))
     # East veranda step + RampCol
     add_stairs(bm_wood, (mx + 10.1, my, mz), 3.0, 1.1, 1.10, 4, direction="-X", bm_ramp=bm_ramp)
 
     for side in (-1.0, 1.0):
         add_cylinder(bm_glow, (mx + side * 1.95, my - 6.55, gz + 2.65), (mx + side * 1.95, my - 6.55, gz + 3.25), 0.22, 0.22, 8)
 
-    # Lower Tier Curved Roof (21.8m x 16.0m) + Front Kara-hafu + Shimenawa
+    # Lower Tier Curved Roof (21.8m x 16.0m, cutout inside upper story [-5.0..+8.0] x [2.3..10.7]) + Front Kara-hafu + Shimenawa
     r1z = gz + 4.15
-    add_curved_roof_shell(bm_roof, (mx, my), r1z, 21.8, 16.0, 2.9, 13.0, 0.18, 16, 10, 0.82, 0.45)
+    add_curved_roof_shell(
+        bm_roof, (mx, my), r1z, 21.8, 16.0, 2.9, 13.0, 0.18, 16, 10, 0.82, 0.45,
+        cutout_rect=(-5.0, 8.0, 2.3, 10.7),
+    )
     add_curved_roof_shell(bm_roof, (mx, my - 7.3), gz + 3.6, 6.4, 3.5, 1.95, 0.3, 0.14, 10, 6, 0.40, 0.22)
     add_box(bm_gold, (mx, my - 8.7, gz + 4.45), (2.3, 0.16, 0.50))
     add_shimenawa_rope(bm_rope, bm_shide, (mx - 1.95, my - 6.65, gz + 3.22), (mx + 1.95, my - 6.65, gz + 3.22), sag=0.22, max_r=0.14)
 
-    # Upper Story (13.4m x 8.8m, wood upper balcony deck + full crimson perimeter railing + shoji + upper Irimoya roof)
-    u2z = r1z + 1.65
-    add_box(bm_wood, (mx, my - 0.35, u2z + 0.04), (14.4, 9.5, 0.14))
-    add_box(bm_plaster, (mx, my, u2z + 1.75), (13.2, 8.6, 3.3))
-    add_box(bm_shoji, (mx, my - 4.32, u2z + 1.72), (9.6, 0.14, 2.0))
-    add_box(bm_dark, (mx, my - 4.34, u2z + 0.72), (10.0, 0.16, 0.14))
-    add_box(bm_dark, (mx, my - 4.34, u2z + 2.74), (10.0, 0.16, 0.14))
+    # --- Walkable 2-Flight Grand Staircase from 1F (Z=3.10) to 2F (Z=8.90) ---
+    u2z = r1z + 1.65  # 8.90
+    add_stairs(bm_wood, (-3.8, 3.0, gz), 1.8, 4.2, 2.90, 11, direction="+Y", bm_ramp=bm_ramp)
+    add_box(bm_wood, (-3.8, 8.15, gz + 2.78), (2.0, 1.9, 0.24))  # Mid-landing top at Z=6.00
+    for px, py in [(-4.7, 7.3), (-2.9, 7.3), (-4.7, 9.0), (-2.9, 9.0)]:
+        add_box(bm_dark, (px, py, gz + 1.39), (0.16, 0.16, 2.78))
+    add_stairs(bm_wood, (-2.8, 8.15, gz + 2.90), 1.8, 4.2, 2.90, 11, direction="+X", bm_ramp=bm_ramp)
+    # Stair guard handrails (open edges only; NEVER across bottom entrance or 2F landing!)
+    add_box(bm_red, (-2.85, 5.1, gz + 2.32), (0.10, 4.3, 0.10), (0.60, 0.0, 0.0))
+    add_box(bm_red, (-3.8, 9.05, gz + 3.68), (2.0, 0.10, 0.10))
+    add_box(bm_red, (-4.75, 8.15, gz + 3.68), (0.10, 1.8, 0.10))
+    for rx, ry, rz_b in [(-2.85, 3.1, gz), (-2.85, 5.1, gz + 1.45), (-2.85, 7.2, gz + 2.90), (-4.75, 7.3, gz + 2.90), (-4.75, 9.0, gz + 2.90)]:
+        add_box(bm_red, (rx, ry, rz_b + 0.44), (0.11, 0.11, 0.88))
+    for sy_rail in (7.28, 9.02):
+        add_box(bm_red, (-0.7, sy_rail, gz + 5.20), (4.3, 0.10, 0.10), (0.0, -0.60, 0.0))
+        add_box(bm_red, (-2.7, sy_rail, gz + 3.34), (0.11, 0.11, 0.88))
+        add_box(bm_red, (-0.7, sy_rail, gz + 4.79), (0.11, 0.11, 0.88))
+        add_box(bm_red, (1.3, sy_rail, u2z + 0.44), (0.11, 0.11, 0.88))
+
+    # --- Hollow Walkable Upper Story (2F at u2z=8.90, X[-5.1..+8.1], Y[2.2..10.8], H=3.30) ---
+    # 2F floor slabs flush at Z = u2z (8.90) with stairwell cutout X[-4.9..+1.45], Y[4.2..9.2]
+    add_box(bm_wood, (-5.00, my, u2z - 0.07), (0.20, 8.6, 0.14))
+    add_box(bm_wood, (-1.725, 3.20, u2z - 0.07), (6.35, 2.0, 0.14))
+    add_box(bm_wood, (-1.725, 10.00, u2z - 0.07), (6.35, 1.6, 0.14))
+    add_box(bm_wood, (4.775, my, u2z - 0.07), (6.65, 8.6, 0.14))
+    # 2F balcony decks flush at u2z
+    add_box(bm_wood, (mx, my - 4.65, u2z - 0.07), (14.4, 0.80, 0.14))
+    add_box(bm_wood, (mx - 6.90, my - 0.35, u2z - 0.07), (0.60, 9.3, 0.14))
+    add_box(bm_wood, (mx + 6.90, my - 0.35, u2z - 0.07), (0.60, 9.3, 0.14))
+    # 2F stairwell guard railings on open drop edges ONLY (East landing Y[7.20..9.15] left 100% OPEN!)
+    add_box(bm_red, (-1.725, 4.25, u2z + 0.84), (6.35, 0.11, 0.10))
+    add_box(bm_red, (-1.725, 9.15, u2z + 0.84), (6.35, 0.11, 0.10))
+    add_box(bm_red, (-4.85, 6.70, u2z + 0.84), (0.11, 4.90, 0.10))
+    add_box(bm_red, (1.45, 5.725, u2z + 0.84), (0.11, 2.95, 0.10))
+    for rx, ry in [(-4.85, 4.25), (-2.75, 4.25), (-0.65, 4.25), (1.45, 4.25), (1.45, 5.75), (1.45, 7.20), (-4.85, 6.70), (-4.85, 9.15), (-2.75, 9.15), (-0.65, 9.15), (1.45, 9.15)]:
+        add_box(bm_red, (rx, ry, u2z + 0.42), (0.11, 0.11, 0.84))
+
+    # Hollow 2F Perimeter Walls (reach cleanly to ceiling u2z+3.60; zero sky gaps!)
+    uh2 = 3.55
+    add_box(bm_wood, (mx, my, u2z + 3.50), (13.3, 8.7, 0.14))  # Solid 2F wood ceiling slab below curved roof
+    add_box(bm_plaster, (mx, my + 4.30, u2z + uh2 * 0.5), (13.2, 0.20, uh2))
+    for sx in (mx - 6.60, mx + 6.60):
+        add_box(bm_plaster, (sx, my - 2.90, u2z + uh2 * 0.5), (0.20, 2.8, uh2))
+        add_box(bm_plaster, (sx, my + 2.90, u2z + uh2 * 0.5), (0.20, 2.8, uh2))
+        add_box(bm_plaster, (sx, my, u2z + 0.45), (0.20, 3.0, 0.90))
+        add_box(bm_plaster, (sx, my, u2z + 2.925), (0.20, 3.0, 1.25))
+        add_box(bm_shoji, (sx, my - 1.25, u2z + 1.55), (0.06, 0.65, 1.50))
+        add_box(bm_shoji, (sx, my + 1.25, u2z + 1.55), (0.06, 0.65, 1.50))
+    # 2F Front wall (Y = my - 4.30 = 2.20): center wide-open balcony doorway X[0.1..2.9] + flanking open shoji windows
+    for side in (-1.0, 1.0):
+        add_box(bm_plaster, (mx + side * 2.05, my - 4.30, u2z + uh2 * 0.5), (1.30, 0.20, uh2))
+        add_box(bm_plaster, (mx + side * 6.00, my - 4.30, u2z + uh2 * 0.5), (1.20, 0.20, uh2))
+        add_box(bm_plaster, (mx + side * 4.05, my - 4.30, u2z + 0.42), (2.70, 0.20, 0.84))
+        add_box(bm_plaster, (mx + side * 4.05, my - 4.30, u2z + 2.945), (2.70, 0.20, 1.21))
+        add_box(bm_shoji, (mx + side * 4.05, my - 4.32, u2z + 1.60), (2.70, 0.08, 1.60))
+    add_box(bm_plaster, (mx, my - 4.30, u2z + 2.975), (2.80, 0.20, 1.15))
+    # Wide-open sliding shoji leaves flanking the 2F balcony doorway
+    add_physical_door_assembly(bm_dark, bm_shoji, bm_gold, (mx, my - 4.30, u2z), 2.70, 2.35, facing="-Y", style="shoji", add_jambs=True, open_ratio=0.92)
+
     # Full crimson upper balcony front + side railings with crisp balusters (ref 07)
     add_box(bm_red, (mx, my - 4.95, u2z + 0.78), (14.4, 0.14, 0.11))
     add_box(bm_red, (mx, my - 4.95, u2z + 0.42), (14.4, 0.10, 0.08))
@@ -1517,11 +1631,19 @@ def build_sect_mansion_compound(col, mats, location=(0, 0, 0), rot_z_deg=0.0):
         add_box(bm_red, (mx + side * 7.12, my - 0.35, u2z + 0.42), (0.10, 9.2, 0.08))
         for by in (-3.6, -2.1, -0.6, 0.9, 2.4, 3.9):
             add_box(bm_red, (mx + side * 7.12, my + by, u2z + 0.44), (0.13, 0.13, 0.72))
-    for px in (-6.6, -2.2, 2.2, 6.6):
-        add_box(bm_dark, (mx + px, my - 4.3, u2z + 1.75), (0.24, 0.24, 3.3))
+    for px in (-6.6, -2.7, -1.4, 1.4, 2.7, 6.6):
+        add_box(bm_dark, (mx + px, my - 4.3, u2z + 1.65), (0.24, 0.24, 3.3))
 
     r2z = u2z + 3.45
-    add_curved_roof_shell(bm_roof, (mx, my), r2z, 17.8, 12.4, 4.3, 10.6, 0.18, 16, 10, 0.90, 0.50)
+    add_curved_roof_shell(
+        bm_roof, (mx, my), r2z, 17.8, 12.4, 4.3, 10.6, 0.18, 16, 10, 0.90, 0.50,
+        bm_underside=bm_wood,
+    )
+    # Exposed dark cedar ceiling beams & rafters inside 2F
+    for bx in (-4.2, -1.4, 1.4, 4.2):
+        add_box(bm_dark, (mx + bx, my, u2z + 3.25), (0.20, 8.6, 0.24))
+    for by in (-2.4, 0.0, 2.4):
+        add_box(bm_dark, (mx, my + by, u2z + 3.10), (13.2, 0.20, 0.26))
     ridge_top = r2z + 4.3 + 0.22
     add_box(bm_roof, (mx, my, ridge_top), (11.0, 0.50, 0.42))
     for side in (-1.0, 1.0):
@@ -1575,26 +1697,26 @@ def build_sect_mansion_compound(col, mats, location=(0, 0, 0), rot_z_deg=0.0):
 
     # ONLY ONE main exterior front entrance door on the 3-in-1 Mansion Complex (Sect_Council_Hall)
     bm_df, bm_dp, bm_dg = bmesh.new(), bmesh.new(), bmesh.new()
-    add_physical_door_assembly(bm_df, bm_dp, bm_dg, (mx, my - 5.8, gz), 2.65, 2.85, facing="-Y", style="wood", add_jambs=True)
+    add_physical_door_assembly(bm_df, bm_dp, bm_dg, (mx, my - 5.8, gz), 2.65, 2.85, facing="-Y", style="wood", add_jambs=True, open_ratio=0.92)
     finish_bmesh(bm_df, "PortalDoor_Sect_Council_Hall_Frame", col, parent=root, mat=mats["wood_dark"])
     finish_bmesh(bm_dp, "PortalDoor_Sect_Council_Hall_Panel", col, parent=root, mat=mats["wood"])
     finish_bmesh(bm_dg, "PortalDoor_Sect_Council_Hall_Gold", col, parent=root, mat=mats["gold"])
     interior_root = make_empty("Interior_Sect_Council_Hall", col, location=(0, 0, 0))
     interior_root.parent = root
     from zone01_interiors_lib import build_live_interior_mansion_and_dojo
-    build_live_interior_mansion_and_dojo(col, mats, interior_root, mx=mx, my=my, gz=gz, dx=dx, dy=dy, dz=dz)
+    build_live_interior_mansion_and_dojo(col, mats, interior_root, mx=mx, my=my, gz=gz, dx=dx, dy=dy, dz=dz, u2z=u2z)
     return root
 
 
 def build_village_house(
     col, mats, name="Village_House", location=(0, 0, 0), rot_z_deg=0.0,
-    scale=1.0, variant=0, has_door_alcove=False, portal_door_key=None
+    scale=1.0, variant=0, has_door_alcove=False, portal_door_key=None, interior_id=None
 ):
     """
-    Rich Japanese Harbour Town House matching ref 01 & 14:
-    warm wood siding, shoji lattice panels, real 3D physical sliding wooden/shoji doors,
-    semicircular arched gable koshi fan, upturned ridge end-caps, round marumado window,
-    side crates/barrels/planters, front stone steps + RampCol.
+    Rich Japanese Harbour Town House matching ref 01 & 14 + interior refs:
+    EVERY house is open & enterable with wide-open sliding shoji doorway,
+    zero blocking bars, 1F cozy room with exposed cedar rafters (variant 2)
+    or connected 1F + walkable stairs + 2F bedroom (variants 0/1).
     """
     root = make_empty(name, col, location=location, rot_z_deg=rot_z_deg)
     root.scale = (scale, scale, scale)
@@ -1607,105 +1729,86 @@ def build_village_house(
     bm_glow = bmesh.new()
     bm_gold = bmesh.new()
     bm_green = bmesh.new()
-    bm_idark = bmesh.new()
     bm_ramp = bmesh.new()
 
-    # Stone foundation plinth (top at 0.45m, cleanly below gz=0.50m wood floor to avoid Z-fighting)
+    door_key = portal_door_key if portal_door_key else name
+    int_key = interior_id if interior_id else (
+        "Hero_Home" if door_key == "Hero_Home_Interior" else door_key
+    )
+
+    # Stone foundation plinth (top at 0.45m, cleanly below gz=0.50m wood floor) + front stone stairs
     add_box(bm_stone, (0, 0, 0.05), (8.2, 7.2, 0.80))
-    add_stairs(bm_stone, (-1.2, -4.35, 0.0), 2.5, 0.90, 0.50, 3, direction="+Y", bm_ramp=bm_ramp)
+    add_stairs(bm_stone, (-1.2, -4.35, 0.0), 2.5, 1.25, 0.50, 4, direction="+Y", bm_ramp=bm_ramp)
 
-    gz, gh = 0.50, 2.75
-    if portal_door_key:
-        # Hollow walk-in ground floor with open front/side/back lattice windows + aligned live interior!
-        add_box(bm_wood, (0.0, 0.0, gz - 0.04), (7.3, 6.2, 0.08))
-        add_box(bm_wood, (0.0, 0.0, gz + gh - 0.04), (7.3, 6.2, 0.08))
-        # Front wall (-3.10): doorway at [-2.25..-0.15] & openable front window at [0.85..2.75]
-        add_box(bm_wood, (-2.95, -3.10, gz + gh * 0.5), (1.40, 0.22, gh))
-        add_box(bm_wood, (-1.20, -3.10, gz + 2.50), (2.10, 0.22, 0.50))
-        add_box(bm_wood, (0.35, -3.10, gz + gh * 0.5), (1.00, 0.22, gh))
-        add_box(bm_wood, (1.80, -3.10, gz + 0.36), (1.90, 0.22, 0.72))
-        add_box(bm_wood, (1.80, -3.10, gz + 2.40), (1.90, 0.22, 0.70))
-        add_box(bm_wood, (3.20, -3.10, gz + gh * 0.5), (0.90, 0.22, gh))
-        # Back wall (+3.10) with wide openable rear window bay [-2.20..+2.20]
-        add_box(bm_wood, (-2.925, 3.10, gz + gh * 0.5), (1.45, 0.22, gh))
-        add_box(bm_wood, (2.925, 3.10, gz + gh * 0.5), (1.45, 0.22, gh))
-        add_box(bm_wood, (0.0, 3.10, gz + 0.36), (4.40, 0.22, 0.72))
-        add_box(bm_wood, (0.0, 3.10, gz + 2.45), (4.40, 0.22, 0.60))
-        # Left & Right walls (+-3.65) with openable side window bays [-1.40..+1.40]
-        for sx in (-3.65, 3.65):
-            add_box(bm_wood, (sx, -2.25, gz + gh * 0.5), (0.22, 1.70, gh))
-            add_box(bm_wood, (sx, 2.25, gz + gh * 0.5), (0.22, 1.70, gh))
-            add_box(bm_wood, (sx, 0.0, gz + 0.39), (0.22, 2.80, 0.78))
-            add_box(bm_wood, (sx, 0.0, gz + 2.415), (0.22, 2.80, 0.67))
+    gz, gh = 0.50, 2.95
+    uz = gz + gh  # 3.45
 
-        bm_pf, bm_pp, bm_pg = bmesh.new(), bmesh.new(), bmesh.new()
-        add_physical_door_assembly(bm_pf, bm_pp, bm_pg, (-1.2, -3.10, gz), 2.10, 2.25, facing="-Y", style="shoji", add_jambs=True)
-        finish_bmesh(bm_pf, f"PortalDoor_{portal_door_key}_Frame", col, parent=root, mat=mats["wood_dark"])
-        finish_bmesh(bm_pp, f"PortalDoor_{portal_door_key}_Panel", col, parent=root, mat=mats["shoji"])
-        finish_bmesh(bm_pg, f"PortalDoor_{portal_door_key}_Gold", col, parent=root, mat=mats["gold"])
+    # Ground wood floor flush at Z = gz (0.50)
+    add_box(bm_wood, (0.0, 0.0, gz - 0.04), (7.3, 6.2, 0.08))
 
-        if portal_door_key == "Hero_Home_Interior":
-            interior_root = make_empty("Interior_Hero_Home", col, location=(0, 0, 0))
-            interior_root.parent = root
-            from zone01_interiors_lib import build_live_interior_hero_home
-            build_live_interior_hero_home(col, mats, interior_root, gz=gz)
-        elif portal_door_key == "Warrior_Dormitory":
-            interior_root = make_empty("Interior_Warrior_Dormitory", col, location=(0, 0, 0))
-            interior_root.parent = root
-            from zone01_interiors_lib import build_live_interior_dormitory
-            build_live_interior_dormitory(col, mats, interior_root, gz=gz)
-    else:
-        # Non-enterable house: lightweight solid shell + shoji windows
-        add_box(bm_wood, (0, 0.25, gz + gh * 0.5), (7.4, 5.7, gh))
-        add_box(bm_wood, (-3.0, -3.10, gz + gh * 0.5), (1.4, 0.22, gh))
-        add_box(bm_wood, (1.85, -3.10, gz + gh * 0.5), (3.7, 0.22, gh))
-        add_box(bm_wood, (-1.2, -3.10, gz + 2.48), (2.2, 0.22, 0.54))
-        add_box(bm_idark, (-1.2, -2.35, gz + 1.15), (2.1, 0.20, 2.25))
-        add_physical_door_assembly(bm_dark, bm_shoji, bm_gold, (-1.2, -3.10, gz), 2.10, 2.25, facing="-Y", style="shoji", add_jambs=True)
+    # Front wall (-3.10): wood wainscot (0.80m) + cream plaster upper (2.15m); wide doorway [-2.25..-0.15] & front window [0.85..2.75]
+    add_box(bm_wood, (-2.95, -3.10, gz + 0.40), (1.40, 0.22, 0.80))
+    add_box(bm_plaster, (-2.95, -3.10, gz + 0.80 + (gh - 0.80) * 0.5), (1.40, 0.22, gh - 0.80))
+    add_box(bm_plaster, (-1.20, -3.10, gz + 2.725), (2.10, 0.22, 0.45))
+    add_box(bm_wood, (0.35, -3.10, gz + 0.40), (1.00, 0.22, 0.80))
+    add_box(bm_plaster, (0.35, -3.10, gz + 0.80 + (gh - 0.80) * 0.5), (1.00, 0.22, gh - 0.80))
+    add_box(bm_wood, (1.80, -3.10, gz + 0.36), (1.90, 0.22, 0.72))
+    add_box(bm_plaster, (1.80, -3.10, gz + 2.50), (1.90, 0.22, 0.90))
+    add_box(bm_wood, (3.20, -3.10, gz + 0.40), (0.90, 0.22, 0.80))
+    add_box(bm_plaster, (3.20, -3.10, gz + 0.80 + (gh - 0.80) * 0.5), (0.90, 0.22, gh - 0.80))
+    # Back wall (+3.10): openable rear window bay at [-2.75..-0.85] & solid wall [-0.85..+3.65] behind shelf/oshiire
+    add_box(bm_wood, (-3.20, 3.10, gz + 0.40), (0.90, 0.22, 0.80))
+    add_box(bm_plaster, (-3.20, 3.10, gz + 0.80 + (gh - 0.80) * 0.5), (0.90, 0.22, gh - 0.80))
+    add_box(bm_wood, (-1.80, 3.10, gz + 0.36), (1.90, 0.22, 0.72))
+    add_box(bm_plaster, (-1.80, 3.10, gz + 2.55), (1.90, 0.22, 0.80))
+    add_box(bm_wood, (1.40, 3.10, gz + 0.40), (4.50, 0.22, 0.80))
+    add_box(bm_plaster, (1.40, 3.10, gz + 0.80 + (gh - 0.80) * 0.5), (4.50, 0.22, gh - 0.80))
+    # Left & Right walls (+-3.65) with openable side window bays [-1.40..+1.40]
+    for sx in (-3.65, 3.65):
+        add_box(bm_wood, (sx, -2.25, gz + 0.40), (0.22, 1.70, 0.80))
+        add_box(bm_plaster, (sx, -2.25, gz + 0.80 + (gh - 0.80) * 0.5), (0.22, 1.70, gh - 0.80))
+        add_box(bm_wood, (sx, 2.25, gz + 0.40), (0.22, 1.70, 0.80))
+        add_box(bm_plaster, (sx, 2.25, gz + 0.80 + (gh - 0.80) * 0.5), (0.22, 1.70, gh - 0.80))
+        add_box(bm_wood, (sx, 0.0, gz + 0.39), (0.22, 2.80, 0.78))
+        add_box(bm_plaster, (sx, 0.0, gz + 2.515), (0.22, 2.80, 0.87))
 
-        # Shoji lattice front & side windows with dark cedar mullions
-        add_box(bm_shoji, (1.8, -3.12, gz + 1.38), (2.0, 0.10, 1.42))
-        for wx in (1.15, 1.80, 2.45):
-            add_box(bm_dark, (wx, -3.17, gz + 1.38), (0.045, 0.05, 1.42))
-        add_box(bm_dark, (1.8, -3.17, gz + 1.38), (2.02, 0.05, 0.045))
-        for px in (-3.65, 3.65):
-            for wy in (-1.8, 0.0, 1.8):
-                add_box(bm_shoji, (px + (0.06 if px > 0 else -0.06), wy, gz + 1.8), (0.10, 1.25, 1.20))
-
-        # Decorative round marumado window with shoji backing & cross mullions (ref 01)
-        add_cylinder(bm_dark, (2.4, -3.12, gz + 1.55), (2.4, -3.22, gz + 1.55), 0.50, 0.50, 14)
-        add_cylinder(bm_shoji, (2.4, -3.14, gz + 1.55), (2.4, -3.23, gz + 1.55), 0.41, 0.41, 14)
-        add_box(bm_dark, (2.4, -3.23, gz + 1.55), (0.80, 0.04, 0.05))
-        add_box(bm_dark, (2.4, -3.23, gz + 1.55), (0.05, 0.04, 0.80))
+    # Wide-open sliding shoji doorway (leaves slid 92% open to sides in Blender; Godot replaces with DoorPortal)
+    bm_pf, bm_pp, bm_pg = bmesh.new(), bmesh.new(), bmesh.new()
+    add_physical_door_assembly(
+        bm_pf, bm_pp, bm_pg, (-1.2, -3.10, gz), 2.10, 2.50,
+        facing="-Y", style="shoji", add_jambs=True, open_ratio=0.92
+    )
+    finish_bmesh(bm_pf, f"PortalDoor_{door_key}_Frame", col, parent=root, mat=mats["wood_dark"])
+    finish_bmesh(bm_pp, f"PortalDoor_{door_key}_Panel", col, parent=root, mat=mats["shoji"])
+    finish_bmesh(bm_pg, f"PortalDoor_{door_key}_Gold", col, parent=root, mat=mats["gold"])
 
     # Timber framing posts & sill/lintel beams (kept clear of doorway [-2.25..-0.15] & openable windows!)
     for px in (-3.65, -2.34, -0.06, 0.76, 2.84, 3.65):
         add_box(bm_dark, (px, -3.12, gz + gh * 0.5), (0.18, 0.24, gh))
-    for px in (-3.65, -2.29, 2.29, 3.65):
+    for px in (-3.65, -2.84, -0.76, 1.40, 3.65):
         add_box(bm_dark, (px, 3.12, gz + gh * 0.5), (0.18, 0.24, gh))
     for py in (-3.12, 3.12):
-        add_box(bm_dark, (0, py, gz + 2.60), (7.5, 0.24, 0.18))
+        add_box(bm_dark, (0, py, gz + gh - 0.15), (7.5, 0.24, 0.18))
     # Front horizontal mid-rail ONLY on solid wall segments (never blocking doorway or front window)
     for rx, rw in [(-2.95, 1.38), (0.35, 0.80), (3.20, 0.90)]:
-        add_box(bm_dark, (rx, -3.12, gz + 1.05), (rw, 0.24, 0.10))
-    # Rear horizontal mid-rail ONLY on solid wall segments (never crossing rear window [-2.20..2.20])
-    for rx, rw in [(-2.925, 1.44), (2.925, 1.44)]:
-        add_box(bm_dark, (rx, 3.12, gz + 1.05), (rw, 0.24, 0.10))
+        add_box(bm_dark, (rx, -3.12, gz + 0.82), (rw, 0.24, 0.10))
+    # Rear horizontal mid-rail ONLY on solid wall segments (never crossing rear window [-2.75..-0.85])
+    for rx, rw in [(-3.20, 0.88), (1.40, 4.48)]:
+        add_box(bm_dark, (rx, 3.12, gz + 0.82), (rw, 0.24, 0.10))
     for px in (-3.65, 3.65):
-        add_box(bm_dark, (px, 0, gz + 2.60), (0.24, 6.4, 0.18))
+        add_box(bm_dark, (px, 0, gz + gh - 0.15), (0.24, 6.4, 0.18))
         # Side horizontal mid-rail ONLY on solid wall segments (never crossing side windows [-1.40..1.40])
         for ry, rd in [(-2.25, 1.68), (2.25, 1.68)]:
-            add_box(bm_dark, (px, ry, gz + 1.05), (0.24, rd, 0.10))
+            add_box(bm_dark, (px, ry, gz + 0.82), (0.24, rd, 0.10))
 
     # Lower hisashi eaves + curved entry canopy hood + hanging lantern + timber signboard
-    add_box(bm_roof, (0.0, -3.75, gz + 2.55), (8.4, 1.50, 0.15), (0.34, 0, 0))
+    add_box(bm_roof, (0.0, -3.75, gz + 2.75), (8.4, 1.50, 0.15), (0.34, 0, 0))
     if variant != 2:
-        add_curved_roof_shell(bm_roof, (-1.2, -4.08), gz + 2.40, 2.8, 1.50, 0.70, 0.2, 0.10, 8, 5, 0.24, 0.12)
-        # Support brackets under porch canopy
+        add_curved_roof_shell(bm_roof, (-1.2, -4.08), gz + 2.65, 2.8, 1.50, 0.70, 0.2, 0.10, 8, 5, 0.24, 0.12)
         for bx in (-2.35, -0.05):
-            add_box(bm_dark, (bx, -3.95, gz + 1.32), (0.13, 0.13, 2.22))
-    add_detailed_hanging_lantern(bm_dark, bm_glow, (0.45, -3.95, gz + 1.88), radius=0.16, height=0.40)
-    add_box(bm_wood, (0.72, -3.22, gz + 1.68), (0.34, 0.06, 0.72))
+            add_box(bm_dark, (bx, -3.95, gz + 1.42), (0.13, 0.13, 2.45))
+    add_detailed_hanging_lantern(bm_dark, bm_glow, (0.45, -3.95, gz + 2.02), radius=0.16, height=0.40)
+    add_box(bm_wood, (0.72, -3.22, gz + 1.72), (0.34, 0.06, 0.72))
 
     # Barrels, ceramic jars, crates, & wooden flower planter box beside front entrance (ref 01!)
     for bx, by, bh in [(3.05, -3.65, 0.78), (2.42, -3.90, 0.64)]:
@@ -1717,48 +1820,115 @@ def build_village_house(
     add_box(bm_wood, (1.55, -3.72, gz + 0.18), (0.85, 0.42, 0.34))
     add_box(bm_green, (1.55, -3.72, gz + 0.40), (0.74, 0.32, 0.18))
 
-    # Upper story (variant 0/1: 2-story timber + shoji + balcony; variant 2: low workshop cottage)
-    uz = gz + gh
+    # Upper story (variant 0/1: connected 2F with stairwell & hollow bedroom; variant 2: 1F open rafters)
     if variant != 2:
-        uh = 2.45
-        add_box(bm_wood, (0.0, 0.1, uz + uh * 0.5), (6.2, 5.8, uh))
-        add_box(bm_plaster, (0.0, 0.1, uz + uh * 0.72), (6.24, 5.84, uh * 0.45))
-        for px in (-3.05, -1.0, 1.0, 3.05):
-            for py in (-2.85, 2.95):
-                add_box(bm_dark, (px, py, uz + uh * 0.5), (0.16, 0.16, uh))
+        uh = 2.55
+        # 1F ceiling / 2F floor slab (top flush at uz=3.45) with stairwell cutout X[+1.55..+3.00], Y[-1.95..+1.70]
+        add_box(bm_wood, (-1.05, 0.0, uz - 0.07), (5.20, 6.20, 0.14))
+        add_box(bm_wood, (3.325, 0.0, uz - 0.07), (0.65, 6.20, 0.14))
+        add_box(bm_wood, (2.275, -2.525, uz - 0.07), (1.45, 1.15, 0.14))
+        add_box(bm_wood, (2.275, 2.40, uz - 0.07), (1.45, 1.40, 0.14))
+
+        # Walkable wooden staircase from 1F (gz=0.50) to 2F (uz=3.45) + RampCol + handrail
+        add_stairs(bm_wood, (2.275, -1.90, gz), 1.30, 3.55, gh, 12, direction="+Y", bm_ramp=bm_ramp)
+        add_box(bm_dark, (1.58, -1.90, gz + 0.46), (0.11, 0.11, 0.92))
+        add_box(bm_dark, (1.58, -0.125, gz + 2.02), (0.09, 4.45, 0.09), (0.69, 0.0, 0.0))
+        for sy_p, sz_p in [(-0.70, gz + 0.98), (0.50, gz + 1.98), (1.65, uz)]:
+            add_box(bm_dark, (1.58, sy_p, sz_p + 0.44), (0.09, 0.09, 0.88))
+
+        # 2F stairwell guard railings on open drop edges ONLY (North landing Y=+1.70 left 100% OPEN!)
+        add_box(bm_dark, (1.55, -0.125, uz + 0.84), (0.10, 3.65, 0.09))
+        add_box(bm_dark, (2.275, -1.95, uz + 0.84), (1.45, 0.10, 0.09))
+        for rx, ry in [(1.55, -1.95), (1.55, -0.75), (1.55, 0.45), (1.55, 1.68), (2.28, -1.95), (2.98, -1.95)]:
+            add_box(bm_dark, (rx, ry, uz + 0.42), (0.09, 0.09, 0.84))
+
+        # Hollow 2F walls (X[-3.10..+3.10], Y[-2.80..+3.00], height uh=2.55)
+        # Back (+Y = +3.00) & Side walls (X = +-3.10, with wide open shoji window on West wall -3.10)
+        add_box(bm_wood, (0.0, 3.00, uz + 0.42), (6.20, 0.18, 0.84))
+        add_box(bm_plaster, (0.0, 3.00, uz + 0.84 + (uh - 0.84) * 0.5), (6.20, 0.18, uh - 0.84))
+        # East wall (+3.10) solid wood lower + plaster upper
+        add_box(bm_wood, (3.10, 0.10, uz + 0.42), (0.18, 5.80, 0.84))
+        add_box(bm_plaster, (3.10, 0.10, uz + 0.84 + (uh - 0.84) * 0.5), (0.18, 5.80, uh - 0.84))
+        # West wall (-3.10) with wide-open shoji window bay Y[-1.0..+1.2], Z[uz+0.68..uz+2.05]
+        add_box(bm_wood, (-3.10, -1.90, uz + 0.42), (0.18, 1.80, 0.84))
+        add_box(bm_plaster, (-3.10, -1.90, uz + 0.84 + (uh - 0.84) * 0.5), (0.18, 1.80, uh - 0.84))
+        add_box(bm_wood, (-3.10, 2.10, uz + 0.42), (0.18, 1.80, 0.84))
+        add_box(bm_plaster, (-3.10, 2.10, uz + 0.84 + (uh - 0.84) * 0.5), (0.18, 1.80, uh - 0.84))
+        add_box(bm_wood, (-3.10, 0.10, uz + 0.34), (0.18, 2.20, 0.68))
+        add_box(bm_plaster, (-3.10, 0.10, uz + 2.30), (0.18, 2.20, 0.50))
+        add_box(bm_dark, (-3.10, 0.10, uz + 0.68), (0.22, 2.28, 0.08))
+        add_box(bm_dark, (-3.10, 0.10, uz + 2.05), (0.22, 2.28, 0.08))
+        for sy_w in (-0.85, 1.05):
+            add_box(bm_shoji, (-3.10, sy_w, uz + 1.36), (0.06, 0.65, 1.34))
+            add_box(bm_dark, (-3.10, sy_w, uz + 1.36), (0.08, 0.05, 1.34))
+
+        # 2F Front wall (Y = -2.80): open sliding shoji doorway to balcony (variant 0) or wide open shoji window (variant 1)
+        for side in (-1.0, 1.0):
+            add_box(bm_wood, (side * 2.15, -2.80, uz + 0.42), (1.90, 0.18, 0.84))
+            add_box(bm_plaster, (side * 2.15, -2.80, uz + 0.84 + (uh - 0.84) * 0.5), (1.90, 0.18, uh - 0.84))
         if variant == 0:
-            add_box(bm_wood, (0.0, -3.35, uz + 0.08), (6.4, 1.10, 0.14))
+            # Balcony deck flush at uz + perimeter railing + wide-open sliding shoji doorway (no blocking bars!)
+            add_box(bm_wood, (0.0, -3.35, uz - 0.06), (6.4, 1.10, 0.12))
             for bx in (-3.05, -2.28, -1.52, -0.76, 0.0, 0.76, 1.52, 2.28, 3.05):
-                add_box(bm_dark, (bx, -3.84, uz + 0.52), (0.08, 0.08, 0.88))
-            add_box(bm_dark, (0.0, -3.84, uz + 0.92), (6.3, 0.10, 0.09))
-            add_box(bm_dark, (0.0, -3.84, uz + 0.50), (6.3, 0.07, 0.06))
-        add_box(bm_shoji, (0.0, -2.84, uz + 1.08), (2.6, 0.10, 1.90))
-        for ux in (-0.86, 0.0, 0.86):
-            add_box(bm_dark, (ux, -2.89, uz + 1.08), (0.05, 0.05, 1.90))
+                add_box(bm_dark, (bx, -3.84, uz + 0.46), (0.08, 0.08, 0.92))
+            add_box(bm_dark, (0.0, -3.84, uz + 0.90), (6.3, 0.10, 0.09))
+            add_box(bm_dark, (0.0, -3.84, uz + 0.46), (6.3, 0.07, 0.06))
+            add_box(bm_plaster, (0.0, -2.80, uz + 2.30), (2.40, 0.18, 0.50))
+            add_physical_door_assembly(
+                bm_dark, bm_shoji, bm_gold, (0.0, -2.80, uz), 2.30, 2.05,
+                facing="-Y", style="shoji", add_jambs=True, open_ratio=0.92
+            )
+        else:
+            # Wide-open sliding shoji window overlooking village/sea (matching 1797557482420.png)
+            add_box(bm_wood, (0.0, -2.80, uz + 0.34), (2.40, 0.18, 0.68))
+            add_box(bm_plaster, (0.0, -2.80, uz + 2.30), (2.40, 0.18, 0.50))
+            add_box(bm_dark, (0.0, -2.80, uz + 0.68), (2.50, 0.22, 0.08))
+            add_box(bm_dark, (0.0, -2.80, uz + 2.05), (2.50, 0.22, 0.08))
+            for sx_w in (-0.98, 0.98):
+                add_box(bm_shoji, (sx_w, -2.80, uz + 1.36), (0.58, 0.06, 1.32))
+                add_box(bm_dark, (sx_w, -2.80, uz + 1.36), (0.05, 0.08, 1.34))
+
+        for px in (-3.05, -1.20, 1.20, 3.05):
+            for py in (-2.80, 3.00):
+                add_box(bm_dark, (px, py, uz + uh * 0.5), (0.16, 0.16, uh))
         roof_z = uz + uh - 0.10
         rw, rd, rh = 8.8, 8.0, 2.75
+        beam_z = roof_z - 0.04
+        beam_w = 6.10
     else:
+        # Single-story house: NO ceiling slab, exposed cedar roof rafters directly above 1F (1797557473784.png)!
         roof_z = uz - 0.10
-        rw, rd, rh = 9.0, 7.8, 2.55
+        rw, rd, rh = 9.0, 7.8, 2.65
+        beam_z = roof_z - 0.04
+        beam_w = 7.20
 
-    # Y-ridge gable curved slate tile roof + upturned onigawara ridge ends (ref 01!)
+    # Exposed dark cedar tie-beams, king posts, and ridge beam under the gable roof
+    for by in (-2.0, 0.0, 2.0):
+        add_box(bm_dark, (0.0, by, beam_z), (beam_w, 0.16, 0.20))
+        add_box(bm_dark, (0.0, by, beam_z + rh * 0.48), (0.16, 0.16, rh * 0.92))
+    add_box(bm_dark, (0.0, 0.0, roof_z + rh - 0.16), (0.18, rd * 0.80, 0.22))
+
+    # Y-ridge gable curved slate tile roof (exterior) + warm cedar plank underside (interior) + upturned onigawara ridge ends
     nx_r, ny_r = 10, 8
-    tg, bg = [], []
+    tg, bg, ug = [], [], []
     for i in range(nx_r + 1):
         u = -1.0 + 2.0 * (i / nx_r)
-        tr, br = [], []
+        tr, br, ur = [], [], []
         for j in range(ny_r + 1):
             v = -1.0 + 2.0 * (j / ny_r)
             px, py = u * rw * 0.5, v * rd * 0.5
             pz = roof_z + rh * ((1.0 - abs(u)) ** 1.40) + 0.36 * (abs(u) ** 2.5) * (0.4 + 0.6 * abs(v) ** 2)
             tr.append(bm_roof.verts.new((px, py, pz + 0.08)))
             br.append(bm_roof.verts.new((px, py, pz - 0.08)))
+            ur.append(bm_wood.verts.new((px, py, pz - 0.105)))
         tg.append(tr)
         bg.append(br)
+        ug.append(ur)
     for i in range(nx_r):
         for j in range(ny_r):
             bm_roof.faces.new([tg[i][j], tg[i + 1][j], tg[i + 1][j + 1], tg[i][j + 1]])
             bm_roof.faces.new([bg[i][j], bg[i][j + 1], bg[i + 1][j + 1], bg[i + 1][j]])
+            bm_wood.faces.new([ug[i][j], ug[i][j + 1], ug[i + 1][j + 1], ug[i + 1][j]])
     add_box(bm_roof, (0.0, 0.0, roof_z + rh + 0.16), (0.36, rd + 0.35, 0.28))
     for end_y in (-rd * 0.5 - 0.12, rd * 0.5 + 0.12):
         add_box(bm_roof, (0.0, end_y, roof_z + rh + 0.34), (0.40, 0.44, 0.42), (0.28 if end_y > 0 else -0.28, 0, 0))
@@ -1783,13 +1953,21 @@ def build_village_house(
     finish_bmesh(bm_glow, f"{name}_Lantern", col, parent=root, mat=mats["lantern_glow"])
     finish_bmesh(bm_gold, f"{name}_Brass", col, parent=root, mat=mats["gold"])
     finish_bmesh(bm_green, f"{name}_Planter", col, parent=root, mat=mats["pine"])
-    finish_bmesh(bm_idark, f"{name}_DoorRecess", col, parent=root, mat=mats["interior_dark"])
     finish_bmesh(bm_ramp, f"{name}_RampCol", col, parent=root, mat=mats["ramp_col"], hide_render=True)
+
+    interior_root = make_empty(f"Interior_{int_key}", col, location=(0, 0, 0))
+    interior_root.parent = root
+    if variant == 2:
+        from zone01_interiors_lib import build_live_interior_village_1f_house
+        build_live_interior_village_1f_house(col, mats, interior_root, gz=gz)
+    else:
+        from zone01_interiors_lib import build_live_interior_village_2f_house
+        build_live_interior_village_2f_house(col, mats, interior_root, gz=gz, uz=uz)
     return root
 
 
 def build_tea_house_tavern(col, mats, location=(0, 0, 0), rot_z_deg=0.0):
-    """Distinct larger 2-story Tea House & Tavern (ref 10) with openable doorway alcove & RampCol."""
+    """Distinct larger 2-story Tea House & Tavern (ref 10) with walkable 2F staircase & furnished 2F room."""
     root = make_empty("Town_Tea_House_Tavern", col, location=location, rot_z_deg=rot_z_deg)
     bm_stone = bmesh.new()
     bm_wood = bmesh.new()
@@ -1800,7 +1978,6 @@ def build_tea_house_tavern(col, mats, location=(0, 0, 0), rot_z_deg=0.0):
     bm_glow = bmesh.new()
     bm_blue = bmesh.new()
     bm_red = bmesh.new()
-    bm_idark = bmesh.new()
     bm_ramp = bmesh.new()
 
     # Plinth top at 0.51m (cleanly below gz=0.60m wood floor [0.52..0.60] -> zero floor Z-fighting)
@@ -1808,9 +1985,27 @@ def build_tea_house_tavern(col, mats, location=(0, 0, 0), rot_z_deg=0.0):
     add_stairs(bm_stone, (0.0, -6.1, 0.0), 3.6, 1.0, 0.60, 3, direction="+Y", bm_ramp=bm_ramp)
     gz = 0.60
     gh_tav = 4.35
-    # Interior floor [0.52..0.60] & ceiling [4.83..4.93] slabs (cleanly separated from stone plinth & upper story)
+    uz = gz + gh_tav  # 4.95
+
+    # 1F floor [0.52..0.60] & 1F ceiling / 2F floor [4.83..4.95] with stairwell cutout X[-5.75..-3.95], Y[-0.70..+4.15]
     add_box(bm_wood, (0.0, 0.0, gz - 0.04), (13.1, 9.1, 0.08))
-    add_box(bm_wood, (0.0, 0.0, gz + gh_tav - 0.07), (13.1, 9.1, 0.10))
+    add_box(bm_wood, (-6.15, 0.0, uz - 0.06), (0.80, 9.10, 0.12))
+    add_box(bm_wood, (-4.85, -2.625, uz - 0.06), (1.80, 3.85, 0.12))
+    add_box(bm_wood, (-4.85, 4.35, uz - 0.06), (1.80, 0.40, 0.12))
+    add_box(bm_wood, (1.30, 0.0, uz - 0.06), (10.50, 9.10, 0.12))
+
+    # Walkable 2-flight Staircase from 1F (gz=0.60) to 2F (uz=4.95) + RampCol
+    add_stairs(bm_wood, (-2.4, 3.35, gz), 1.50, 3.10, 2.25, 9, direction="-X", bm_ramp=bm_ramp)
+    add_box(bm_wood, (-4.85, 3.25, gz + 2.15), (1.80, 1.80, 0.20))  # Mid-landing top at Z=2.85
+    for px, py in [(-5.68, 2.42), (-4.02, 2.42), (-5.68, 4.08), (-4.02, 4.08)]:
+        add_box(bm_dark, (px, py, gz + 1.07), (0.14, 0.14, 2.14))
+    add_stairs(bm_wood, (-4.85, 2.35, gz + 2.25), 1.50, 3.05, 2.10, 8, direction="-Y", bm_ramp=bm_ramp)
+    # Stair handrail along open sides (South of Flight 1, East of Flight 2; 2F South landing Y=-0.70 left 100% OPEN!)
+    add_box(bm_dark, (-3.95, 2.55, gz + 1.48), (3.15, 0.10, 0.09), (0.0, 0.62, 0.0))
+    add_box(bm_dark, (-2.40, 2.55, gz + 0.42), (0.10, 0.10, 0.84))
+    add_box(bm_dark, (-3.95, 2.55, gz + 1.55), (0.10, 0.10, 0.84))
+    add_box(bm_dark, (-4.05, 0.825, gz + 3.72), (0.10, 3.10, 0.09), (-0.60, 0.0, 0.0))
+
     # Back (+Y) wall with wide openable rear vista bay [-2.6..+2.6] (wood wainscot + cream plaster upper wall)
     for side in (-1.0, 1.0):
         add_box(bm_wood, (side * 4.54, 4.6, gz + 0.60), (3.88, 0.22, 1.20))
@@ -1852,17 +2047,54 @@ def build_tea_house_tavern(col, mats, location=(0, 0, 0), rot_z_deg=0.0):
 
     # Lower front eaves awning
     add_curved_roof_shell(bm_roof, (0.0, -5.1), gz + 3.65, 14.8, 2.4, 0.72, 12.6, 0.14, 12, 5, 0.26, 0.12)
-    # Upper floor + gallery balcony + shoji windows
-    uz = gz + gh_tav
-    add_box(bm_plaster, (0.0, 0.2, uz + 1.45), (11.6, 8.2, 2.9))
-    add_box(bm_shoji, (0.0, -3.92, uz + 1.45), (8.6, 0.14, 1.9))
-    add_box(bm_wood, (0.0, -4.3, uz + 0.10), (12.0, 1.15, 0.16))
+
+    # --- Hollow Walkable Upper Story (2F at uz=4.95, X[-5.8..+5.8], Y[-3.9..+4.3], H=3.20 + wood ceiling slab!) ---
+    uh_tav = 3.20
+    add_box(bm_wood, (0.0, 0.20, uz + 3.12), (11.7, 8.3, 0.14))  # Solid 2F wood ceiling slab below curved roof
+    # 2F stairwell guard railing along open East edge X=-3.95 (Y[-0.70..+4.15]); South landing Y=-0.70 is 100% OPEN!
+    add_box(bm_dark, (-3.95, 1.725, uz + 0.84), (0.11, 4.85, 0.10))
+    for ry in (-0.70, 0.50, 1.70, 2.90, 4.10):
+        add_box(bm_dark, (-3.95, ry, uz + 0.42), (0.10, 0.10, 0.84))
+
+    # Hollow 2F walls (Back +4.3, Left -5.8, Right +5.8 with open shoji window, Front -3.9 with balcony doorway & windows)
+    add_box(bm_wood, (0.0, 4.30, uz + 0.45), (11.6, 0.20, 0.90))
+    add_box(bm_plaster, (0.0, 4.30, uz + 0.90 + (uh_tav - 0.90) * 0.5), (11.6, 0.20, uh_tav - 0.90))
+    add_box(bm_wood, (-5.80, 0.20, uz + 0.45), (0.20, 8.2, 0.90))
+    add_box(bm_plaster, (-5.80, 0.20, uz + 0.90 + (uh_tav - 0.90) * 0.5), (0.20, 8.2, uh_tav - 0.90))
+    # East 2F wall (+5.80) with wide openable shoji window bay Y[-1.4..+1.8]
+    add_box(bm_plaster, (5.80, -2.65, uz + uh_tav * 0.5), (0.20, 2.5, uh_tav))
+    add_box(bm_plaster, (5.80, 3.05, uz + uh_tav * 0.5), (0.20, 2.5, uh_tav))
+    add_box(bm_wood, (5.80, 0.20, uz + 0.36), (0.20, 3.2, 0.72))
+    add_box(bm_plaster, (5.80, 0.20, uz + 2.65), (0.20, 3.2, 1.10))
+    for sy_w in (-1.05, 1.45):
+        add_box(bm_shoji, (5.80, sy_w, uz + 1.41), (0.06, 0.68, 1.38))
+    # Front 2F wall (-3.90): wide-open sliding shoji doorway onto balcony X[-1.3..+1.3] + flanking shoji windows
+    for side in (-1.0, 1.0):
+        add_box(bm_plaster, (side * 1.70, -3.90, uz + uh_tav * 0.5), (0.80, 0.20, uh_tav))
+        add_box(bm_plaster, (side * 5.25, -3.90, uz + uh_tav * 0.5), (1.10, 0.20, uh_tav))
+        add_box(bm_wood, (side * 3.40, -3.90, uz + 0.38), (2.60, 0.20, 0.76))
+        add_box(bm_plaster, (side * 3.40, -3.90, uz + 2.67), (2.60, 0.20, 1.06))
+        add_box(bm_shoji, (side * 3.40, -3.92, uz + 1.45), (2.60, 0.08, 1.40))
+    add_box(bm_plaster, (0.0, -3.90, uz + 2.70), (2.60, 0.20, 1.00))
+    bm_g_tmp = bmesh.new()
+    add_physical_door_assembly(bm_dark, bm_shoji, bm_g_tmp, (0.0, -3.90, uz), 2.50, 2.20, facing="-Y", style="shoji", add_jambs=True, open_ratio=0.92)
+    bm_g_tmp.free()
+    # 2F front balcony deck & railings
+    add_box(bm_wood, (0.0, -4.35, uz - 0.05), (12.0, 1.00, 0.12))
     add_box(bm_dark, (0.0, -4.82, uz + 0.90), (11.8, 0.10, 0.10))
     for bx in (-5.8, -2.9, 0.0, 2.9, 5.8):
-        add_box(bm_dark, (bx, -4.82, uz + 0.50), (0.12, 0.12, 0.85))
+        add_box(bm_dark, (bx, -4.82, uz + 0.48), (0.12, 0.12, 0.85))
+    # Exposed cedar ceiling beams inside 2F (cleanly below ceiling slab uz+3.05)
+    for bx in (-3.2, 0.0, 3.2):
+        add_box(bm_dark, (bx, 0.20, uz + 2.98), (0.18, 8.2, 0.18))
+    for by in (-2.0, 0.2, 2.4):
+        add_box(bm_dark, (0.0, by, uz + 2.84), (11.6, 0.18, 0.18))
 
-    # Main curved irimoya roof + ridge end caps
-    add_curved_roof_shell(bm_roof, (0.0, 0.0), uz + 2.95, 16.2, 12.0, 3.7, 10.0, 0.18, 16, 10, 0.72, 0.44)
+    # Main curved irimoya roof + cedar underside planking + ridge end caps
+    add_curved_roof_shell(
+        bm_roof, (0.0, 0.0), uz + 2.95, 16.2, 12.0, 3.7, 10.0, 0.18, 16, 10, 0.72, 0.44,
+        bm_underside=bm_wood,
+    )
     add_box(bm_roof, (0.0, 0.0, uz + 6.70), (10.2, 0.42, 0.34))
 
     finish_bmesh(bm_stone, "Tavern_Plinth", col, parent=root, mat=mats["stone"])
@@ -1877,14 +2109,14 @@ def build_tea_house_tavern(col, mats, location=(0, 0, 0), rot_z_deg=0.0):
     finish_bmesh(bm_ramp, "Tavern_RampCol", col, parent=root, mat=mats["ramp_col"], hide_render=True)
 
     bm_tf, bm_tp, bm_tg = bmesh.new(), bmesh.new(), bmesh.new()
-    add_physical_door_assembly(bm_tf, bm_tp, bm_tg, (0.0, -4.6, gz), 2.65, 2.65, facing="-Y", style="shoji", add_jambs=True)
+    add_physical_door_assembly(bm_tf, bm_tp, bm_tg, (0.0, -4.6, gz), 2.65, 2.65, facing="-Y", style="shoji", add_jambs=True, open_ratio=0.92)
     finish_bmesh(bm_tf, "PortalDoor_Tavern_Interior_Frame", col, parent=root, mat=mats["wood_dark"])
     finish_bmesh(bm_tp, "PortalDoor_Tavern_Interior_Panel", col, parent=root, mat=mats["shoji"])
     finish_bmesh(bm_tg, "PortalDoor_Tavern_Interior_Gold", col, parent=root, mat=mats["gold"])
     interior_root = make_empty("Interior_Tavern", col, location=(0, 0, 0))
     interior_root.parent = root
     from zone01_interiors_lib import build_live_interior_tavern
-    build_live_interior_tavern(col, mats, interior_root, gz=gz)
+    build_live_interior_tavern(col, mats, interior_root, gz=gz, uz=uz)
     return root
 
 
@@ -2262,30 +2494,59 @@ def build_shared_bush_instance(col, stylized_lib, name, location, rot_z_deg=0.0,
     return obj
 
 
-def build_shared_village_house_instance(col, mats, name, location, rot_z_deg=0.0, scale=1.0, variant=0):
+def build_shared_village_house_instance(
+    col, mats, name, location, rot_z_deg=0.0, scale=1.0, variant=0, interior_id=None
+):
     """
-    Create an instanced non-enterable Village House sharing cached archetype Meshes
-    by variant (0/1/2) so GLB stays compact and Godot batches houses into MultiMeshInstance3Ds.
+    Create an instanced OPEN & ENTERABLE Village House sharing cached archetype Meshes
+    by variant (0/1/2) for both the hollow shell and its culled Interior_* subtree,
+    so GLB stays compact and Godot batches exterior shells into MultiMeshInstance3Ds.
     """
+    int_key = interior_id if interior_id else name
     if variant not in _HOUSE_ARCHETYPE_CACHE:
         tmp_name = f"_ArchHouse_v{variant}"
         tmp_root = build_village_house(
             col, mats, tmp_name, (0.0, 0.0, 0.0), 0.0, 1.0, variant,
-            has_door_alcove=True, portal_door_key=None,
+            has_door_alcove=True, portal_door_key=tmp_name, interior_id=tmp_name,
         )
-        parts = []
+        shell_parts = []
+        portal_parts = []
+        interior_parts = []
         for ch in list(tmp_root.children):
-            suffix = ch.name[len(tmp_name) + 1:]
-            parts.append((suffix, ch.data, ch.hide_render))
-            bpy.data.objects.remove(ch, do_unlink=True)
+            if ch.name.startswith("Interior_"):
+                for ich in list(ch.children):
+                    interior_parts.append((ich.name, ich.data, ich.hide_render))
+                    bpy.data.objects.remove(ich, do_unlink=True)
+                bpy.data.objects.remove(ch, do_unlink=True)
+            elif ch.name.startswith(f"PortalDoor_{tmp_name}_"):
+                psuf = ch.name[len(f"PortalDoor_{tmp_name}_"):]
+                portal_parts.append((psuf, ch.data, ch.hide_render))
+                bpy.data.objects.remove(ch, do_unlink=True)
+            else:
+                suffix = ch.name[len(tmp_name) + 1:]
+                shell_parts.append((suffix, ch.data, ch.hide_render))
+                bpy.data.objects.remove(ch, do_unlink=True)
         bpy.data.objects.remove(tmp_root, do_unlink=True)
-        _HOUSE_ARCHETYPE_CACHE[variant] = parts
+        _HOUSE_ARCHETYPE_CACHE[variant] = (shell_parts, portal_parts, interior_parts)
 
+    shell_parts, portal_parts, interior_parts = _HOUSE_ARCHETYPE_CACHE[variant]
     root = make_empty(name, col, location=location, rot_z_deg=rot_z_deg)
     root.scale = (scale, scale, scale)
-    for suffix, mesh, hide_r in _HOUSE_ARCHETYPE_CACHE[variant]:
+    for suffix, mesh, hide_r in shell_parts:
         obj = bpy.data.objects.new(f"{name}_{suffix}", mesh)
         col.objects.link(obj)
         obj.parent = root
+        obj.hide_render = hide_r
+    for psuf, mesh, hide_r in portal_parts:
+        obj = bpy.data.objects.new(f"PortalDoor_{int_key}_{psuf}", mesh)
+        col.objects.link(obj)
+        obj.parent = root
+        obj.hide_render = hide_r
+    interior_root = make_empty(f"Interior_{int_key}", col, location=(0, 0, 0))
+    interior_root.parent = root
+    for iname, mesh, hide_r in interior_parts:
+        obj = bpy.data.objects.new(f"{int_key}_{iname}", mesh)
+        col.objects.link(obj)
+        obj.parent = interior_root
         obj.hide_render = hide_r
     return root

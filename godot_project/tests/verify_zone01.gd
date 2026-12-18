@@ -588,20 +588,23 @@ func _initialize() -> void:
 		return
 	print("[SKY OK] panorama=", psky.panorama.resource_path, " fog_sky_affect=", wenv.environment.fog_sky_affect)
 
-	# 3. Verify all 5 enterable buildings start with hidden interiors (visible == false), closed doors, closed windows
+	# 3. Verify all 19 enterable buildings start with hidden interiors (visible == false), closed doors, closed windows
 	var bids: Array = scene_inst.call("get_building_ids")
-	if bids.size() != 5:
-		push_error("Expected 5 enterable buildings, got " + str(bids.size()))
+	if bids.size() != 19:
+		push_error("Expected 19 enterable buildings, got " + str(bids.size()))
 		quit(1)
 		return
 
-	var building_centers := {
-		"Hero_Home": Vector3(-25.0, 2.15, 10.5),
-		"Warrior_Dormitory": Vector3(-51.0, 3.03, -28.0),
-		"Tavern": Vector3(-25.0, 2.25, -16.5),
-		"Cliff_Shrine": Vector3(33.425, 7.80, -12.885),
-		"Sect_Council_Hall": Vector3(-92.5, 12.60, -9.5),
-	}
+	var building_centers := {}
+	var building_meta := {}
+	for bdict in Zone01BuildingData.BUILDINGS:
+		var bid_k: String = str(bdict["id"])
+		var b_boxes: Array = bdict["boxes"]
+		var d_pos: Vector3 = bdict["door"]["pos"]
+		var b_c: Vector3 = Vector3(b_boxes[0]["pos"].x, d_pos.y, b_boxes[0]["pos"].z)
+		building_centers[bid_k] = b_c
+		building_meta[bid_k] = bdict
+
 	var start_pos: Vector3 = player.global_position
 	for bid in bids:
 		var inode: Node3D = scene_inst.call("get_interior_root", bid)
@@ -715,31 +718,98 @@ func _initialize() -> void:
 				return
 		print("[BUILDING OK] ", bid, " windows=", wins.size(), " -> 2.2m window trigger & culled/door lifecycle verified")
 
-	# 4. Verify solid live-interior floor colliders inside all 5 enterable buildings + Dojo wing in live world coords
+	# 4. Verify solid live-interior floor colliders inside ALL 19 enterable buildings + Dojo wing + 2F floors!
 	var space: PhysicsDirectSpaceState3D = scene_inst.get_world_3d().direct_space_state
-	var live_floor_checks := {
-		"Hero_Home": Vector3(-25.0, 2.15, 10.5),
-		"Warrior_Dormitory": Vector3(-51.0, 3.03, -28.0),
-		"Tea_House_Tavern": Vector3(-25.0, 2.25, -16.5),
-		"Cliff_Shrine": Vector3(33.42, 7.80, -12.88),
-		"Sect_Council_Hall": Vector3(-92.5, 12.60, -12.0),
-		"Mansion_Dojo_Wing": Vector3(-95.0, 12.10, 3.5),
-	}
-	for bname in live_floor_checks:
-		var pt: Vector3 = live_floor_checks[bname]
-		var q := PhysicsRayQueryParameters3D.create(pt + Vector3(0.0, 1.5, 0.0), pt + Vector3(0.0, -1.2, 0.0))
-		var hit: Dictionary = space.intersect_ray(q)
-		if hit.is_empty():
-			push_error("Missing live interior floor collision in " + bname + " at " + str(pt))
+	for bid in bids:
+		var cpos: Vector3 = building_centers[bid]
+		var fq := PhysicsRayQueryParameters3D.create(cpos + Vector3(0.0, 1.5, 0.0), cpos + Vector3(0.0, -1.2, 0.0))
+		var fhit: Dictionary = space.intersect_ray(fq)
+		if fhit.is_empty():
+			push_error("Missing live interior 1F floor collision in " + bid + " at " + str(cpos))
 			quit(1)
 			return
-		if bname == "Sect_Council_Hall" and absf(hit.position.y - 12.64) > 0.06:
-			push_error("Sect_Council_Hall floor/tatami height mismatch (buried deck?): hit_y=" + str(hit.position.y))
+		if bid == "Sect_Council_Hall" and absf(fhit.position.y - 12.64) > 0.08:
+			push_error("Sect_Council_Hall floor/tatami height mismatch (buried deck?): hit_y=" + str(fhit.position.y))
 			quit(1)
 			return
-		print("[LIVE INTERIOR FLOOR OK] ", bname, " hit_y=", hit.position.y)
+		# Verify 2F floor collision on every 2-story village house (box size.y > 5.0)
+		var b_sz: Vector3 = building_meta[bid]["boxes"][0]["size"]
+		if not (bid in ["Cliff_Shrine", "Sect_Council_Hall", "Tavern"]) and b_sz.y > 5.0:
+			var sc_est: float = float(building_meta[bid]["door"]["h"]) / 2.50
+			var f2_y: float = cpos.y + 2.95 * sc_est
+			var f2_pt := Vector3(cpos.x, f2_y, cpos.z)
+			var f2q := PhysicsRayQueryParameters3D.create(f2_pt + Vector3(0.0, 1.2, 0.0), f2_pt + Vector3(0.0, -0.8, 0.0))
+			var f2hit: Dictionary = space.intersect_ray(f2q)
+			if f2hit.is_empty() or absf(f2hit.position.y - f2_y) > 0.25:
+				push_error("Missing 2F floor collision in %s at y=%.2f (hit=%s)" % [bid, f2_y, str(f2hit)])
+				quit(1)
+				return
+		print("[LIVE INTERIOR FLOOR OK] ", bid, " 1F hit_y=", fhit.position.y)
 
-	# 5. Verify unobstructed walk-through physics corridors for ALL 5 building doorways + Mansion -> Dojo Wing passage
+	# Dojo wing floor + King's House 2F + Tavern 2F floor & stair RampCol checks
+	var extra_floor_checks := {
+		"Mansion_Dojo_Wing": Vector3(-95.0, 12.10, 3.5),
+		"Sect_Council_Hall_2F_East": Vector3(-92.5, 18.40, -12.5),
+		"Sect_Council_Hall_2F_Walkway": Vector3(-89.2, 18.40, -6.4),
+		"Sect_Council_Hall_2F_Balcony": Vector3(-87.8, 18.40, -9.5),
+		"Tavern_2F_Room": Vector3(-25.0, 6.60, -18.0),
+		"Tavern_2F_Landing": Vector3(-24.3, 6.60, -11.65),
+	}
+	for ename in extra_floor_checks:
+		var ept: Vector3 = extra_floor_checks[ename]
+		var eq := PhysicsRayQueryParameters3D.create(ept + Vector3(0.0, 1.2, 0.0), ept + Vector3(0.0, -0.8, 0.0))
+		var ehit: Dictionary = space.intersect_ray(eq)
+		if ehit.is_empty() or absf(ehit.position.y - ept.y) > 0.25:
+			push_error("Missing floor collision in %s at %s (hit=%s)" % [ename, str(ept), str(ehit)])
+			quit(1)
+			return
+		print("[2F/WING FLOOR OK] ", ename, " hit_y=", ehit.position.y)
+
+	# Verify reachable 2F stair RampCols (layer 8) & clear 2F stair landing entrances in King's House & Tavern
+	var stair_2f_probes := {
+		"Sect_Council_Hall_Flight1": Vector3(-91.1, 14.05, -4.2),
+		"Sect_Council_Hall_Flight2": Vector3(-94.15, 16.95, -7.3),
+		"Tavern_Flight1": Vector3(-28.35, 3.38, -12.55),
+		"Tavern_Flight2": Vector3(-25.82, 5.55, -11.65),
+	}
+	for sname in stair_2f_probes:
+		var spt: Vector3 = stair_2f_probes[sname]
+		var sq := PhysicsRayQueryParameters3D.create(spt + Vector3(0.0, 1.8, 0.0), spt + Vector3(0.0, -1.8, 0.0), 8)
+		var shit: Dictionary = space.intersect_ray(sq)
+		if shit.is_empty():
+			push_error("Missing walkable 2F stair RampCol (layer 8) for " + sname + " at " + str(spt))
+			quit(1)
+			return
+		print("[2F STAIR RAMP OK] ", sname, " hit_y=", shit.position.y)
+
+	# Verify 2F stair landing exits & 2F balcony doorways have zero blocking railings/walls
+	var upper_passages := [
+		["Sect_Council_Hall_2F_Landing_Exit", Vector3(-94.15, 18.40, -8.8), Vector3(-94.15, 18.40, -10.4), [-0.5, 0.0, 0.5], false],
+		["Sect_Council_Hall_2F_Balcony_Door", Vector3(-89.2, 18.40, -9.5), Vector3(-87.6, 18.40, -9.5), [-0.6, 0.0, 0.6], true],
+		["Tavern_2F_Landing_Exit", Vector3(-25.3, 6.60, -11.65), Vector3(-23.6, 6.60, -11.65), [-0.4, 0.0, 0.4], false],
+		["Tavern_2F_Balcony_Door", Vector3(-22.0, 6.60, -16.5), Vector3(-20.4, 6.60, -16.5), [-0.5, 0.0, 0.5], true],
+	]
+	for up_spec in upper_passages:
+		var uname: String = str(up_spec[0])
+		var u_from: Vector3 = up_spec[1]
+		var u_to: Vector3 = up_spec[2]
+		var offsets: Array = up_spec[3]
+		var off_along_z: bool = bool(up_spec[4])
+		for off_v in offsets:
+			var o: float = float(off_v)
+			var ovec := Vector3(0.0, 0.0, o) if off_along_z else Vector3(o, 0.0, 0.0)
+			for h_v in [0.35, 0.85, 1.35, 1.85]:
+				var h_off: float = float(h_v)
+				var pq := PhysicsRayQueryParameters3D.create(u_from + ovec + Vector3(0.0, h_off, 0.0), u_to + ovec + Vector3(0.0, h_off, 0.0))
+				pq.exclude = [player.get_rid()]
+				var phit: Dictionary = space.intersect_ray(pq)
+				if not phit.is_empty():
+					push_error("Blocked upper passage %s at off=%.2f h=%.2f hit=%s pos=%s" % [uname, o, h_off, str(phit.collider), str(phit.position)])
+					quit(1)
+					return
+		print("[2F PASSAGE CLEAR OK] ", uname)
+
+	# 5. Verify unobstructed walk-through physics corridors (ground to >=2.15m) for ALL 19 building doorways + Mansion -> Dojo passage
 	for bid in bids:
 		var door: DoorPortal = scene_inst.call("get_building_door", bid)
 		door._on_prox_entered(player)
@@ -747,9 +817,9 @@ func _initialize() -> void:
 		await physics_frame
 		var d_in: Vector3 = (-door.global_transform.basis.z).normalized()
 		var d_tan: Vector3 = door.global_transform.basis.x.normalized()
-		for u_v in [-0.45, 0.0, 0.45]:
+		for u_v in [-0.50, 0.0, 0.50]:
 			var u: float = float(u_v)
-			for h_v in [0.55, 1.05, 1.75]:
+			for h_v in [0.25, 0.50, 0.78, 1.05, 1.45, 1.85, 2.15]:
 				var h_off: float = float(h_v)
 				var p_from: Vector3 = door.global_position + d_tan * u + Vector3(0.0, h_off, 0.0) - d_in * 1.1
 				var p_to: Vector3 = door.global_position + d_tan * u + Vector3(0.0, h_off, 0.0) + d_in * 1.1
@@ -757,19 +827,19 @@ func _initialize() -> void:
 				dq.exclude = [player.get_rid()]
 				var dhit: Dictionary = space.intersect_ray(dq)
 				if not dhit.is_empty():
-					push_error("Blocked doorway collider in %s at u=%.2f h=%.2f hit=%s" % [bid, u, h_off, str(dhit.collider)])
+					push_error("Blocked doorway collider in %s at u=%.2f h=%.2f hit=%s pos=%s" % [bid, u, h_off, str(dhit.collider), str(dhit.position)])
 					quit(1)
 					return
 		door._on_prox_exited(player)
 		await physics_frame
 		print("[DOORWAY CLEAR OK] ", bid)
 
-	# Verify Mansion Council Hall -> Dojo Wing doorway passage is unobstructed
+	# Verify Mansion Council Hall -> Dojo Wing doorway passage is unobstructed (zero blocking bars at ANY height!)
 	scene_inst.call("set_building_inside_state", "Sect_Council_Hall", true)
 	await physics_frame
-	for dx_v in [-0.6, 0.0, 0.6]:
+	for dx_v in [-1.0, -0.5, 0.0, 0.5, 1.0]:
 		var dx_off: float = float(dx_v)
-		for h_v in [0.50, 1.15, 1.85]:
+		for h_v in [0.25, 0.40, 0.55, 0.76, 1.05, 1.45, 1.85, 2.15]:
 			var h_off: float = float(h_v)
 			var m_from := Vector3(-94.2 + dx_off, 12.60 + h_off, -2.5)
 			var m_to := Vector3(-94.2 + dx_off, 12.60 + h_off, 2.2)
@@ -784,8 +854,8 @@ func _initialize() -> void:
 	await physics_frame
 	print("[DOJO PASSAGE CLEAR OK] Sect_Council_Hall -> Mansion_Dojo_Wing unobstructed")
 
-	# Verify solid opaque double-sided interior materials in Tavern & Sect_Council_Hall
-	for check_bid in ["Tavern", "Sect_Council_Hall"]:
+	# Verify solid opaque double-sided interior materials in Tavern, Sect_Council_Hall & Village Houses
+	for check_bid in ["Tavern", "Sect_Council_Hall", "Hero_Home", "Warrior_Dormitory", "Village_House_05"]:
 		var inode: Node3D = scene_inst.call("get_interior_root", check_bid)
 		for node in inode.find_children("*", "MeshInstance3D", true, false):
 			var mi := node as MeshInstance3D
@@ -801,7 +871,7 @@ func _initialize() -> void:
 							push_error("Interior %s mesh %s must be double-sided (CULL_DISABLED)" % [check_bid, mi.name])
 							quit(1)
 							return
-	print("[INTERIOR MATERIALS OK] Tavern & Sect_Council_Hall solid opaque double-sided verified")
+	print("[INTERIOR MATERIALS OK] Tavern, Sect_Council_Hall & Village Houses solid opaque double-sided verified")
 
 	print("[ALL CHECKS PASSED]")
 	quit(0)

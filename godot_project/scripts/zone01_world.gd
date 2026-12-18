@@ -125,6 +125,7 @@ func _should_disable_shadows(nm: String) -> bool:
 		or nm.begins_with("livetavern_")
 		or nm.begins_with("liveshrine_")
 		or nm.begins_with("livemansion_")
+		or nm.begins_with("livehouse_")
 	)
 
 
@@ -259,8 +260,12 @@ func _prepare_exterior_collisions_and_shaders() -> void:
 				mi.create_trimesh_collision()
 			continue
 
-		if nm.begins_with("tavern_") or nm.begins_with("mansion_"):
-			_enhance_solid_material(mi, 0.12, true)
+		if nm.begins_with("tavern_") or nm.begins_with("mansion_") or nm.begins_with("village_house_") or nm.begins_with("shrine_"):
+			_enhance_solid_material(mi, 0.14, true)
+			if mi.material_override == null and mi.mesh != null and mi.mesh.get_surface_count() == 1:
+				var ov := mi.get_surface_override_material(0)
+				if ov != null:
+					mi.material_override = ov
 
 		# Assign live shaders & Android-friendly shadow settings
 		if "water_ref" in nm:
