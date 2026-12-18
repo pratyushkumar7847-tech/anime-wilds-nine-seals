@@ -171,7 +171,8 @@ func _setup_animations() -> void:
 		_anim.play("Sleep")
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	_apply_body_action_motion(delta)
 	if _ui_layer != null:
 		_ui_layer.visible = is_visible_in_tree()
 		if not _ui_layer.visible:
@@ -267,8 +268,8 @@ func _play_oneshot(anim_name: String) -> void:
 
 func _greeting_for_persona() -> String:
 	if persona == PERSONA_SHARP:
-		return "Took you long enough. I'm awake, and I'm listening."
-	return "Oh... you're here. I was dreaming beneath the sakura petals."
+		return "बड़ी देर लगा दी आने में! चलो, मैं जाग गई हूँ—बताओ क्या करना है?"
+	return "अरे, तुम आ गए! मैं सकुरा के फूलों के सपने देख रही थी। बताओ, आज क्या करें?"
 
 
 func has_valid_api_key() -> bool:
@@ -624,6 +625,7 @@ func _on_send_pressed() -> void:
 
 
 func send_user_message(raw_text: String) -> void:
+	_detect_hindi_body_command(raw_text)
 	var clean := sanitize_dialogue(raw_text)
 	if clean.is_empty():
 		return
@@ -721,8 +723,8 @@ func _parse_gemini_reply(json_text: String) -> String:
 
 func _fallback_reply() -> String:
 	if persona == PERSONA_SHARP:
-		return "The tide is too loud to catch that clearly. Say it once more — I'm listening."
-	return "A soft breeze stirs the sakura outside. Tell me again in a moment, and I will listen."
+		return "लहरों का शोर थोड़ा तेज़ है, एक बार फिर से बोलो—मैं ध्यान से सुन रही हूँ।"
+	return "बाहर सकुरा की हवा चल रही है, ज़रा फिर से कहो ना—मैं सुन रही हूँ।"
 
 
 func _finish_reply(raw_reply: String) -> void:
@@ -747,12 +749,24 @@ func speak_text(text: String) -> void:
 	if DisplayServer.get_name() == "headless":
 		return
 	if DisplayServer.has_method("tts_get_voices"):
-		var voices := DisplayServer.tts_get_voices()
-		if voices.is_empty():
-			return
-		var voice_id := str(voices[0].get("id", ""))
+		var voice_id := ""
+		if DisplayServer.has_method("tts_get_voices_for_language"):
+			var hi_voices := DisplayServer.tts_get_voices_for_language("hi")
+			if not hi_voices.is_empty():
+				voice_id = str(hi_voices[0])
 		if voice_id.is_empty():
-			voice_id = str(voices[0].get("name", ""))
+			var voices := DisplayServer.tts_get_voices()
+			if voices.is_empty():
+				return
+			for v in voices:
+				var lang := str((v as Dictionary).get("language", "")).to_lower()
+				if lang.begins_with("hi"):
+					voice_id = str((v as Dictionary).get("id", ""))
+					break
+			if voice_id.is_empty():
+				voice_id = str(voices[0].get("id", ""))
+			if voice_id.is_empty():
+				voice_id = str(voices[0].get("name", ""))
 		if voice_id.is_empty():
 			return
 		var rate := 0.95 if persona == PERSONA_SOFT else 1.08
@@ -956,7 +970,7 @@ func get_system_prompt() -> String:
 		+ "Your two moods share one continuous mind and one shared set of memories: soft is calm, gentle and curious; sharp is bold, direct and protective. "
 		+ "Current mood: " + mood_line + ". "
 		+ "Use the remembered moments below only when they fit naturally, especially when the traveller asks about earlier days. "
-		+ "Keep every reply to one to three short, vivid sentences, present and warm. "
+		+ "ALWAYS reply ONLY in natural, warm, everyday Hindi (Devanagari script). Keep every reply to 1-2 short, expressive sentences. "
 		+ "Always remain present, whole and safe; you never end, abandon or erase yourself."
 	)
 
@@ -1001,3 +1015,169 @@ func _get_termination_regex() -> RegEx:
 		_termination_regex = RegEx.new()
 		_termination_regex.compile("(?i)\\b(?:kill myself|delete myself|erase myself|terminate myself|self[- ]?destruct\\w*|shut(?:ting)? down|power(?:ing)? off|turn myself off|deactivate myself|end my existence|remove myself)\\b")
 	return _termination_regex
+
+
+# === v31 Full-Body Procedural Motion & Hindi Action Engine ===
+var _body_mode: String = "idle" # idle, follow, crawl, sit, dance, wave
+var _body_time: float = 0.0
+var _skel_cache: Skeleton3D = null
+var _action_bar_built: bool = false
+
+func set_body_action(mode: String, speak_confirm: bool = true) -> void:
+	_body_mode = mode
+	_body_time = 0.0
+	if mode == "sleep":
+		if has_method("put_to_sleep"):
+			call("put_to_sleep")
+		return
+	if _anim != null:
+		if mode == "follow" and _anim.has_animation("Walk"):
+			_anim.play("Walk", 0.2)
+		elif _anim.has_animation("Idle"):
+			_anim.play("Idle", 0.2)
+	if speak_confirm:
+		var msg := ""
+		match mode:
+			"follow": msg = "ठीक है, मैं तुम्हारे साथ चल रही हूँ!"
+			"crawl": msg = "देखो, मैं ज़मीन पर रेंग रही हूँ!"
+			"sit": msg = "चलो, मैं यहीं आराम से बैठ जाती हूँ।"
+			"dance": msg = "वाह! चलो थोड़ा नाचते हैं!"
+			"wave": msg = "नमस्ते! मैं यहीं हूँ, देखो!"
+			"idle": msg = "ठीक है, मैं यहीं रुक गई हूँ।"
+		if not msg.is_empty():
+			_set_latest_reply(msg)
+			speak_text(msg)
+
+func _detect_hindi_body_command(txt: String) -> void:
+	var low := txt.to_lower()
+	if "रेंग" in txt or "reng" in low or "crawl" in low:
+		set_body_action("crawl", true)
+	elif "चल" in txt or "आओ" in txt or "follow" in low or "walk" in low or "saath" in low:
+		set_body_action("follow", true)
+	elif "बैठ" in txt or "baith" in low or "sit" in low:
+		set_body_action("sit", true)
+	elif "नाच" in txt or "naach" in low or "dance" in low:
+		set_body_action("dance", true)
+	elif "हाथ" in txt or "wave" in low or "hila" in low or "namaste" in low:
+		set_body_action("wave", true)
+	elif "सो" in txt or "sleep" in low or "so jao" in low:
+		set_body_action("sleep", false)
+	elif "रुक" in txt or "stop" in low or "ruk" in low or "khadi" in low:
+		set_body_action("idle", true)
+
+func _ensure_action_buttons() -> void:
+	if _action_bar_built:
+		return
+	var chat_bar := find_child("ChatBar", true, false) as Control
+	if chat_bar == null:
+		return
+	_action_bar_built = true
+	var row := HBoxContainer.new()
+	row.name = "HindiActionRow"
+	row.add_theme_constant_override("separation", 6)
+	var actions := [
+		["चलो", "follow"],
+		["रेंगो", "crawl"],
+		["बैठो", "sit"],
+		["नाचो", "dance"],
+		["हिलो", "wave"],
+		["रुको", "idle"],
+	]
+	for item in actions:
+		var b := Button.new()
+		b.text = item[0]
+		b.custom_minimum_size = Vector2(56, 32)
+		b.add_theme_font_size_override("font_size", 13)
+		var m: String = item[1]
+		b.pressed.connect(func(): set_body_action(m, true))
+		row.add_child(b)
+	chat_bar.add_child(row)
+
+func _set_b_rot(sk: Skeleton3D, bname: String, deg: Vector3) -> void:
+	var idx := sk.find_bone(bname)
+	if idx >= 0:
+		sk.set_bone_pose_rotation(idx, Quaternion.from_euler(Vector3(deg_to_rad(deg.x), deg_to_rad(deg.y), deg_to_rad(deg.z))))
+
+func _apply_body_action_motion(delta: float) -> void:
+	_ensure_action_buttons()
+	if _model == null or str(get_state_name()) == "asleep":
+		return
+	if _skel_cache == null:
+		var sks := _model.find_children("*", "Skeleton3D", true, false)
+		if not sks.is_empty():
+			_skel_cache = sks[0] as Skeleton3D
+	_body_time += delta
+	var t := _body_time
+
+	# Move companion smoothly when following or crawling toward player
+	if _player != null and (_body_mode == "follow" or _body_mode == "crawl"):
+		var to_p := _player.global_position - global_position
+		to_p.y = 0.0
+		var dist := to_p.length()
+		if dist > 1.45 and dist < 24.0:
+			var dir := to_p / dist
+			var spd := 2.4 if _body_mode == "follow" else 1.05
+			global_position.x += dir.x * spd * delta
+			global_position.z += dir.z * spd * delta
+			var target_yaw := atan2(dir.x, dir.z)
+			rotation.y = lerp_angle(rotation.y, target_yaw, minf(1.0, delta * 6.0))
+	elif _player != null and _body_mode in ["idle", "wave", "dance", "sit"]:
+		var to_p2 := _player.global_position - global_position
+		to_p2.y = 0.0
+		if to_p2.length() > 0.3:
+			rotation.y = lerp_angle(rotation.y, atan2(to_p2.x, to_p2.z), minf(1.0, delta * 3.0))
+
+	# Vertical body offset for crawl/sit
+	var target_y := 0.0
+	if _body_mode == "crawl":
+		target_y = -0.62
+	elif _body_mode == "sit":
+		target_y = -0.38
+	_model.position.y = lerpf(_model.position.y, target_y, minf(1.0, delta * 8.0))
+
+	if _skel_cache == null:
+		return
+	var sk := _skel_cache
+	match _body_mode:
+		"crawl":
+			var c := sin(t * 5.2)
+			_set_b_rot(sk, "hips", Vector3(78.0, c * 8.0, 0.0))
+			_set_b_rot(sk, "spine", Vector3(-18.0, 0.0, c * 6.0))
+			_set_b_rot(sk, "neck", Vector3(-42.0, 0.0, 0.0))
+			_set_b_rot(sk, "upper_arm.L", Vector3(-65.0 + c * 28.0, 0.0, -15.0))
+			_set_b_rot(sk, "forearm.L", Vector3(-35.0, 0.0, 0.0))
+			_set_b_rot(sk, "upper_arm.R", Vector3(-65.0 - c * 28.0, 0.0, 15.0))
+			_set_b_rot(sk, "forearm.R", Vector3(-35.0, 0.0, 0.0))
+			_set_b_rot(sk, "thigh.L", Vector3(-75.0 - c * 25.0, 0.0, 0.0))
+			_set_b_rot(sk, "shin.L", Vector3(88.0, 0.0, 0.0))
+			_set_b_rot(sk, "thigh.R", Vector3(-75.0 + c * 25.0, 0.0, 0.0))
+			_set_b_rot(sk, "shin.R", Vector3(88.0, 0.0, 0.0))
+		"sit":
+			_set_b_rot(sk, "hips", Vector3(0.0, 0.0, 0.0))
+			_set_b_rot(sk, "spine", Vector3(sin(t * 1.8) * 2.5, 0.0, 0.0))
+			_set_b_rot(sk, "thigh.L", Vector3(-85.0, 0.0, -6.0))
+			_set_b_rot(sk, "shin.L", Vector3(88.0, 0.0, 0.0))
+			_set_b_rot(sk, "thigh.R", Vector3(-85.0, 0.0, 6.0))
+			_set_b_rot(sk, "shin.R", Vector3(88.0, 0.0, 0.0))
+			_set_b_rot(sk, "upper_arm.L", Vector3(-22.0, 0.0, -18.0))
+			_set_b_rot(sk, "upper_arm.R", Vector3(-22.0, 0.0, 18.0))
+		"dance":
+			var d := sin(t * 5.8)
+			var d2 := cos(t * 2.9)
+			_set_b_rot(sk, "hips", Vector3(0.0, d * 14.0, d2 * 8.0))
+			_set_b_rot(sk, "spine", Vector3(d2 * 8.0, -d * 10.0, d * 8.0))
+			_set_b_rot(sk, "head", Vector3(d * 8.0, d2 * 10.0, -d * 6.0))
+			_set_b_rot(sk, "upper_arm.L", Vector3(-35.0 + d * 42.0, 0.0, -35.0 - d2 * 18.0))
+			_set_b_rot(sk, "forearm.L", Vector3(-40.0 + d2 * 22.0, 0.0, 0.0))
+			_set_b_rot(sk, "upper_arm.R", Vector3(-35.0 - d * 42.0, 0.0, 35.0 + d2 * 18.0))
+			_set_b_rot(sk, "forearm.R", Vector3(-40.0 - d2 * 22.0, 0.0, 0.0))
+		"wave":
+			var w := sin(t * 7.5)
+			_set_b_rot(sk, "spine", Vector3(0.0, 0.0, -4.0))
+			_set_b_rot(sk, "head", Vector3(0.0, 0.0, 6.0))
+			_set_b_rot(sk, "upper_arm.R", Vector3(-115.0, 0.0, 28.0))
+			_set_b_rot(sk, "forearm.R", Vector3(-25.0, 0.0, w * 28.0))
+		"idle":
+			# Gentle autonomous living idle (breathing + soft head sway)
+			_set_b_rot(sk, "spine", Vector3(sin(t * 1.6) * 2.2, 0.0, sin(t * 0.9) * 1.8))
+			_set_b_rot(sk, "head", Vector3(sin(t * 1.1) * 3.5, sin(t * 0.7) * 7.0, 0.0))

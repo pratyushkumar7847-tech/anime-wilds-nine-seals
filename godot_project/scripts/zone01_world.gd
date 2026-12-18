@@ -201,10 +201,22 @@ func _enhance_solid_material(mi: MeshInstance3D, bounce_energy: float, double_si
 			out_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_OPAQUE_ONLY
 			out_mat.cull_mode = BaseMaterial3D.CULL_DISABLED if double_sided else BaseMaterial3D.CULL_BACK
 			out_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-			# somfx_smooth_interior: crisp matte anime wood & plaster (no chalky glare)
-			out_mat.roughness = clampf(maxf(out_mat.roughness, 0.82), 0.78, 0.96)
+			# v31 unified soft anime architecture palette (Ivory Plaster + Honey Cedar + Indigo Roof)
 			out_mat.metallic = minf(out_mat.metallic, 0.06)
-			out_mat.albedo_color = out_mat.albedo_color * Color(0.95, 0.91, 0.86, 1.0)
+			if "plaster" in rname:
+				out_mat.albedo_color = Color(0.98, 0.96, 0.92, 1.0)
+				out_mat.roughness = 0.92
+			elif "wood_dark" in rname:
+				out_mat.albedo_color = Color(0.76, 0.62, 0.55, 1.0)
+				out_mat.roughness = 0.80
+			elif "wood" in rname or "timber" in rname or "floor" in rname:
+				out_mat.albedo_color = Color(0.92, 0.80, 0.70, 1.0)
+				out_mat.roughness = 0.78
+			elif "roof" in rname:
+				out_mat.albedo_color = Color(0.68, 0.76, 0.92, 1.0)
+				out_mat.roughness = 0.62
+			else:
+				out_mat.roughness = clampf(maxf(out_mat.roughness, 0.82), 0.76, 0.94)
 			if bounce_energy > 0.0:
 				out_mat.emission_enabled = true
 				out_mat.emission_operator = BaseMaterial3D.EMISSION_OP_ADD
@@ -418,7 +430,7 @@ func _prepare_exterior_collisions_and_shaders() -> void:
 				if ov_v != null:
 					mi.material_override = ov_v
 		elif nm.begins_with("tavern_") or nm.begins_with("mansion_") or nm.begins_with("shrine_"):
-			_enhance_solid_material(mi, 0.14, true)
+			_enhance_solid_material(mi, 0.05, true)
 			if mi.material_override == null and mi.mesh != null and mi.mesh.get_surface_count() == 1:
 				var ov := mi.get_surface_override_material(0)
 				if ov != null:
