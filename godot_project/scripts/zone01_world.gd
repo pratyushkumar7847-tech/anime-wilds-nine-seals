@@ -875,11 +875,11 @@ func _apply_time_of_day(night: bool) -> void:
 		env.ambient_light_energy = 0.34 if night else 0.42
 		env.ambient_light_sky_contribution = 0.22 if night else 0.34
 		env.tonemap_exposure = 0.86 if night else 0.92
-		env.fog_light_color = Color(0.10, 0.14, 0.28, 1.0) if night else Color(0.66, 0.72, 0.88, 1.0)
-		env.fog_density = 0.0018 if night else 0.0012
+		env.fog_light_color = Color(0.10, 0.14, 0.28, 1.0) if night else Color(0.73, 0.83, 0.91, 1.0)
+		env.fog_density = 0.0022 if night else 0.0020
 		env.fog_sky_affect = 0.0
 		env.adjustment_contrast = 1.12 if night else 1.09
-		env.adjustment_saturation = 1.14 if night else 1.24
+		env.adjustment_saturation = 1.10 if night else 1.06
 	_get_warm_lantern_mat().emission_energy_multiplier = 3.2 if night else 2.0
 	_update_futon_proximity()
 
