@@ -13,6 +13,18 @@ import bmesh
 from mathutils import Matrix, Vector, Euler
 
 
+# v25: slightly larger village-house interiors (spacious 1F/2F for 1.98 m hero + camera)
+VILLAGE_HOUSE_PLAN_SCALE = 1.16   # +16% wider & deeper plan footprint
+VILLAGE_HOUSE_1F_HEIGHT = 3.15    # was 2.95 m
+VILLAGE_HOUSE_2F_HEIGHT = 2.65    # was 2.55 m
+
+
+def scale_bmesh_plan(bm, scale=VILLAGE_HOUSE_PLAN_SCALE):
+    """Scale a village-house bmesh in plan (X/Y) about its origin, keeping all heights unchanged."""
+    if abs(scale - 1.0) > 1e-6:
+        bmesh.ops.scale(bm, vec=(scale, scale, 1.0), verts=bm.verts)
+
+
 # ---------------------------------------------------------------------------
 # Painterly Material & Triplanar UV Helpers
 # ---------------------------------------------------------------------------
@@ -724,16 +736,26 @@ def add_extruded_rect_strip(bm, center_pts, width_y, height_z):
     bm.faces.new(rings[-1])
 
 
-def add_ramp_wedge(bm, start_center, width, run_len, total_rise, direction="+Y", lead_in=0.35):
+def add_ramp_wedge(bm, start_center, width, run_len, total_rise, direction="+Y", lead_in=0.35, flush=False):
     """
     Build a smooth invisible wedge ramp covering a staircase from ground (with lead_in)
     to top landing so Godot CharacterBody3D glides effortlessly without snagging on steps.
+    flush=True snaps the wedge strictly to the stair footprint and both floor planes
+    (no lead-in, no top overshoot, no lift) so stair meshes and RampCol stay aligned.
     """
     sx, sy, sz = start_center
     hw = width * 0.5
     # Slight upward lift above step noses (+0.04m) so capsule contacts smooth slope, not step riser
     z0 = sz - 0.05
-    z1 = sz + total_rise + 0.04
+    if flush:
+        z1 = sz + total_rise
+        start_top_z = sz
+        lead_in = 0.0
+        end_overshoot = 0.0
+    else:
+        z1 = sz + total_rise + 0.04
+        start_top_z = sz + 0.02
+        end_overshoot = 0.15
 
     if direction == "+Y":
         d = Vector((0.0, 1.0, 0.0))
@@ -749,9 +771,9 @@ def add_ramp_wedge(bm, start_center, width, run_len, total_rise, direction="+Y",
         side = Vector((0.0, 1.0, 0.0))
 
     p_start = Vector((sx, sy, z0)) - d * lead_in
-    p_end_bot = Vector((sx, sy, z0)) + d * (run_len + 0.15)
-    p_end_top = Vector((sx, sy, z1)) + d * (run_len + 0.15)
-    p_start_top = Vector((sx, sy, sz + 0.02)) - d * lead_in
+    p_end_bot = Vector((sx, sy, z0)) + d * (run_len + end_overshoot)
+    p_end_top = Vector((sx, sy, z1)) + d * (run_len + end_overshoot)
+    p_start_top = Vector((sx, sy, start_top_z)) - d * lead_in
 
     v00 = bm.verts.new(p_start - side * hw)
     v01 = bm.verts.new(p_start + side * hw)
@@ -771,23 +793,28 @@ def add_ramp_wedge(bm, start_center, width, run_len, total_rise, direction="+Y",
     bm.faces.new([v10, v20, v21, v11])
 
 
-def add_stairs(bm, start_center, width, run_len, total_rise, num_steps, direction="+Y", bm_ramp=None):
+def add_stairs(bm, start_center, width, run_len, total_rise, num_steps, direction="+Y", bm_ramp=None, ramp_flush=False):
     step_d = run_len / num_steps
     step_h = total_rise / num_steps
     sx, sy, sz = start_center
     for i in range(num_steps):
         h = (i + 1) * step_h
+        # Flush stairs keep the final tread exactly on the landing edge (no coplanar top overlap)
+        ext = 0.0 if (ramp_flush and i == num_steps - 1) else 0.02
         if direction == "+Y":
-            cx, cy, size = sx, sy + (i + 0.5) * step_d, (width, step_d + 0.02, h)
+            cx, cy, size = sx, sy + (i + 0.5) * step_d, (width, step_d + ext, h)
         elif direction == "-Y":
-            cx, cy, size = sx, sy - (i + 0.5) * step_d, (width, step_d + 0.02, h)
+            cx, cy, size = sx, sy - (i + 0.5) * step_d, (width, step_d + ext, h)
         elif direction == "+X":
-            cx, cy, size = sx + (i + 0.5) * step_d, sy, (step_d + 0.02, width, h)
+            cx, cy, size = sx + (i + 0.5) * step_d, sy, (step_d + ext, width, h)
         else:
-            cx, cy, size = sx - (i + 0.5) * step_d, sy, (step_d + 0.02, width, h)
+            cx, cy, size = sx - (i + 0.5) * step_d, sy, (step_d + ext, width, h)
         add_box(bm, (cx, cy, sz + h * 0.5), size)
     if bm_ramp is not None:
-        add_ramp_wedge(bm_ramp, start_center, width + 0.16, run_len, total_rise, direction=direction)
+        if ramp_flush:
+            add_ramp_wedge(bm_ramp, start_center, width, run_len, total_rise, direction=direction, flush=True)
+        else:
+            add_ramp_wedge(bm_ramp, start_center, width + 0.16, run_len, total_rise, direction=direction)
 
 
 def add_curved_roof_shell(
@@ -1483,7 +1510,7 @@ def build_sect_mansion_compound(col, mats, location=(0, 0, 0), rot_z_deg=0.0):
     add_box(bm_stone, (2.0, my, mz + 0.50), (17.4, 13.6, 1.00))
     add_box(bm_stone, (-7.2, 3.2, mz + 0.50), (1.0, 7.0, 1.00))
     add_box(bm_stone, (-7.2, 11.5, mz + 0.50), (1.0, 3.6, 1.00))
-    add_stairs(bm_stone, (mx, my - 8.9, mz), 5.0, 2.2, 1.10, 5, direction="+Y", bm_ramp=bm_ramp)
+    add_stairs(bm_stone, (mx, my - 8.9, mz), 5.0, 2.2, 1.10, 5, direction="+Y", bm_ramp=bm_ramp, ramp_flush=True)
     for side in (-1.0, 1.0):
         add_stone_lantern(bm_stone, bm_glow, (mx + side * 3.1, my - 8.5, mz), scale=0.95)
 
@@ -1547,7 +1574,7 @@ def build_sect_mansion_compound(col, mats, location=(0, 0, 0), rot_z_deg=0.0):
     for y_post in (9.90, 11.1, 12.3):
         add_box(bm_red, (-7.60, y_post, gz + 0.40), (0.13, 0.13, 0.76))
     # East veranda step + RampCol
-    add_stairs(bm_wood, (mx + 10.1, my, mz), 3.0, 1.1, 1.10, 4, direction="-X", bm_ramp=bm_ramp)
+    add_stairs(bm_wood, (mx + 10.1, my, mz), 3.0, 1.1, 1.10, 4, direction="-X", bm_ramp=bm_ramp, ramp_flush=True)
 
     for side in (-1.0, 1.0):
         add_cylinder(bm_glow, (mx + side * 1.95, my - 6.55, gz + 2.65), (mx + side * 1.95, my - 6.55, gz + 3.25), 0.22, 0.22, 8)
@@ -1564,11 +1591,11 @@ def build_sect_mansion_compound(col, mats, location=(0, 0, 0), rot_z_deg=0.0):
 
     # --- Walkable 2-Flight Grand Staircase from 1F (Z=3.10) to 2F (Z=8.90) ---
     u2z = r1z + 1.65  # 8.90
-    add_stairs(bm_wood, (-3.8, 3.0, gz), 1.8, 4.2, 2.90, 11, direction="+Y", bm_ramp=bm_ramp)
+    add_stairs(bm_wood, (-3.8, 3.0, gz), 1.8, 4.2, 2.90, 11, direction="+Y", bm_ramp=bm_ramp, ramp_flush=True)
     add_box(bm_wood, (-3.8, 8.15, gz + 2.78), (2.0, 1.9, 0.24))  # Mid-landing top at Z=6.00
     for px, py in [(-4.7, 7.3), (-2.9, 7.3), (-4.7, 9.0), (-2.9, 9.0)]:
         add_box(bm_dark, (px, py, gz + 1.39), (0.16, 0.16, 2.78))
-    add_stairs(bm_wood, (-2.8, 8.15, gz + 2.90), 1.8, 4.2, 2.90, 11, direction="+X", bm_ramp=bm_ramp)
+    add_stairs(bm_wood, (-2.8, 8.15, gz + 2.90), 1.8, 4.25, 2.90, 11, direction="+X", bm_ramp=bm_ramp, ramp_flush=True)
     # Stair guard handrails (open edges only; NEVER across bottom entrance or 2F landing!)
     add_box(bm_red, (-2.85, 5.1, gz + 2.32), (0.10, 4.3, 0.10), (0.60, 0.0, 0.0))
     add_box(bm_red, (-3.8, 9.05, gz + 3.68), (2.0, 0.10, 0.10))
@@ -1658,7 +1685,7 @@ def build_sect_mansion_compound(col, mats, location=(0, 0, 0), rot_z_deg=0.0):
     # Hollow covered connecting gallery linking West wing (dx+3.9=-7.6) to Main Hall (mx-8.2=-6.7)
     add_box(bm_stone, (-7.15, 8.2, cz + 0.26), (1.4, 3.4, 0.52))
     add_box(bm_wood, (-7.15, 8.2, dz - 0.04), (1.4, 3.2, 0.08))
-    add_stairs(bm_wood, (-7.6, 8.2, dz), 2.4, 0.9, gz - dz, 2, direction="+X", bm_ramp=bm_ramp)
+    add_stairs(bm_wood, (-7.6, 8.2, dz), 2.4, 0.9, gz - dz, 2, direction="+X", bm_ramp=bm_ramp, ramp_flush=True)
     for gy in (6.7, 9.7):
         add_box(bm_plaster, (-7.15, gy, cz + 2.45), (1.4, 0.22, 4.3))
     add_box(bm_plaster, (-7.15, 8.2, cz + 4.05), (1.4, 3.2, 0.70))
@@ -1740,27 +1767,27 @@ def build_village_house(
     add_box(bm_stone, (0, 0, 0.05), (8.2, 7.2, 0.80))
     add_stairs(bm_stone, (-1.2, -4.35, 0.0), 2.5, 1.25, 0.50, 4, direction="+Y", bm_ramp=bm_ramp)
 
-    gz, gh = 0.50, 2.95
-    uz = gz + gh  # 3.45
+    gz, gh = 0.50, VILLAGE_HOUSE_1F_HEIGHT
+    uz = gz + gh  # 3.65
 
     # Ground wood floor flush at Z = gz (0.50)
     add_box(bm_wood, (0.0, 0.0, gz - 0.04), (7.3, 6.2, 0.08))
 
-    # Front wall (-3.10): wood wainscot (0.80m) + cream plaster upper (2.15m); wide doorway [-2.25..-0.15] & front window [0.85..2.75]
+    # Front wall (-3.10): wood wainscot (0.80m) + cream plaster upper (gh-0.80); wide doorway [-2.25..-0.15] & front window [0.85..2.75]
     add_box(bm_wood, (-2.95, -3.10, gz + 0.40), (1.40, 0.22, 0.80))
     add_box(bm_plaster, (-2.95, -3.10, gz + 0.80 + (gh - 0.80) * 0.5), (1.40, 0.22, gh - 0.80))
-    add_box(bm_plaster, (-1.20, -3.10, gz + 2.725), (2.10, 0.22, 0.45))
+    add_box(bm_plaster, (-1.20, -3.10, gz + 2.825), (2.10, 0.22, 0.65))
     add_box(bm_wood, (0.35, -3.10, gz + 0.40), (1.00, 0.22, 0.80))
     add_box(bm_plaster, (0.35, -3.10, gz + 0.80 + (gh - 0.80) * 0.5), (1.00, 0.22, gh - 0.80))
     add_box(bm_wood, (1.80, -3.10, gz + 0.36), (1.90, 0.22, 0.72))
-    add_box(bm_plaster, (1.80, -3.10, gz + 2.50), (1.90, 0.22, 0.90))
+    add_box(bm_plaster, (1.80, -3.10, gz + 2.60), (1.90, 0.22, 1.10))
     add_box(bm_wood, (3.20, -3.10, gz + 0.40), (0.90, 0.22, 0.80))
     add_box(bm_plaster, (3.20, -3.10, gz + 0.80 + (gh - 0.80) * 0.5), (0.90, 0.22, gh - 0.80))
     # Back wall (+3.10): openable rear window bay at [-2.75..-0.85] & solid wall [-0.85..+3.65] behind shelf/oshiire
     add_box(bm_wood, (-3.20, 3.10, gz + 0.40), (0.90, 0.22, 0.80))
     add_box(bm_plaster, (-3.20, 3.10, gz + 0.80 + (gh - 0.80) * 0.5), (0.90, 0.22, gh - 0.80))
     add_box(bm_wood, (-1.80, 3.10, gz + 0.36), (1.90, 0.22, 0.72))
-    add_box(bm_plaster, (-1.80, 3.10, gz + 2.55), (1.90, 0.22, 0.80))
+    add_box(bm_plaster, (-1.80, 3.10, gz + 2.65), (1.90, 0.22, 1.00))
     add_box(bm_wood, (1.40, 3.10, gz + 0.40), (4.50, 0.22, 0.80))
     add_box(bm_plaster, (1.40, 3.10, gz + 0.80 + (gh - 0.80) * 0.5), (4.50, 0.22, gh - 0.80))
     # Left & Right walls (+-3.65) with openable side window bays [-1.40..+1.40]
@@ -1770,7 +1797,7 @@ def build_village_house(
         add_box(bm_wood, (sx, 2.25, gz + 0.40), (0.22, 1.70, 0.80))
         add_box(bm_plaster, (sx, 2.25, gz + 0.80 + (gh - 0.80) * 0.5), (0.22, 1.70, gh - 0.80))
         add_box(bm_wood, (sx, 0.0, gz + 0.39), (0.22, 2.80, 0.78))
-        add_box(bm_plaster, (sx, 0.0, gz + 2.515), (0.22, 2.80, 0.87))
+        add_box(bm_plaster, (sx, 0.0, gz + 2.615), (0.22, 2.80, 1.07))
 
     # Wide-open sliding shoji doorway (leaves slid 92% open to sides in Blender; Godot replaces with DoorPortal)
     bm_pf, bm_pp, bm_pg = bmesh.new(), bmesh.new(), bmesh.new()
@@ -1778,6 +1805,8 @@ def build_village_house(
         bm_pf, bm_pp, bm_pg, (-1.2, -3.10, gz), 2.10, 2.50,
         facing="-Y", style="shoji", add_jambs=True, open_ratio=0.92
     )
+    for bm in (bm_pf, bm_pp, bm_pg):
+        scale_bmesh_plan(bm)
     finish_bmesh(bm_pf, f"PortalDoor_{door_key}_Frame", col, parent=root, mat=mats["wood_dark"])
     finish_bmesh(bm_pp, f"PortalDoor_{door_key}_Panel", col, parent=root, mat=mats["shoji"])
     finish_bmesh(bm_pg, f"PortalDoor_{door_key}_Gold", col, parent=root, mat=mats["gold"])
@@ -1822,27 +1851,44 @@ def build_village_house(
 
     # Upper story (variant 0/1: connected 2F with stairwell & hollow bedroom; variant 2: 1F open rafters)
     if variant != 2:
-        uh = 2.55
-        # 1F ceiling / 2F floor slab (top flush at uz=3.45) with stairwell cutout X[+1.55..+3.00], Y[-1.95..+1.70]
-        add_box(bm_wood, (-1.05, 0.0, uz - 0.07), (5.20, 6.20, 0.14))
-        add_box(bm_wood, (3.325, 0.0, uz - 0.07), (0.65, 6.20, 0.14))
-        add_box(bm_wood, (2.275, -2.525, uz - 0.07), (1.45, 1.15, 0.14))
-        add_box(bm_wood, (2.275, 2.40, uz - 0.07), (1.45, 1.40, 0.14))
+        uh = VILLAGE_HOUSE_2F_HEIGHT
+        # Stairwell footprint (authored pre-plan-scale): wider opening + deep top landing.
+        # Stair starts flush at gz and ends exactly at stairwell north edge Y=1.80 (top flush at uz).
+        st_x, st_w = 2.25, 1.60
+        st_y0, st_run = -2.10, 3.90
+        st_y1 = st_y0 + st_run  # 1.80
+        open_x0, open_x1 = 1.40, 3.10
+        open_y0, open_y1 = -2.20, st_y1
 
-        # Walkable wooden staircase from 1F (gz=0.50) to 2F (uz=3.45) + RampCol + handrail
-        add_stairs(bm_wood, (2.275, -1.90, gz), 1.30, 3.55, gh, 12, direction="+Y", bm_ramp=bm_ramp)
-        add_box(bm_dark, (1.58, -1.90, gz + 0.46), (0.11, 0.11, 0.92))
-        add_box(bm_dark, (1.58, -0.125, gz + 2.02), (0.09, 4.45, 0.09), (0.69, 0.0, 0.0))
-        for sy_p, sz_p in [(-0.70, gz + 0.98), (0.50, gz + 1.98), (1.65, uz)]:
-            add_box(bm_dark, (1.58, sy_p, sz_p + 0.44), (0.09, 0.09, 0.88))
+        # 1F ceiling / 2F floor slab (top flush at uz=3.65) with widened stairwell cutout
+        add_box(bm_wood, (-1.125, 0.0, uz - 0.07), (5.05, 6.20, 0.14))  # west of opening X[-3.65..1.40]
+        add_box(bm_wood, (3.375, 0.0, uz - 0.07), (0.55, 6.20, 0.14))   # east strip X[3.10..3.65]
+        add_box(bm_wood, (2.25, -2.65, uz - 0.07), (1.70, 0.90, 0.14))  # south lip Y[-3.10..-2.20]
+        add_box(bm_wood, (2.25, 2.45, uz - 0.07), (1.70, 1.30, 0.14))   # spacious north top landing Y[1.80..3.10]
 
-        # 2F stairwell guard railings on open drop edges ONLY (North landing Y=+1.70 left 100% OPEN!)
-        add_box(bm_dark, (1.55, -0.125, uz + 0.84), (0.10, 3.65, 0.09))
-        add_box(bm_dark, (2.275, -1.95, uz + 0.84), (1.45, 0.10, 0.09))
-        for rx, ry in [(1.55, -1.95), (1.55, -0.75), (1.55, 0.45), (1.55, 1.68), (2.28, -1.95), (2.98, -1.95)]:
+        # Walkable wooden staircase from 1F (gz=0.50) to 2F (uz) + flush RampCol + handrail
+        add_stairs(bm_wood, (st_x, st_y0, gz), st_w, st_run, gh, 12, direction="+Y", bm_ramp=bm_ramp, ramp_flush=True)
+        rail_len = math.hypot(st_run, gh)
+        rail_ang = math.atan2(gh, st_run)
+        add_box(bm_dark, (1.55, st_y0, gz + 0.46), (0.11, 0.11, 0.92))
+        add_box(bm_dark, (1.55, 0.5 * (st_y0 + st_y1), gz + gh * 0.5 + 0.88), (0.09, rail_len, 0.09), (rail_ang, 0.0, 0.0))
+        for sy_p, sz_p in [
+            (st_y0 + st_run * 0.33, gz + gh * 0.33),
+            (st_y0 + st_run * 0.66, gz + gh * 0.66),
+            (st_y1 - 0.05, uz),
+        ]:
+            add_box(bm_dark, (1.55, sy_p, sz_p + 0.44), (0.09, 0.09, 0.88))
+
+        # 2F stairwell guard railings on open drop edges ONLY (North landing Y>=+1.80 left 100% OPEN!)
+        add_box(bm_dark, (open_x0, 0.5 * (open_y0 + open_y1), uz + 0.84), (0.10, open_y1 - open_y0, 0.09))
+        add_box(bm_dark, (0.5 * (open_x0 + open_x1), open_y0, uz + 0.84), (open_x1 - open_x0, 0.10, 0.09))
+        for rx, ry in [
+            (open_x0, open_y0), (open_x0, -1.10), (open_x0, 0.0), (open_x0, 1.10), (open_x0, open_y1 - 0.05),
+            (0.5 * (open_x0 + open_x1), open_y0), (open_x1 - 0.05, open_y0),
+        ]:
             add_box(bm_dark, (rx, ry, uz + 0.42), (0.09, 0.09, 0.84))
 
-        # Hollow 2F walls (X[-3.10..+3.10], Y[-2.80..+3.00], height uh=2.55)
+        # Hollow 2F walls (X[-3.10..+3.10], Y[-2.80..+3.00], height uh)
         # Back (+Y = +3.00) & Side walls (X = +-3.10, with wide open shoji window on West wall -3.10)
         add_box(bm_wood, (0.0, 3.00, uz + 0.42), (6.20, 0.18, 0.84))
         add_box(bm_plaster, (0.0, 3.00, uz + 0.84 + (uh - 0.84) * 0.5), (6.20, 0.18, uh - 0.84))
@@ -1855,7 +1901,7 @@ def build_village_house(
         add_box(bm_wood, (-3.10, 2.10, uz + 0.42), (0.18, 1.80, 0.84))
         add_box(bm_plaster, (-3.10, 2.10, uz + 0.84 + (uh - 0.84) * 0.5), (0.18, 1.80, uh - 0.84))
         add_box(bm_wood, (-3.10, 0.10, uz + 0.34), (0.18, 2.20, 0.68))
-        add_box(bm_plaster, (-3.10, 0.10, uz + 2.30), (0.18, 2.20, 0.50))
+        add_box(bm_plaster, (-3.10, 0.10, uz + 2.35), (0.18, 2.20, 0.60))
         add_box(bm_dark, (-3.10, 0.10, uz + 0.68), (0.22, 2.28, 0.08))
         add_box(bm_dark, (-3.10, 0.10, uz + 2.05), (0.22, 2.28, 0.08))
         for sy_w in (-0.85, 1.05):
@@ -1873,7 +1919,7 @@ def build_village_house(
                 add_box(bm_dark, (bx, -3.84, uz + 0.46), (0.08, 0.08, 0.92))
             add_box(bm_dark, (0.0, -3.84, uz + 0.90), (6.3, 0.10, 0.09))
             add_box(bm_dark, (0.0, -3.84, uz + 0.46), (6.3, 0.07, 0.06))
-            add_box(bm_plaster, (0.0, -2.80, uz + 2.30), (2.40, 0.18, 0.50))
+            add_box(bm_plaster, (0.0, -2.80, uz + 2.35), (2.40, 0.18, 0.60))
             add_physical_door_assembly(
                 bm_dark, bm_shoji, bm_gold, (0.0, -2.80, uz), 2.30, 2.05,
                 facing="-Y", style="shoji", add_jambs=True, open_ratio=0.92
@@ -1881,7 +1927,7 @@ def build_village_house(
         else:
             # Wide-open sliding shoji window overlooking village/sea (matching 1797557482420.png)
             add_box(bm_wood, (0.0, -2.80, uz + 0.34), (2.40, 0.18, 0.68))
-            add_box(bm_plaster, (0.0, -2.80, uz + 2.30), (2.40, 0.18, 0.50))
+            add_box(bm_plaster, (0.0, -2.80, uz + 2.35), (2.40, 0.18, 0.60))
             add_box(bm_dark, (0.0, -2.80, uz + 0.68), (2.50, 0.22, 0.08))
             add_box(bm_dark, (0.0, -2.80, uz + 2.05), (2.50, 0.22, 0.08))
             for sx_w in (-0.98, 0.98):
@@ -1944,6 +1990,13 @@ def build_village_house(
         add_arched_gable_fanlight(bm_dark, bm_shoji, gy, roof_z + 0.22, radius=1.22, facing_sign=fsign)
         add_box(bm_dark, (0.0, gy + fsign * 0.09, roof_z + 0.15), (gw * 1.9, 0.12, 0.14))
 
+    # v25: widen/deepen entire village house plan by 16% (shell, doors, windows, stairs & RampCol in sync)
+    for bm in (
+        bm_stone, bm_wood, bm_dark, bm_plaster, bm_shoji, bm_roof,
+        bm_glow, bm_gold, bm_green, bm_ramp,
+    ):
+        scale_bmesh_plan(bm)
+
     finish_bmesh(bm_stone, f"{name}_Plinth", col, parent=root, mat=mats["stone"])
     finish_bmesh(bm_wood, f"{name}_Wood", col, parent=root, mat=mats["wood"])
     finish_bmesh(bm_dark, f"{name}_Frame", col, parent=root, mat=mats["wood_dark"])
@@ -1982,7 +2035,7 @@ def build_tea_house_tavern(col, mats, location=(0, 0, 0), rot_z_deg=0.0):
 
     # Plinth top at 0.51m (cleanly below gz=0.60m wood floor [0.52..0.60] -> zero floor Z-fighting)
     add_box(bm_stone, (0, 0, 0.15), (14.4, 10.4, 0.72))
-    add_stairs(bm_stone, (0.0, -6.1, 0.0), 3.6, 1.0, 0.60, 3, direction="+Y", bm_ramp=bm_ramp)
+    add_stairs(bm_stone, (0.0, -6.1, 0.0), 3.6, 1.0, 0.60, 3, direction="+Y", bm_ramp=bm_ramp, ramp_flush=True)
     gz = 0.60
     gh_tav = 4.35
     uz = gz + gh_tav  # 4.95
@@ -1994,17 +2047,19 @@ def build_tea_house_tavern(col, mats, location=(0, 0, 0), rot_z_deg=0.0):
     add_box(bm_wood, (-4.85, 4.35, uz - 0.06), (1.80, 0.40, 0.12))
     add_box(bm_wood, (1.30, 0.0, uz - 0.06), (10.50, 9.10, 0.12))
 
-    # Walkable 2-flight Staircase from 1F (gz=0.60) to 2F (uz=4.95) + RampCol
-    add_stairs(bm_wood, (-2.4, 3.35, gz), 1.50, 3.10, 2.25, 9, direction="-X", bm_ramp=bm_ramp)
-    add_box(bm_wood, (-4.85, 3.25, gz + 2.15), (1.80, 1.80, 0.20))  # Mid-landing top at Z=2.85
-    for px, py in [(-5.68, 2.42), (-4.02, 2.42), (-5.68, 4.08), (-4.02, 4.08)]:
+    # Walkable 2-flight Staircase from 1F (gz=0.60) to 2F (uz=4.95) + flush RampCols
+    # Flight 1 ends at X=-4.30 where the mid-landing begins (zero overlap/lip), Flight 2 starts flush on landing.
+    add_stairs(bm_wood, (-1.2, 3.35, gz), 1.50, 3.10, 2.25, 9, direction="-X", bm_ramp=bm_ramp, ramp_flush=True)
+    add_box(bm_wood, (-5.025, 3.25, gz + 2.15), (1.45, 1.80, 0.20))  # Mid-landing X[-5.75..-4.30] top at Z=2.85
+    for px, py in [(-5.68, 2.42), (-4.35, 2.42), (-5.68, 4.08), (-4.35, 4.08)]:
         add_box(bm_dark, (px, py, gz + 1.07), (0.14, 0.14, 2.14))
-    add_stairs(bm_wood, (-4.85, 2.35, gz + 2.25), 1.50, 3.05, 2.10, 8, direction="-Y", bm_ramp=bm_ramp)
-    # Stair handrail along open sides (South of Flight 1, East of Flight 2; 2F South landing Y=-0.70 left 100% OPEN!)
-    add_box(bm_dark, (-3.95, 2.55, gz + 1.48), (3.15, 0.10, 0.09), (0.0, 0.62, 0.0))
-    add_box(bm_dark, (-2.40, 2.55, gz + 0.42), (0.10, 0.10, 0.84))
-    add_box(bm_dark, (-3.95, 2.55, gz + 1.55), (0.10, 0.10, 0.84))
-    add_box(bm_dark, (-4.05, 0.825, gz + 3.72), (0.10, 3.10, 0.09), (-0.60, 0.0, 0.0))
+    add_stairs(bm_wood, (-5.0, 2.35, gz + 2.25), 1.50, 3.05, 2.10, 8, direction="-Y", bm_ramp=bm_ramp, ramp_flush=True)
+    # Stair handrails along open sides (South of Flight 1, East of Flight 2; 2F South landing Y=-0.70 left 100% OPEN!)
+    add_box(bm_dark, (-2.75, 2.55, gz + 2.005), (3.83, 0.10, 0.09), (0.0, 0.628, 0.0))
+    add_box(bm_dark, (-1.25, 2.55, gz + 0.46), (0.10, 0.10, 0.92))
+    add_box(bm_dark, (-2.75, 2.55, gz + 1.565), (0.10, 0.10, 0.88))
+    add_box(bm_dark, (-4.25, 2.55, gz + 2.65), (0.10, 0.10, 0.88))
+    add_box(bm_dark, (-4.18, 0.825, gz + 4.18), (0.10, 3.70, 0.09), (-0.603, 0.0, 0.0))
 
     # Back (+Y) wall with wide openable rear vista bay [-2.6..+2.6] (wood wainscot + cream plaster upper wall)
     for side in (-1.0, 1.0):

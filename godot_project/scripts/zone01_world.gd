@@ -8,7 +8,7 @@ extends Node3D
 
 const WINDOW_PROXIMITY_MAX_DIST := 2.2
 const COMPANION_BUILDING_ID := "Village_House_14"
-const COMPANION_FUTON_LOCAL := Vector3(-2.02, 3.62, -0.35)
+const COMPANION_FUTON_LOCAL := Vector3(-2.343, 3.92, -0.406)
 const COMPANION_DOOR_MARKER_COLOR := Color(1.0, 0.80, 0.40, 1.0)
 
 var _ext_doors: Array[DoorPortal] = []
@@ -57,7 +57,8 @@ func _spawn_ai_companion_and_door_marker() -> void:
 		var comp := AiCompanion.new()
 		comp.name = "AiCompanion"
 		inode.add_child(comp)
-		# 2F bedroom futon inside Interior_Village_House_14 (house-local Godot coords: x, floor+0.17, -blender_y).
+		# 2F bedroom futon inside Interior_Village_House_14 (enlarged v25 house-local Godot coords:
+		# scaled futon centre x/z = -2.343/-0.406, resting on futon top = 2F floor 3.65 + 0.27).
 		comp.position = COMPANION_FUTON_LOCAL
 		comp.rotation_degrees.y = -90.0
 		comp.setup_player(player)

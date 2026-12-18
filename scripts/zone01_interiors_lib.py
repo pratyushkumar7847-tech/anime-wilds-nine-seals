@@ -8,7 +8,8 @@ import math
 import bmesh
 from zone01_arch_lib import (
     make_empty, finish_bmesh, add_box, add_cylinder, add_sphere, add_stairs,
-    add_curved_roof_shell, add_shimenawa_rope, add_detailed_hanging_lantern, add_ceramic_jar
+    add_curved_roof_shell, add_shimenawa_rope, add_detailed_hanging_lantern, add_ceramic_jar,
+    scale_bmesh_plan, VILLAGE_HOUSE_PLAN_SCALE,
 )
 
 
@@ -715,6 +716,9 @@ def build_live_interior_village_1f_house(col, mats, parent, gz=0.50):
     for lx, ly in [(-1.6, -1.1), (1.6, -1.1), (-1.6, 1.1), (1.6, 1.1)]:
         add_detailed_hanging_lantern(bm_dark, bm_glow, (lx, ly, gz + 2.40), radius=0.17, height=0.40)
 
+    for bm in (bm_wood, bm_dark, bm_plaster, bm_tatami, bm_futon, bm_gold, bm_glow, bm_blossom):
+        scale_bmesh_plan(bm, VILLAGE_HOUSE_PLAN_SCALE)
+
     finish_bmesh(bm_wood, "LiveHouse1F_Wood", col, parent=parent, mat=mats["wood"])
     finish_bmesh(bm_dark, "LiveHouse1F_Cedar", col, parent=parent, mat=mats["wood_dark"])
     finish_bmesh(bm_plaster, "LiveHouse1F_Plaster", col, parent=parent, mat=mats["plaster"])
@@ -730,18 +734,18 @@ def build_live_interior_village_2f_house(col, mats, parent, gz=0.50, uz=3.45):
     Two-floor village house interior matching:
       1F (/sdcard/Pictures/1797557478137.png): coffered ceiling, chabudai + cushions, tansu chest, lanterns
       2F (/sdcard/Pictures/1797557482420.png): tatami bedroom, indigo futon, low study desk + lantern, oshiire closet
-    Stairwell cutout X[+1.55..+3.00], Y[-1.95..+1.70] kept 100% clear on both floors!
+    Stairwell cutout X[+1.40..+3.10], Y[-2.20..+1.80] kept 100% clear on both floors!
     """
     bm_wood, bm_dark, bm_plaster = bmesh.new(), bmesh.new(), bmesh.new()
     bm_tatami, bm_futon, bm_gold, bm_glow = bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new()
     bm_blossom = bmesh.new()
 
     # --- 1F (gz = 0.50) ---
-    # Tatami mats across 1F (left & center clear of stairs on right X[+1.55..+3.00])
-    _add_tatami_grid(bm_tatami, bm_wood, -1.05, 0.0, gz, 3, 6, 1.68, 0.96, add_subfloor=False)
-    # Coffered dark cedar ceiling beams under 2F floor (strictly left of stairwell X <= +1.45, staggered Z for 0 Z-fight)
+    # Tatami mats across 1F (left & center clear of stairs on right X[+1.45..+3.05])
+    _add_tatami_grid(bm_tatami, bm_wood, -1.05, 0.0, gz, 3, 6, 1.65, 0.96, add_subfloor=False)
+    # Coffered dark cedar ceiling beams under 2F floor (strictly left of stairwell X <= +1.35, staggered Z for 0 Z-fight)
     for by in (-2.0, 0.0, 2.0):
-        add_box(bm_dark, (-1.05, by, uz - 0.20), (5.10, 0.16, 0.14))
+        add_box(bm_dark, (-1.08, by, uz - 0.20), (4.90, 0.16, 0.14))
     for bx in (-2.6, -0.8, 1.0):
         add_box(bm_dark, (bx, 0.0, uz - 0.17), (0.14, 6.00, 0.10))
 
@@ -757,10 +761,10 @@ def build_live_interior_village_2f_house(col, mats, parent, gz=0.50, uz=3.45):
     for lx, ly in [(-1.45, -1.25), (0.35, 1.25)]:
         add_detailed_hanging_lantern(bm_dark, bm_glow, (lx, ly, gz + 2.22), radius=0.17, height=0.38)
 
-    # --- 2F Bedroom (uz = 3.45, matching 1797557482420.png) ---
-    # Tatami mats on West/Center 2F (X[-2.90..+1.35], Y[-2.60..+2.80]) + North stair landing (X[+1.40..+2.85], Y[+1.85..+2.75])
+    # --- 2F Bedroom (uz = 3.65, matching 1797557482420.png) ---
+    # Tatami mats on West/Center 2F + generous North top landing (X[+1.40..+3.10], Y[+1.80..+3.10])
     _add_tatami_grid(bm_tatami, bm_wood, -0.80, 0.10, uz, 2, 5, 2.05, 1.02, add_subfloor=False)
-    add_box(bm_tatami, (2.25, 2.30, uz + 0.02), (1.42, 0.90, 0.04))
+    add_box(bm_tatami, (2.25, 2.42, uz + 0.02), (1.55, 1.10, 0.04))
 
     # Cream-and-indigo futon bed on West side + low study desk with lantern/scroll/books/bonsai in front-left
     _add_futon_bed(bm_plaster, bm_futon, -2.02, 0.35, uz, rot_90=False)
@@ -772,6 +776,9 @@ def build_live_interior_village_2f_house(col, mats, parent, gz=0.50, uz=3.45):
     add_box(bm_wood, (-0.35, 2.55, uz + 0.56), (0.42, 0.38, 0.26))
     for lx, ly in [(-1.35, 0.25), (0.45, 1.55)]:
         add_detailed_hanging_lantern(bm_dark, bm_glow, (lx, ly, uz + 2.25), radius=0.16, height=0.38)
+
+    for bm in (bm_wood, bm_dark, bm_plaster, bm_tatami, bm_futon, bm_gold, bm_glow, bm_blossom):
+        scale_bmesh_plan(bm, VILLAGE_HOUSE_PLAN_SCALE)
 
     finish_bmesh(bm_wood, "LiveHouse2F_Wood", col, parent=parent, mat=mats["wood"])
     finish_bmesh(bm_dark, "LiveHouse2F_Cedar", col, parent=parent, mat=mats["wood_dark"])
@@ -907,7 +914,7 @@ def build_live_interior_mansion_and_dojo(
     _add_tatami_grid(bm_tatami, bm_wood, mx - 0.5, my - 0.4, gz, 5, 8, 1.85, 1.05, add_subfloor=False)
     # Sect Leader Throne Dais at Back (my + 3.9) with balustrade, throne, side tables, banners, screens & censers (ref 08)
     add_box(bm_wood, (mx, my + 3.9, gz + 0.25), (8.0, 2.9, 0.50))
-    add_stairs(bm_wood, (mx, my + 1.80, gz), 3.6, 0.70, 0.50, 2, direction="+Y", bm_ramp=bm_ramp)
+    add_stairs(bm_wood, (mx, my + 1.80, gz), 3.6, 0.70, 0.50, 2, direction="+Y", bm_ramp=bm_ramp, ramp_flush=True)
     for side in (-1.0, 1.0):
         add_box(bm_red, (mx + side * 2.9, my + 2.48, gz + 0.92), (2.2, 0.12, 0.10))
         add_box(bm_red, (mx + side * 2.9, my + 2.48, gz + 0.70), (0.12, 0.12, 0.45))

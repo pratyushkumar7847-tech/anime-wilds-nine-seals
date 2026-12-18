@@ -736,7 +736,7 @@ func _initialize() -> void:
 		var b_sz: Vector3 = building_meta[bid]["boxes"][0]["size"]
 		if not (bid in ["Cliff_Shrine", "Sect_Council_Hall", "Tavern"]) and b_sz.y > 5.0:
 			var sc_est: float = float(building_meta[bid]["door"]["h"]) / 2.50
-			var f2_y: float = cpos.y + 2.95 * sc_est
+			var f2_y: float = cpos.y + 3.15 * sc_est
 			var f2_pt := Vector3(cpos.x, f2_y, cpos.z)
 			var f2q := PhysicsRayQueryParameters3D.create(f2_pt + Vector3(0.0, 1.2, 0.0), f2_pt + Vector3(0.0, -0.8, 0.0))
 			var f2hit: Dictionary = space.intersect_ray(f2q)
@@ -891,8 +891,8 @@ func _initialize() -> void:
 		quit(1)
 		return
 	var comp_pos: Vector3 = companion.global_position
-	# Parent house transform: pos (32.5, 10.5, -72.5), yaw -15 deg, scale 0.90; futon local (-2.02, 3.62, -0.35).
-	if comp_pos.y < 13.2 or Vector2(comp_pos.x - 30.83, comp_pos.z + 73.27).length() > 1.5:
+	# Parent house transform: pos (32.5, 10.5, -72.5), yaw -15 deg, scale 0.90; enlarged futon local (-2.343, 3.92, -0.406).
+	if comp_pos.y < 13.85 or Vector2(comp_pos.x - 30.56, comp_pos.z + 73.40).length() > 1.0:
 		push_error("AiCompanion not on Village_House_14 2F futon: pos=" + str(comp_pos))
 		quit(1)
 		return

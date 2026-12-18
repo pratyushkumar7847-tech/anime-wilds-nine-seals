@@ -40,7 +40,7 @@ from zone01_arch_lib import (
     build_torii_gate, build_arch_bridge_and_piers, build_cliff_shrine_complex,
     build_sect_mansion_compound, build_village_house, build_shared_village_house_instance,
     build_tea_house_tavern, build_blacksmith_and_stalls, build_wooden_boat,
-    build_shared_tree_instance, build_shared_bush_instance,
+    build_shared_tree_instance, build_shared_bush_instance, VILLAGE_HOUSE_PLAN_SCALE,
 )
 from zone01_interiors_lib import (
     build_cliff_shrine_interior, build_sect_council_hall,
@@ -1016,21 +1016,22 @@ def write_building_data_gd(shrine_z, tavern_loc, house_records):
         },
     ]
 
+    plan_s = VILLAGE_HOUSE_PLAN_SCALE
     for bid, h_loc, h_rot, h_sc, h_var in house_records:
-        box_h = 4.4 if h_var == 2 else 6.4
-        box_cz = 0.50 + (2.0 if h_var == 2 else 3.0)
+        box_h = 4.8 if h_var == 2 else 6.6
+        box_cz = 0.50 + (2.2 if h_var == 2 else 3.1)
         defs.append({
             "id": bid,
             "interior_node": f"Interior_{bid}",
             "b_loc": h_loc, "b_rot": h_rot, "b_sc": h_sc,
-            "door": ((-1.2, -3.10, 0.50), 0.0, 2.10 * h_sc, 2.50 * h_sc, "shoji"),
+            "door": ((-1.2 * plan_s, -3.10 * plan_s, 0.50), 0.0, 2.10 * plan_s * h_sc, 2.50 * h_sc, "shoji"),
             "windows": [
-                ((1.80, -3.10, 0.50 + 0.72), 0.0, 1.90 * h_sc, 1.33 * h_sc, "shoji"),
-                ((-1.80, +3.10, 0.50 + 0.72), 180.0, 1.90 * h_sc, 1.43 * h_sc, "shoji"),
-                ((-3.65, 0.0, 0.50 + 0.78), -90.0, 2.80 * h_sc, 1.30 * h_sc, "shoji"),
-                ((+3.65, 0.0, 0.50 + 0.78), +90.0, 2.80 * h_sc, 1.30 * h_sc, "shoji"),
+                ((1.80 * plan_s, -3.10 * plan_s, 0.50 + 0.72), 0.0, 1.90 * plan_s * h_sc, 1.33 * h_sc, "shoji"),
+                ((-1.80 * plan_s, +3.10 * plan_s, 0.50 + 0.72), 180.0, 1.90 * plan_s * h_sc, 1.43 * h_sc, "shoji"),
+                ((-3.65 * plan_s, 0.0, 0.50 + 0.78), -90.0, 2.80 * plan_s * h_sc, 1.30 * h_sc, "shoji"),
+                ((+3.65 * plan_s, 0.0, 0.50 + 0.78), +90.0, 2.80 * plan_s * h_sc, 1.30 * h_sc, "shoji"),
             ],
-            "boxes": [((0.0, -0.2, box_cz), (7.0 * h_sc, 6.4 * h_sc, box_h * h_sc))],
+            "boxes": [((0.0, -0.2 * plan_s, box_cz), (7.0 * plan_s * h_sc, 6.4 * plan_s * h_sc, box_h * h_sc))],
         })
 
     lines = [
