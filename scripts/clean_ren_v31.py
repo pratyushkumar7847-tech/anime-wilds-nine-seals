@@ -31,27 +31,25 @@ for obj in [o for o in bpy.context.scene.objects if o.type == 'MESH']:
     rem = [i for i in range(3) if i != up_ax]
     lr_ax = 0 if 0 in rem else rem[0]
     fb_ax = [i for i in rem if i != lr_ax][0]
-    mid_lr = 0.5 * (mins[lr_ax] + maxs[lr_ax])
-    # Head center along fb_ax from lower-torso (which has no ponytail)
     torso_fb = [w[fb_ax] for w in wverts if 0.50 <= (w[up_ax] - min_u) / h <= 0.72]
     center_fb = 0.5 * (min(torso_fb) + max(torso_fb))
     head_fbs = [w[fb_ax] - center_fb for w in wverts if (w[up_ax] - min_u) / h >= 0.82]
     back_sign = 1.0 if abs(max(head_fbs)) >= abs(min(head_fbs)) else -1.0
 
-    # Delete ONLY the protruding ponytail behind the head (hn >= 0.815, bn > 0.064)
+    # Cut strictly OUTSIDE skull (bn > 0.088) so back of head stays 100% solid & closed
     del_faces = []
     for f in bm.faces:
         c = mw @ f.calc_center_median()
         hn = (c[up_ax] - min_u) / h
         bn = ((c[fb_ax] - center_fb) * back_sign) / h
-        if hn >= 0.815 and bn > 0.064:
+        if hn >= 0.825 and bn > 0.088:
             del_faces.append(f)
-    print(f"[REN v31] Deleting {len(del_faces)} ponytail faces...")
+    print(f"[REN v32] Deleting {len(del_faces)} ponytail faces outside skull...")
     bmesh.ops.delete(bm, geom=del_faces, context='FACES')
     bm.verts.ensure_lookup_table()
     bm.faces.ensure_lookup_table()
 
-    # Remove any tiny loose ponytail fragments
+    # Remove tiny loose fragments behind head
     visited, loose = set(), []
     for f in bm.faces:
         if f.index in visited:
@@ -66,22 +64,18 @@ for obj in [o for o in bpy.context.scene.objects if o.type == 'MESH']:
                     if nf.index not in visited:
                         visited.add(nf.index)
                         q.append(nf)
-        if len(comp) < 60:
+        if len(comp) < 55:
             avg = sum((mw @ cf.calc_center_median() for cf in comp), Vector()) / len(comp)
-            if (avg[up_ax] - min_u) / h >= 0.80 and ((avg[fb_ax] - center_fb) * back_sign) / h > 0.050:
+            if (avg[up_ax] - min_u) / h >= 0.82 and ((avg[fb_ax] - center_fb) * back_sign) / h > 0.078:
                 loose.extend(comp)
     if loose:
         bmesh.ops.delete(bm, geom=loose, context='FACES')
 
-    # Smoothly round off the back-of-head edge so zero seam shows
-    bm.verts.ensure_lookup_table()
-    for v in bm.verts:
-        w = mw @ v.co
-        hn = (w[up_ax] - min_u) / h
-        bn = ((w[fb_ax] - center_fb) * back_sign) / h
-        if hn >= 0.82 and bn > 0.056:
-            w[fb_ax] = center_fb + back_sign * (0.056 * h)
-            v.co = mwi @ w
+    # Fill any small boundary hole at ponytail root so zero see-through gap exists
+    bm.edges.ensure_lookup_table()
+    open_edges = [e for e in bm.edges if e.is_boundary and ((mw @ e.verts[0].co)[up_ax] - min_u) / h >= 0.81]
+    if open_edges:
+        bmesh.ops.holes_fill(bm, edges=open_edges, sides=24)
 
     bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.0001 * h)
     bm.to_mesh(obj.data)
@@ -104,4 +98,4 @@ bpy.ops.export_scene.gltf(
     export_materials='EXPORT',
     export_yup=True,
 )
-print("[REN v31 DONE] Ponytail completely removed!")
+print("[REN v32 DONE] Ponytail removed cleanly with solid closed head!")

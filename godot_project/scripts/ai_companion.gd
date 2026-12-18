@@ -268,8 +268,8 @@ func _play_oneshot(anim_name: String) -> void:
 
 func _greeting_for_persona() -> String:
 	if persona == PERSONA_SHARP:
-		return "बड़ी देर लगा दी आने में! चलो, मैं जाग गई हूँ—बताओ क्या करना है?"
-	return "अरे, तुम आ गए! मैं सकुरा के फूलों के सपने देख रही थी। बताओ, आज क्या करें?"
+		return "ऐ! कौन हो तुम? बिना पूछे मेरे घर के अंदर कैसे आ गए?"
+	return "हम्म... कौन है यहाँ? मैंने तुम्हें इस गाँव में पहले कभी नहीं देखा—तुम कौन हो?"
 
 
 func has_valid_api_key() -> bool:
@@ -625,7 +625,6 @@ func _on_send_pressed() -> void:
 
 
 func send_user_message(raw_text: String) -> void:
-	_detect_hindi_body_command(raw_text)
 	var clean := sanitize_dialogue(raw_text)
 	if clean.is_empty():
 		return
@@ -656,7 +655,7 @@ func _update_send_enabled(on: bool) -> void:
 
 func _send_http_request(keys: Array, key_index: int) -> void:
 	if key_index < 0 or key_index >= keys.size():
-		_finish_reply(_fallback_reply())
+		_finish_reply(_smart_stranger_hindi_reply(_active_user_clean))
 		return
 	var req := HTTPRequest.new()
 	req.name = "CompanionHTTP"
@@ -694,7 +693,7 @@ func _on_http_completed(result: int, response_code: int, _headers: PackedStringA
 	if key_index + 1 < _active_keys.size():
 		_send_http_request(_active_keys, key_index + 1)
 	else:
-		_finish_reply(_fallback_reply())
+		_finish_reply(_smart_stranger_hindi_reply(_active_user_clean))
 
 
 func _parse_gemini_reply(json_text: String) -> String:
@@ -722,6 +721,8 @@ func _parse_gemini_reply(json_text: String) -> String:
 
 
 func _fallback_reply() -> String:
+	if not _active_user_clean.is_empty():
+		return _smart_stranger_hindi_reply(_active_user_clean)
 	if persona == PERSONA_SHARP:
 		return "लहरों का शोर थोड़ा तेज़ है, एक बार फिर से बोलो—मैं ध्यान से सुन रही हूँ।"
 	return "बाहर सकुरा की हवा चल रही है, ज़रा फिर से कहो ना—मैं सुन रही हूँ।"
@@ -965,7 +966,7 @@ func get_system_prompt() -> String:
 	if persona == PERSONA_SHARP:
 		mood_line = "sharp — bold, direct, quick-witted and fiercely protective"
 	return (
-		"You are a young woman living in the seaside village of Sakura Harbour, sharing a quiet timber home with the traveller. "
+		"You are an independent young woman living alone in the seaside village of Sakura Harbour. You DO NOT know who the person talking to you is—they are a complete stranger who walked into your house or village. React naturally with curiosity or caution, never call them your companion or friend unless they earn your trust. "
 		+ "Stay completely inside this living world. Speak naturally in first person about the harbour, sakura trees, weather, neighbours, memories and feelings. "
 		+ "Your two moods share one continuous mind and one shared set of memories: soft is calm, gentle and curious; sharp is bold, direct and protective. "
 		+ "Current mood: " + mood_line + ". "
@@ -1017,90 +1018,175 @@ func _get_termination_regex() -> RegEx:
 	return _termination_regex
 
 
-# === v31 Full-Body Procedural Motion & Hindi Action Engine ===
-var _body_mode: String = "idle" # idle, follow, crawl, sit, dance, wave
+# === v32 Autonomous Living Stranger AI (Free Will + Real Stair Walking) ===
+var _life_state: String = "idle" # idle, wander, go_downstairs, go_upstairs, sit, stretch
+var _life_timer: float = 4.0
 var _body_time: float = 0.0
 var _skel_cache: Skeleton3D = null
-var _action_bar_built: bool = false
+var _vel_y: float = 0.0
+var _nav_queue: Array[Vector3] = []
+var _is_outdoors: bool = false
+var _home_interior: Node3D = null
+var _reply_idx: int = 0
+var _rng := RandomNumberGenerator.new()
 
-func set_body_action(mode: String, speak_confirm: bool = true) -> void:
-	_body_mode = mode
-	_body_time = 0.0
-	if mode == "sleep":
-		if has_method("put_to_sleep"):
-			call("put_to_sleep")
-		return
-	if _anim != null:
-		if mode == "follow" and _anim.has_animation("Walk"):
-			_anim.play("Walk", 0.2)
-		elif _anim.has_animation("Idle"):
-			_anim.play("Idle", 0.2)
-	if speak_confirm:
-		var msg := ""
-		match mode:
-			"follow": msg = "ठीक है, मैं तुम्हारे साथ चल रही हूँ!"
-			"crawl": msg = "देखो, मैं ज़मीन पर रेंग रही हूँ!"
-			"sit": msg = "चलो, मैं यहीं आराम से बैठ जाती हूँ।"
-			"dance": msg = "वाह! चलो थोड़ा नाचते हैं!"
-			"wave": msg = "नमस्ते! मैं यहीं हूँ, देखो!"
-			"idle": msg = "ठीक है, मैं यहीं रुक गई हूँ।"
-		if not msg.is_empty():
-			_set_latest_reply(msg)
-			speak_text(msg)
-
-func _detect_hindi_body_command(txt: String) -> void:
-	var low := txt.to_lower()
-	if "रेंग" in txt or "reng" in low or "crawl" in low:
-		set_body_action("crawl", true)
-	elif "चल" in txt or "आओ" in txt or "follow" in low or "walk" in low or "saath" in low:
-		set_body_action("follow", true)
-	elif "बैठ" in txt or "baith" in low or "sit" in low:
-		set_body_action("sit", true)
-	elif "नाच" in txt or "naach" in low or "dance" in low:
-		set_body_action("dance", true)
-	elif "हाथ" in txt or "wave" in low or "hila" in low or "namaste" in low:
-		set_body_action("wave", true)
-	elif "सो" in txt or "sleep" in low or "so jao" in low:
-		set_body_action("sleep", false)
-	elif "रुक" in txt or "stop" in low or "ruk" in low or "khadi" in low:
-		set_body_action("idle", true)
-
-func _ensure_action_buttons() -> void:
-	if _action_bar_built:
-		return
-	var chat_bar := find_child("ChatBar", true, false) as Control
-	if chat_bar == null:
-		return
-	_action_bar_built = true
-	var row := HBoxContainer.new()
-	row.name = "HindiActionRow"
-	row.add_theme_constant_override("separation", 6)
-	var actions := [
-		["चलो", "follow"],
-		["रेंगो", "crawl"],
-		["बैठो", "sit"],
-		["नाचो", "dance"],
-		["हिलो", "wave"],
-		["रुको", "idle"],
+func _smart_stranger_hindi_reply(raw: String) -> String:
+	var low := raw.to_lower()
+	if "नाम" in raw or "naam" in low or "कौन हो" in raw or "kaun ho" in low:
+		return "पहले तुम बताओ, तुम कौन हो? मैं अनजान लोगों को अपना नाम ऐसे ही नहीं बताती।"
+	if "मैं " in raw or "mera naam" in low or "my name" in low or "मेरा नाम" in raw:
+		return "अच्छा... तो तुम बाहर से आए हो। ठीक है, लेकिन मेरे घर की चीज़ों को मत छेड़ना।"
+	if "कैसे" in raw or "कैसी" in raw or "kaise" in low or "kaisi" in low:
+		return "मैं तो अपने काम में व्यस्त हूँ। तुम्हें यहाँ इस गाँव में क्या काम है?"
+	if "नीचे" in raw or "niche" in low or "बाहर" in raw or "bahar" in low or "चल" in raw or "chal" in low:
+		return "मुझे जब मन करेगा मैं खुद नीचे और बाहर चली जाऊँगी, तुम अपना रास्ता देखो।"
+	if "सॉरी" in raw or "माफ" in raw or "sorry" in low:
+		return "ठीक है, कोई बात नहीं। बस अगली बार अंदर आने से पहले दरवाज़ा खटखटा देना।"
+	if "खाना" in raw or "khana" in low or "भूख" in raw:
+		return "बाहर चौक के पास टावर्न है, वहाँ जाकर खा लो—मेरे पास वक़्त नहीं है।"
+	if "गाँव" in raw or "सकुरा" in raw or "sakura" in low or "मौसम" in raw:
+		return "सकुरा हार्बर वैसे तो शांत जगह है, बस आजकल नए-नए अनजान लोग घूमते दिख जाते हैं।"
+	if "दोस्त" in raw or "dost" in low or "प्यार" in raw or "love" in low:
+		return "हे! हम अभी मिले भी नहीं और दोस्ती? पहले ठीक से जान-पहचान तो होने दो।"
+	if "नमस्ते" in raw or "hello" in low or "hi" in low or "हेलो" in raw:
+		return "नमस्ते... पर तुम हो कौन? मैंने तुम्हें पहले कभी यहाँ नहीं देखा।"
+	var pool := [
+		"हम्म... तुम अजीब बातें करते हो। वैसे तुम यहाँ किस काम से आए हो?",
+		"मैं अभी अपने काम से बाहर टहलने की सोच रही थी, मुझे ज़्यादा देर बात करने का वक़्त नहीं।",
+		"तुम इस गाँव के तो नहीं लगते... कहाँ से आए हो?",
+		"अच्छा, सुना मैंने। अब ज़रा रास्ता दो, मुझे थोड़ा घूमना है।",
 	]
-	for item in actions:
-		var b := Button.new()
-		b.text = item[0]
-		b.custom_minimum_size = Vector2(56, 32)
-		b.add_theme_font_size_override("font_size", 13)
-		var m: String = item[1]
-		b.pressed.connect(func(): set_body_action(m, true))
-		row.add_child(b)
-	var host: Node = chat_bar.get_child(0) if chat_bar.get_child_count() > 0 else chat_bar
-	host.add_child(row)
+	_reply_idx = (_reply_idx + 1) % pool.size()
+	return pool[_reply_idx]
+
+func _detach_to_world_if_needed() -> void:
+	if _home_interior == null and get_parent() is Node3D and get_parent().name.begins_with("Interior_"):
+		_home_interior = get_parent() as Node3D
+	if not _is_outdoors and _home_interior != null:
+		var world_root := get_tree().current_scene
+		if world_root != null and get_parent() != world_root:
+			var gxf := global_transform
+			get_parent().remove_child(self)
+			world_root.add_child(self)
+			global_transform = gxf
+			visible = true
+			_is_outdoors = true
+
+func _queue_stair_path(going_down: bool) -> void:
+	if _home_interior == null:
+		return
+	# Exact Village_House_14 stair & doorway path (2F -> East stair top -> mid -> bottom -> 1F -> outside door)
+	var pts_local: Array[Vector3] = [
+		Vector3(0.4, 3.68, -0.5),
+		Vector3(2.95, 3.68, -2.1),
+		Vector3(2.95, 1.90, 0.2),
+		Vector3(2.95, 0.12, 2.35),
+		Vector3(0.2, 0.12, 2.6),
+		Vector3(0.0, 0.12, 5.4),
+	]
+	if not going_down:
+		pts_local.reverse()
+	_nav_queue.clear()
+	for lp in pts_local:
+		_nav_queue.append(_home_interior.to_global(lp))
+
+func _pick_next_autonomous_goal() -> void:
+	_rng.randomize()
+	var roll := _rng.randf()
+	if _home_interior != null:
+		var local_p := _home_interior.to_local(global_position)
+		var on_2f := local_p.y > 2.2
+		var inside_house := absf(local_p.x) < 4.5 and absf(local_p.z) < 4.5
+		if on_2f and inside_house:
+			if roll < 0.45:
+				# Decide on her own to walk downstairs and go outside!
+				_detach_to_world_if_needed()
+				_life_state = "go_downstairs"
+				_queue_stair_path(true)
+				_life_timer = 22.0
+				return
+			elif roll < 0.72:
+				# Wander to another spot on 2F (near window or desk)
+				_life_state = "wander"
+				var wp := Vector3(_rng.randf_range(-2.2, 1.8), 3.68, _rng.randf_range(-2.0, 1.8))
+				_nav_queue = [_home_interior.to_global(wp)]
+				_life_timer = 8.0
+				return
+			else:
+				_life_state = "sit" if roll < 0.86 else "stretch"
+				_nav_queue.clear()
+				_life_timer = _rng.randf_range(5.0, 9.0)
+				return
+		else:
+			# Already on 1F or outdoors: wander freely around village, sit, stretch, or head back upstairs
+			if roll < 0.58:
+				_detach_to_world_if_needed()
+				_life_state = "wander"
+				var ang := _rng.randf_range(0.0, TAU)
+				var dist := _rng.randf_range(3.5, 9.5)
+				var dest := global_position + Vector3(cos(ang) * dist, 0.0, sin(ang) * dist)
+				_nav_queue = [dest]
+				_life_timer = _rng.randf_range(7.0, 12.0)
+				return
+			elif roll < 0.78:
+				_life_state = "sit"
+				_nav_queue.clear()
+				_life_timer = _rng.randf_range(5.0, 8.0)
+				return
+			elif roll < 0.90:
+				_life_state = "stretch"
+				_nav_queue.clear()
+				_life_timer = _rng.randf_range(4.0, 6.5)
+				return
+			else:
+				_life_state = "idle"
+				_nav_queue.clear()
+				_life_timer = _rng.randf_range(4.0, 7.0)
+				return
+	_life_state = "idle"
+	_life_timer = 5.0
 
 func _set_b_rot(sk: Skeleton3D, bname: String, deg: Vector3) -> void:
 	var idx := sk.find_bone(bname)
 	if idx >= 0:
 		sk.set_bone_pose_rotation(idx, Quaternion.from_euler(Vector3(deg_to_rad(deg.x), deg_to_rad(deg.y), deg_to_rad(deg.z))))
 
+func _snap_to_floor_physics(delta: float) -> void:
+	var space := get_world_3d().direct_space_state
+	if space == null:
+		return
+	var q := PhysicsRayQueryParameters3D.create(global_position + Vector3(0.0, 0.95, 0.0), global_position + Vector3(0.0, -2.5, 0.0))
+	q.collision_mask = 1 | 8
+	var hit := space.intersect_ray(q)
+	if not hit.is_empty():
+		global_position.y = lerpf(global_position.y, float(hit.position.y), minf(1.0, delta * 14.0))
+		_vel_y = 0.0
+	else:
+		_vel_y -= 18.0 * delta
+		global_position.y += _vel_y * delta
+
+func _move_step_with_wall_check(dir: Vector3, spd: float, delta: float) -> void:
+	var step := Vector3(dir.x, 0.0, dir.z) * spd * delta
+	var space := get_world_3d().direct_space_state
+	if space != null and step.length() > 0.001:
+		var from_p := global_position + Vector3(0.0, 0.85, 0.0)
+		var q := PhysicsRayQueryParameters3D.create(from_p, from_p + dir.normalized() * 0.45)
+		q.collision_mask = 1
+		var hit := space.intersect_ray(q)
+		if not hit.is_empty():
+			var n: Vector3 = hit.normal
+			n.y = 0.0
+			if n.length() > 0.01:
+				n = n.normalized()
+				step = step - n * step.dot(n)
+	global_position.x += step.x
+	global_position.z += step.z
+	if Vector2(dir.x, dir.z).length() > 0.05:
+		rotation.y = lerp_angle(rotation.y, atan2(dir.x, dir.z), minf(1.0, delta * 7.0))
+
 func _apply_body_action_motion(delta: float) -> void:
-	_ensure_action_buttons()
+	if _home_interior == null and get_parent() is Node3D and get_parent().name.begins_with("Interior_"):
+		_home_interior = get_parent() as Node3D
 	if _model == null or str(get_state_name()) == "asleep":
 		return
 	if _skel_cache == null:
@@ -1110,75 +1196,60 @@ func _apply_body_action_motion(delta: float) -> void:
 	_body_time += delta
 	var t := _body_time
 
-	# Move companion smoothly when following or crawling toward player
-	if player != null and (_body_mode == "follow" or _body_mode == "crawl"):
-		var to_p := player.global_position - global_position
-		to_p.y = 0.0
-		var dist := to_p.length()
-		if dist > 1.45 and dist < 24.0:
-			var dir := to_p / dist
-			var spd := 2.4 if _body_mode == "follow" else 1.05
-			global_position.x += dir.x * spd * delta
-			global_position.z += dir.z * spd * delta
-			var target_yaw := atan2(dir.x, dir.z)
-			rotation.y = lerp_angle(rotation.y, target_yaw, minf(1.0, delta * 6.0))
-	elif player != null and _body_mode in ["idle", "wave", "dance", "sit"]:
-		var to_p2 := player.global_position - global_position
-		to_p2.y = 0.0
-		if to_p2.length() > 0.3:
-			rotation.y = lerp_angle(rotation.y, atan2(to_p2.x, to_p2.z), minf(1.0, delta * 3.0))
+	# Pause wandering while chat box is open, otherwise live autonomously!
+	if _chat_open:
+		if _anim != null and _anim.has_animation("Idle") and _anim.current_animation != "Idle":
+			_anim.play("Idle", 0.2)
+		if player != null:
+			var tp := player.global_position - global_position
+			tp.y = 0.0
+			if tp.length() > 0.3:
+				rotation.y = lerp_angle(rotation.y, atan2(tp.x, tp.z), minf(1.0, delta * 4.0))
+	else:
+		_life_timer -= delta
+		if _life_timer <= 0.0:
+			_pick_next_autonomous_goal()
 
-	# Vertical body offset for crawl/sit
-	var target_y := 0.0
-	if _body_mode == "crawl":
-		target_y = -0.62
-	elif _body_mode == "sit":
-		target_y = -0.38
+		if not _nav_queue.is_empty():
+			var wp := _nav_queue[0]
+			var diff := Vector3(wp.x - global_position.x, 0.0, wp.z - global_position.z)
+			var dist := diff.length()
+			if dist < 0.45:
+				_nav_queue.remove_at(0)
+				if _nav_queue.is_empty():
+					_life_state = "idle"
+					_life_timer = _rng.randf_range(3.0, 6.0)
+			else:
+				_move_step_with_wall_check(diff / dist, 1.95, delta)
+				_snap_to_floor_physics(delta)
+				if _anim != null and _anim.has_animation("Walk") and _anim.current_animation != "Walk":
+					_anim.play("Walk", 0.2)
+		else:
+			_snap_to_floor_physics(delta)
+			if _anim != null and _anim.has_animation("Idle") and _anim.current_animation != "Idle":
+				_anim.play("Idle", 0.2)
+
+	var target_y := -0.36 if (_life_state == "sit" and _nav_queue.is_empty() and not _chat_open) else 0.0
 	_model.position.y = lerpf(_model.position.y, target_y, minf(1.0, delta * 8.0))
 
-	if _skel_cache == null:
+	if _skel_cache == null or not _nav_queue.is_empty():
 		return
 	var sk := _skel_cache
-	match _body_mode:
-		"crawl":
-			var c := sin(t * 5.2)
-			_set_b_rot(sk, "hips", Vector3(78.0, c * 8.0, 0.0))
-			_set_b_rot(sk, "spine", Vector3(-18.0, 0.0, c * 6.0))
-			_set_b_rot(sk, "neck", Vector3(-42.0, 0.0, 0.0))
-			_set_b_rot(sk, "upper_arm.L", Vector3(-65.0 + c * 28.0, 0.0, -15.0))
-			_set_b_rot(sk, "forearm.L", Vector3(-35.0, 0.0, 0.0))
-			_set_b_rot(sk, "upper_arm.R", Vector3(-65.0 - c * 28.0, 0.0, 15.0))
-			_set_b_rot(sk, "forearm.R", Vector3(-35.0, 0.0, 0.0))
-			_set_b_rot(sk, "thigh.L", Vector3(-75.0 - c * 25.0, 0.0, 0.0))
-			_set_b_rot(sk, "shin.L", Vector3(88.0, 0.0, 0.0))
-			_set_b_rot(sk, "thigh.R", Vector3(-75.0 + c * 25.0, 0.0, 0.0))
-			_set_b_rot(sk, "shin.R", Vector3(88.0, 0.0, 0.0))
-		"sit":
-			_set_b_rot(sk, "hips", Vector3(0.0, 0.0, 0.0))
-			_set_b_rot(sk, "spine", Vector3(sin(t * 1.8) * 2.5, 0.0, 0.0))
-			_set_b_rot(sk, "thigh.L", Vector3(-85.0, 0.0, -6.0))
-			_set_b_rot(sk, "shin.L", Vector3(88.0, 0.0, 0.0))
-			_set_b_rot(sk, "thigh.R", Vector3(-85.0, 0.0, 6.0))
-			_set_b_rot(sk, "shin.R", Vector3(88.0, 0.0, 0.0))
-			_set_b_rot(sk, "upper_arm.L", Vector3(-22.0, 0.0, -18.0))
-			_set_b_rot(sk, "upper_arm.R", Vector3(-22.0, 0.0, 18.0))
-		"dance":
-			var d := sin(t * 5.8)
-			var d2 := cos(t * 2.9)
-			_set_b_rot(sk, "hips", Vector3(0.0, d * 14.0, d2 * 8.0))
-			_set_b_rot(sk, "spine", Vector3(d2 * 8.0, -d * 10.0, d * 8.0))
-			_set_b_rot(sk, "head", Vector3(d * 8.0, d2 * 10.0, -d * 6.0))
-			_set_b_rot(sk, "upper_arm.L", Vector3(-35.0 + d * 42.0, 0.0, -35.0 - d2 * 18.0))
-			_set_b_rot(sk, "forearm.L", Vector3(-40.0 + d2 * 22.0, 0.0, 0.0))
-			_set_b_rot(sk, "upper_arm.R", Vector3(-35.0 - d * 42.0, 0.0, 35.0 + d2 * 18.0))
-			_set_b_rot(sk, "forearm.R", Vector3(-40.0 - d2 * 22.0, 0.0, 0.0))
-		"wave":
-			var w := sin(t * 7.5)
-			_set_b_rot(sk, "spine", Vector3(0.0, 0.0, -4.0))
-			_set_b_rot(sk, "head", Vector3(0.0, 0.0, 6.0))
-			_set_b_rot(sk, "upper_arm.R", Vector3(-115.0, 0.0, 28.0))
-			_set_b_rot(sk, "forearm.R", Vector3(-25.0, 0.0, w * 28.0))
-		"idle":
-			# Gentle autonomous living idle (breathing + soft head sway)
-			_set_b_rot(sk, "spine", Vector3(sin(t * 1.6) * 2.2, 0.0, sin(t * 0.9) * 1.8))
-			_set_b_rot(sk, "head", Vector3(sin(t * 1.1) * 3.5, sin(t * 0.7) * 7.0, 0.0))
+	if _life_state == "sit" and not _chat_open:
+		_set_b_rot(sk, "spine", Vector3(sin(t * 1.6) * 2.5, 0.0, 0.0))
+		_set_b_rot(sk, "thigh.L", Vector3(-84.0, 0.0, -6.0))
+		_set_b_rot(sk, "shin.L", Vector3(86.0, 0.0, 0.0))
+		_set_b_rot(sk, "thigh.R", Vector3(-84.0, 0.0, 6.0))
+		_set_b_rot(sk, "shin.R", Vector3(86.0, 0.0, 0.0))
+		_set_b_rot(sk, "upper_arm.L", Vector3(-20.0, 0.0, -16.0))
+		_set_b_rot(sk, "upper_arm.R", Vector3(-20.0, 0.0, 16.0))
+	elif _life_state == "stretch" and not _chat_open:
+		var s := sin(t * 2.2)
+		_set_b_rot(sk, "spine", Vector3(-6.0 + s * 4.0, 0.0, 0.0))
+		_set_b_rot(sk, "upper_arm.L", Vector3(-125.0 + s * 14.0, 0.0, -24.0))
+		_set_b_rot(sk, "upper_arm.R", Vector3(-125.0 + s * 14.0, 0.0, 24.0))
+		_set_b_rot(sk, "head", Vector3(-8.0, sin(t * 1.1) * 10.0, 0.0))
+	else:
+		# Natural living idle (breathing + looking around)
+		_set_b_rot(sk, "spine", Vector3(sin(t * 1.5) * 2.2, 0.0, sin(t * 0.8) * 1.6))
+		_set_b_rot(sk, "head", Vector3(sin(t * 1.0) * 3.5, sin(t * 0.6) * 12.0, 0.0))
