@@ -578,11 +578,17 @@ func _process(delta: float) -> void:
 							loc_b.z = 0.06
 							p_cur = skel_world * loc_b
 
-				# Re-enforce exact segment length after collision push
+				# Re-enforce <= max_rad cone angle clamp & exact segment length after collision push
 				var final_dir := p_cur - p_prev
 				var fd := final_dir.length()
 				if fd > 1e-5:
-					particles[k] = p_prev + (final_dir / fd) * seg_len
+					var final_n := final_dir / fd
+					var final_ang := final_n.angle_to(rest_n)
+					if final_ang > max_rad and final_ang > 1e-4:
+						var final_axis := rest_n.cross(final_n)
+						if final_axis.length_squared() > 1e-6:
+							final_n = rest_n.rotated(final_axis.normalized(), max_rad)
+					particles[k] = p_prev + final_n * seg_len
 
 		# Write solved bone rotations back to Skeleton3D
 		var cur_parent_world := parent_world
