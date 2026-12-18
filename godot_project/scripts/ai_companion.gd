@@ -3,6 +3,7 @@ class_name AiCompanion
 
 signal woke_up
 signal persona_changed(new_persona: String)
+signal went_to_sleep
 
 const MODEL_PATH := "res://assets/characters/ai_companion.glb"
 const CONFIG_PATH := "user://ai_config.cfg"
@@ -57,6 +58,7 @@ var _input_field: LineEdit = null
 var _send_btn: Button = null
 var _mute_btn: Button = null
 var _mic_btn: Button = null
+var _sleep_btn: Button = null
 var _hint_label: Label = null
 var _distance_tag: Label = null
 
@@ -104,33 +106,43 @@ func _spawn_model() -> void:
 		return
 	_model.name = "CompanionModel"
 	add_child(_model)
-	var soft_mat_cache: Dictionary = {}
+	var cel_shader := load("res://shaders/hero_dynamic_cloth.gdshader") as Shader
+	var cel_cache: Dictionary = {}
 	for node in _model.find_children("*", "MeshInstance3D", true, false):
 		var mi := node as MeshInstance3D
 		if mi != null:
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			# Soft warm self-fill so she reads gently in the 2F bedroom without any dynamic light.
-			if mi.mesh != null:
+			if mi.mesh != null and cel_shader != null:
 				for s_idx in range(mi.mesh.get_surface_count()):
 					var bmat := mi.get_active_material(s_idx) as BaseMaterial3D
 					if bmat == null:
 						continue
 					var mkey := bmat.get_rid().get_id()
-					var lmat: StandardMaterial3D
-					if soft_mat_cache.has(mkey):
-						lmat = soft_mat_cache[mkey] as StandardMaterial3D
+					var smat: ShaderMaterial
+					if cel_cache.has(mkey):
+						smat = cel_cache[mkey] as ShaderMaterial
 					else:
-						lmat = bmat.duplicate() as StandardMaterial3D
-						lmat.emission_enabled = true
-						lmat.emission_operator = BaseMaterial3D.EMISSION_OP_ADD
-						if lmat.albedo_texture != null:
-							lmat.emission_texture = lmat.albedo_texture
-							lmat.emission = Color(1.0, 0.91, 0.80)
-						else:
-							lmat.emission = lmat.albedo_color * Color(1.0, 0.91, 0.80)
-						lmat.emission_energy_multiplier = 0.14
-						soft_mat_cache[mkey] = lmat
-					mi.set_surface_override_material(s_idx, lmat)
+						smat = ShaderMaterial.new()
+						smat.shader = cel_shader
+						smat.set_shader_parameter("u_ponytail_drape", 0.0)
+						smat.set_shader_parameter("u_ripple_amp", 0.004)
+						smat.set_shader_parameter("u_gust", 0.25)
+						smat.set_shader_parameter("albedo_color", bmat.albedo_color)
+						smat.set_shader_parameter("has_albedo_tex", bmat.albedo_texture != null)
+						if bmat.albedo_texture:
+							smat.set_shader_parameter("albedo_tex", bmat.albedo_texture)
+						var has_norm := bmat.normal_enabled and bmat.normal_texture != null
+						smat.set_shader_parameter("has_normal_tex", has_norm)
+						if has_norm:
+							smat.set_shader_parameter("normal_tex", bmat.normal_texture)
+							smat.set_shader_parameter("normal_scale", bmat.normal_scale)
+						var has_orm := bmat.roughness_texture != null
+						smat.set_shader_parameter("has_orm_tex", has_orm)
+						if has_orm:
+							smat.set_shader_parameter("orm_tex", bmat.roughness_texture)
+						smat.next_pass = HeroClothPhysics.make_outline_material()
+						cel_cache[mkey] = smat
+					mi.set_surface_override_material(s_idx, smat)
 	for node in _model.find_children("*", "GeometryInstance3D", true, false):
 		var gi := node as GeometryInstance3D
 		if gi != null:
@@ -232,6 +244,18 @@ func _begin_wake_sequence() -> void:
 	var hello := _greeting_for_persona()
 	_set_latest_reply(hello)
 	speak_text(hello)
+
+
+func put_to_sleep() -> void:
+	if state == State.ASLEEP:
+		return
+	_wake_started = false
+	state = State.ASLEEP
+	_set_chat_open(false)
+	_stop_tts()
+	if _anim != null and _anim.has_animation("Sleep"):
+		_anim.play("Sleep", 0.25)
+	went_to_sleep.emit()
 
 
 func _play_oneshot(anim_name: String) -> void:
@@ -478,6 +502,7 @@ func _build_ui() -> void:
 		["SendButton", "Send", 52.0],
 		["MuteButton", "Voice", 62.0],
 		["MicButton", "Mic", 46.0],
+		["SleepButton", "Sleep", 52.0],
 	]:
 		var b := Button.new()
 		b.name = str(spec[0])
@@ -490,12 +515,15 @@ func _build_ui() -> void:
 			_send_btn = b
 		elif b.name == "MuteButton":
 			_mute_btn = b
-		else:
+		elif b.name == "MicButton":
 			_mic_btn = b
+		else:
+			_sleep_btn = b
 
 	_send_btn.pressed.connect(_on_send_pressed)
 	_mute_btn.pressed.connect(_on_mute_pressed)
 	_mic_btn.pressed.connect(_on_mic_pressed)
+	_sleep_btn.pressed.connect(put_to_sleep)
 	_refresh_mute_button()
 
 

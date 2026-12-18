@@ -3,6 +3,7 @@ class_name MobileHUD
 
 signal window_toggle_pressed
 signal lobby_pressed
+signal sleep_pressed
 
 @export var player_path: NodePath
 
@@ -25,6 +26,7 @@ var window_btn: WuWaGlassButton = null
 var sit_btn: WuWaGlassButton = null
 var climb_btn: WuWaGlassButton = null
 var lobby_btn: Button = null
+var sleep_btn: WuWaGlassButton = null
 var _climb_tween: Tween = null
 
 
@@ -51,6 +53,7 @@ func _ready() -> void:
 	_create_sit_button()
 	_create_climb_button()
 	_create_lobby_button()
+	_create_sleep_button()
 
 	if _player:
 		_player.sit_state_changed.connect(_on_sit_state_changed)
@@ -249,6 +252,53 @@ func is_windows_open_state() -> bool:
 
 func get_window_button() -> Button:
 	return window_btn
+
+
+func _create_sleep_button() -> void:
+	sleep_btn = WuWaGlassButton.new()
+	sleep_btn.name = "SleepButton"
+	sleep_btn.icon_kind = "sleep"
+	sleep_btn.visible = false
+	sleep_btn.tooltip_text = "Sleep"
+	sleep_btn.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	sleep_btn.offset_left = -286.0
+	sleep_btn.offset_top = -176.0
+	sleep_btn.offset_right = -222.0
+	sleep_btn.offset_bottom = -112.0
+	var lbl := Label.new()
+	lbl.name = "PromptLabel"
+	lbl.text = "Sleep"
+	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lbl.add_theme_font_size_override("font_size", 11)
+	lbl.add_theme_color_override("font_color", Color(0.97, 0.99, 1.0, 0.96))
+	lbl.add_theme_color_override("font_shadow_color", Color(0.03, 0.05, 0.10, 0.85))
+	lbl.add_theme_constant_override("shadow_offset_x", 1)
+	lbl.add_theme_constant_override("shadow_offset_y", 1)
+	lbl.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	lbl.offset_left = -20.0
+	lbl.offset_right = 20.0
+	lbl.offset_top = -20.0
+	lbl.offset_bottom = -2.0
+	sleep_btn.add_child(lbl)
+	sleep_btn.pressed.connect(func(): sleep_pressed.emit())
+	touch_layer.add_child(sleep_btn)
+
+
+func set_sleep_button_visible(vis: bool, is_night: bool = false) -> void:
+	if sleep_btn == null:
+		return
+	var txt := "Rest (Day)" if is_night else "Sleep (Night)"
+	sleep_btn.visible = vis
+	sleep_btn.tooltip_text = txt
+	var lbl := sleep_btn.get_node_or_null("PromptLabel") as Label
+	if lbl != null:
+		lbl.text = "Morning" if is_night else "Sleep"
+	sleep_btn.set_active_glow(is_night, is_night)
+
+
+func get_sleep_button() -> Button:
+	return sleep_btn
 
 
 func _reposition_joystick() -> void:
