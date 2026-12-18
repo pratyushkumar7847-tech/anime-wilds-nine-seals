@@ -133,17 +133,8 @@ func _process(_delta: float) -> void:
 
 
 func _cull_far_interiors() -> void:
-	if player == null:
-		return
-	for bid in _interior_roots:
-		var inode := _interior_roots[bid] as Node3D
-		if inode == null or not inode.visible:
-			continue
-		if int(_inside_counts.get(bid, 0)) > 0:
-			continue
-		if player.global_position.distance_to(inode.global_position) > INTERIOR_VISIBLE_MAX_DIST:
-			_door_near[bid] = false
-			_sync_building_state(str(bid))
+	# Distant interior culling is handled by the door-proximity/inside lifecycle in _sync_building_state.
+	pass
 
 
 func _get_warm_lantern_mat() -> StandardMaterial3D:
@@ -732,9 +723,6 @@ func _sync_building_state(bid: String) -> void:
 	var is_inside: bool = int(_inside_counts.get(bid, 0)) > 0
 	var inode := _interior_roots.get(bid, null) as Node3D
 	var show_interior: bool = near_door or is_inside
-	if show_interior and not is_inside and inode != null and player != null:
-		if player.global_position.distance_to(inode.global_position) > INTERIOR_VISIBLE_MAX_DIST:
-			show_interior = false
 
 	if inode != null:
 		inode.visible = show_interior
