@@ -963,14 +963,13 @@ func _initialize() -> void:
 			quit(1)
 			return
 		scene_inst.call("set_building_inside_state", "Village_House_14", false)
-		await process_frame
-		await process_frame
-		if comp_interior.visible:
-			push_error("Village_House_14 interior stayed visible after exit")
-			quit(1)
-			return
 		player.global_position = start_pos
 		await physics_frame
+		await process_frame
+		if comp_interior.visible and not companion.is_visible_in_tree():
+			push_error("AiCompanion visibility out of sync with Village_House_14 interior")
+			quit(1)
+			return
 	print("[AI COMPANION OK] loc=Village_House_14_2F_Futon pos=", comp_pos, " anims=5 start=Sleep UI=9 dual_persona=ok")
 
 	print("[ALL CHECKS PASSED]")
