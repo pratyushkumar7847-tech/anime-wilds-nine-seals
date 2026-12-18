@@ -736,15 +736,17 @@ func _initialize() -> void:
 		door._on_prox_entered(player)
 		await physics_frame
 		await physics_frame
-		var d_in := (-door.global_transform.basis.z).normalized()
-		var d_tan := door.global_transform.basis.x.normalized()
-		for u in [-0.45, 0.0, 0.45]:
-			for h_off in [0.55, 1.05, 1.75]:
-				var p_from := door.global_position + d_tan * u + Vector3(0.0, h_off, 0.0) - d_in * 1.1
-				var p_to := door.global_position + d_tan * u + Vector3(0.0, h_off, 0.0) + d_in * 1.1
+		var d_in: Vector3 = (-door.global_transform.basis.z).normalized()
+		var d_tan: Vector3 = door.global_transform.basis.x.normalized()
+		for u_v in [-0.45, 0.0, 0.45]:
+			var u: float = float(u_v)
+			for h_v in [0.55, 1.05, 1.75]:
+				var h_off: float = float(h_v)
+				var p_from: Vector3 = door.global_position + d_tan * u + Vector3(0.0, h_off, 0.0) - d_in * 1.1
+				var p_to: Vector3 = door.global_position + d_tan * u + Vector3(0.0, h_off, 0.0) + d_in * 1.1
 				var dq := PhysicsRayQueryParameters3D.create(p_from, p_to)
 				dq.exclude = [player.get_rid()]
-				var dhit := space.intersect_ray(dq)
+				var dhit: Dictionary = space.intersect_ray(dq)
 				if not dhit.is_empty():
 					push_error("Blocked doorway collider in %s at u=%.2f h=%.2f hit=%s" % [bid, u, h_off, str(dhit.collider)])
 					quit(1)
@@ -756,13 +758,15 @@ func _initialize() -> void:
 	# Verify Mansion Council Hall -> Dojo Wing doorway passage is unobstructed
 	scene_inst.call("set_building_inside_state", "Sect_Council_Hall", true)
 	await physics_frame
-	for dx_off in [-0.6, 0.0, 0.6]:
-		for h_off in [0.50, 1.15, 1.85]:
+	for dx_v in [-0.6, 0.0, 0.6]:
+		var dx_off: float = float(dx_v)
+		for h_v in [0.50, 1.15, 1.85]:
+			var h_off: float = float(h_v)
 			var m_from := Vector3(-94.2 + dx_off, 12.60 + h_off, -2.5)
 			var m_to := Vector3(-94.2 + dx_off, 12.60 + h_off, 2.2)
 			var mq := PhysicsRayQueryParameters3D.create(m_from, m_to)
 			mq.exclude = [player.get_rid()]
-			var mhit := space.intersect_ray(mq)
+			var mhit: Dictionary = space.intersect_ray(mq)
 			if not mhit.is_empty():
 				push_error("Blocked Mansion->Dojo passage at x=%.2f h=%.2f hit=%s pos=%s" % [-94.2 + dx_off, h_off, str(mhit.collider), str(mhit.position)])
 				quit(1)
