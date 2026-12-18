@@ -922,7 +922,8 @@ def build_live_interior_mansion_and_dojo(
         add_box(bm_gold, (mx + side * 4.4, my + 4.6, gz + 1.35), (2.0, 0.10, 1.65), (0, 0, side * 0.20))
         add_cylinder(bm_gold, (mx + side * 2.2, my + 2.8, gz + 0.5), (mx + side * 2.2, my + 2.8, gz + 1.15), 0.30, 0.34, 10)
         _add_floor_lantern(bm_dark, bm_glow, (mx + side * 4.8, my + 1.5, gz), h=0.92)
-        _add_floor_lantern(bm_dark, bm_glow, (mx + side * 4.6, my - 3.6, gz), h=0.92)
+        if side < 0.0:
+            _add_floor_lantern(bm_dark, bm_glow, (mx + side * 4.6, my - 3.6, gz), h=0.92)
     add_box(bm_dark, (mx, my + 4.15, gz + 0.85), (1.2, 1.0, 0.7))
     add_box(bm_dark, (mx, my + 4.60, gz + 1.65), (1.2, 0.18, 1.5))
     add_box(bm_gold, (mx, my + 4.55, gz + 2.20), (0.85, 0.12, 0.45))
@@ -951,7 +952,6 @@ def build_live_interior_mansion_and_dojo(
     add_box(bm_plaster, (mx + 4.9, my + 1.6, gz + 0.80), (0.95, 1.7, 0.04))
     add_box(bm_dark, (mx + 5.2, my - 1.8, gz + 0.36), (1.35, 1.0, 0.09))
     add_box(bm_plaster, (mx + 5.2, my - 1.8, gz + 0.48), (0.24, 0.24, 0.18))
-    _add_floor_lantern(bm_dark, bm_glow, (mx + 6.6, my - 3.6, gz), h=0.78)
 
     # Crimson interior colonnade pilasters & ceiling trim beams (kept clear of East windows, West Dojo passage & 2F stairwell!)
     for py in (-5.58, -2.10, 0.15, 3.25, 5.58):
