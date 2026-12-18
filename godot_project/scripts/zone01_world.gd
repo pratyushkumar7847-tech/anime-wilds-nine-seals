@@ -994,30 +994,32 @@ func _load_wuwa_mesh(res_path: String) -> Array:
 
 
 func _fit_wuwa_xform(target_aabb: AABB, src_aabb: AABB, yaw_deg: float) -> Transform3D:
-	# Hunyuan 3D GLBs come Z-up; rotate -90 deg X so +Z (grassy top) points +Y (skyward)
 	var rot_up := Basis.from_euler(Vector3(PI * 0.5, 0.0, 0.0))
 	var r_aabb := Transform3D(rot_up, Vector3.ZERO) * src_aabb
-	var sx: float = target_aabb.size.x / maxf(r_aabb.size.x, 0.001)
-	var sy: float = target_aabb.size.y / maxf(r_aabb.size.y, 0.001)
-	var sz: float = target_aabb.size.z / maxf(r_aabb.size.z, 0.001)
+	var sx_raw: float = target_aabb.size.x / maxf(r_aabb.size.x, 0.001)
+	var sy_raw: float = target_aabb.size.y / maxf(r_aabb.size.y, 0.001)
+	var sz_raw: float = target_aabb.size.z / maxf(r_aabb.size.z, 0.001)
+	var avg_xz: float = 0.5 * (sx_raw + sz_raw)
+	var sx: float = clampf(sx_raw, avg_xz * 0.78, avg_xz * 1.22)
+	var sz: float = clampf(sz_raw, avg_xz * 0.78, avg_xz * 1.22)
+	var sy: float = clampf(sy_raw, avg_xz * 0.72, avg_xz * 1.45)
 	var basis := Basis.from_euler(Vector3(0.0, deg_to_rad(yaw_deg), 0.0)) * Basis.from_scale(Vector3(sx, sy, sz)) * rot_up
 	var final_aabb := Transform3D(basis, Vector3.ZERO) * src_aabb
 	var center := target_aabb.get_center()
 	var f_center := final_aabb.get_center()
 	var origin := Vector3(
 		center.x - f_center.x,
-		target_aabb.position.y - final_aabb.position.y,
+		target_aabb.position.y - final_aabb.position.y - 2.6,
 		center.z - f_center.z
 	)
 	return Transform3D(basis, origin)
 
-
 func _apply_wuwa_rocks() -> void:
 	var keys := {
-		"outcrop": "res://assets/wuwa_rocks/wuwa_rock_outcrop.glb",
+		"outcrop": "res://assets/wuwa_rocks/wuwa_waterfall_cliff.glb",
 		"wall": "res://assets/wuwa_rocks/wuwa_cliff_wall.glb",
 		"bluff": "res://assets/wuwa_rocks/wuwa_cliff_bluff.glb",
-		"waterfall": "res://assets/wuwa_rocks/wuwa_waterfall_cliff.glb",
+		"waterfall": "res://assets/wuwa_rocks/wuwa_rock_outcrop.glb",
 		"twin": "res://assets/wuwa_rocks/wuwa_karst_twin.glb",
 		"peak": "res://assets/wuwa_rocks/wuwa_mountain_peak.glb",
 		"spire": "res://assets/wuwa_rocks/wuwa_karst_spire.glb",
@@ -1027,7 +1029,14 @@ func _apply_wuwa_rocks() -> void:
 		var res := _load_wuwa_mesh(keys[k])
 		if res.size() == 2:
 			var m := res[0] as Mesh
-			lib[k] = {"mesh": m, "mat": res[1], "aabb": m.get_aabb()}
+			var wmat := res[1] as StandardMaterial3D
+			if wmat != null:
+				wmat = wmat.duplicate()
+				wmat.albedo_color = Color(0.76, 0.81, 0.88, 1.0)
+				wmat.roughness = 0.94
+				wmat.metallic = 0.0
+				wmat.cull_mode = BaseMaterial3D.CULL_DISABLED
+			lib[k] = {"mesh": m, "mat": wmat if wmat != null else res[1], "aabb": m.get_aabb()}
 	if lib.is_empty():
 		return
 
