@@ -994,17 +994,20 @@ func _load_wuwa_mesh(res_path: String) -> Array:
 
 
 func _fit_wuwa_xform(target_aabb: AABB, src_aabb: AABB, yaw_deg: float) -> Transform3D:
-	var sx: float = target_aabb.size.x / maxf(src_aabb.size.x, 0.001)
-	var sy: float = target_aabb.size.y / maxf(src_aabb.size.y, 0.001)
-	var sz: float = target_aabb.size.z / maxf(src_aabb.size.z, 0.001)
-	var scale_v := Vector3(sx, sy, sz)
-	var basis := Basis.from_euler(Vector3(0.0, deg_to_rad(yaw_deg), 0.0)).scaled(scale_v)
+	# Hunyuan 3D GLBs come Z-up; rotate -90 deg X so +Z (grassy top) points +Y (skyward)
+	var rot_up := Basis.from_euler(Vector3(-PI * 0.5, 0.0, 0.0))
+	var r_aabb := Transform3D(rot_up, Vector3.ZERO) * src_aabb
+	var sx: float = target_aabb.size.x / maxf(r_aabb.size.x, 0.001)
+	var sy: float = target_aabb.size.y / maxf(r_aabb.size.y, 0.001)
+	var sz: float = target_aabb.size.z / maxf(r_aabb.size.z, 0.001)
+	var basis := Basis.from_euler(Vector3(0.0, deg_to_rad(yaw_deg), 0.0)) * Basis.from_scale(Vector3(sx, sy, sz)) * rot_up
+	var final_aabb := Transform3D(basis, Vector3.ZERO) * src_aabb
 	var center := target_aabb.get_center()
-	var src_center := src_aabb.get_center()
+	var f_center := final_aabb.get_center()
 	var origin := Vector3(
-		center.x - (basis * src_center).x,
-		target_aabb.position.y - (basis * src_aabb.position).y,
-		center.z - (basis * src_center).z
+		center.x - f_center.x,
+		target_aabb.position.y - final_aabb.position.y,
+		center.z - f_center.z
 	)
 	return Transform3D(basis, origin)
 
@@ -1048,7 +1051,7 @@ func _apply_wuwa_rocks() -> void:
 			wf_aabb = ga if not has_wf else wf_aabb.merge(ga)
 			has_wf = true
 			continue
-		if "cliff_massif" in nm or "small_boulder" in nm or "distant" in nm:
+		if "cliff_massif" in nm or "seacave_cliffarch" in nm or "small_boulder" in nm or "distant" in nm:
 			targets.append({"node": mi, "nm": nm, "xform": mi.global_transform, "aabb": mi.mesh.get_aabb()})
 
 	for n in find_children("*", "MultiMeshInstance3D", true, false):
@@ -1056,7 +1059,7 @@ func _apply_wuwa_rocks() -> void:
 		if mmi == null or mmi.multimesh == null or mmi.multimesh.mesh == null:
 			continue
 		var nm := mmi.name.to_lower()
-		if "cliff_massif" in nm or "small_boulder" in nm or "distant" in nm:
+		if "cliff_massif" in nm or "seacave_cliffarch" in nm or "small_boulder" in nm or "distant" in nm:
 			var maabb := mmi.multimesh.mesh.get_aabb()
 			for i in range(mmi.multimesh.instance_count):
 				var ix := mmi.global_transform * mmi.multimesh.get_instance_transform(i)
