@@ -638,6 +638,7 @@ func _process(delta: float) -> void:
 			smat.set_shader_parameter("u_vy", combined_vy)
 			smat.set_shader_parameter("u_speed_norm", speed_norm)
 			smat.set_shader_parameter("u_gust", gust)
+	_relax_arm_bones()
 
 
 func _push_out_of_segment(p: Vector3, a: Vector3, b: Vector3, radius: float) -> Vector3:
@@ -674,3 +675,24 @@ func _reset_particles_to_rest(skel_world: Transform3D) -> void:
 			var tip_w := cur_xform * ((local_axes[k] as Vector3) * float(seg_lens[k]))
 			particles[k + 1] = tip_w
 			prev_particles[k + 1] = tip_w
+
+
+var _arm_relax_cache: Array[Dictionary] = []
+var _arm_relax_ready: bool = false
+
+func _relax_arm_bones() -> void:
+	if not _arm_relax_ready:
+		_arm_relax_ready = true
+		var targets := {
+			"forearm.L": 0.42, "forearm.R": 0.42,
+			"hand.L": 0.55, "hand.R": 0.55,
+		}
+		for bname in targets.keys():
+			var idx := find_bone(bname)
+			if idx >= 0:
+				_arm_relax_cache.append({"idx": idx, "w": float(targets[bname])})
+	for item in _arm_relax_cache:
+		var idx: int = item["idx"]
+		var w: float = item["w"]
+		var cur_q := get_bone_pose_rotation(idx)
+		set_bone_pose_rotation(idx, cur_q.slerp(Quaternion.IDENTITY, w))

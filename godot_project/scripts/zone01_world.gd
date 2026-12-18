@@ -201,6 +201,10 @@ func _enhance_solid_material(mi: MeshInstance3D, bounce_energy: float, double_si
 			out_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_OPAQUE_ONLY
 			out_mat.cull_mode = BaseMaterial3D.CULL_DISABLED if double_sided else BaseMaterial3D.CULL_BACK
 			out_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+			# somfx_smooth_interior: crisp matte anime wood & plaster (no chalky glare)
+			out_mat.roughness = clampf(maxf(out_mat.roughness, 0.82), 0.78, 0.96)
+			out_mat.metallic = minf(out_mat.metallic, 0.06)
+			out_mat.albedo_color = out_mat.albedo_color * Color(0.95, 0.91, 0.86, 1.0)
 			if bounce_energy > 0.0:
 				out_mat.emission_enabled = true
 				out_mat.emission_operator = BaseMaterial3D.EMISSION_OP_ADD
