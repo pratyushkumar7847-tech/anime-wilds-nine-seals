@@ -10,6 +10,9 @@ const WINDOW_PROXIMITY_MAX_DIST := 2.2
 const COMPANION_BUILDING_ID := "Village_House_14"
 const COMPANION_FUTON_LOCAL := Vector3(-2.343, 3.92, -0.406)
 const COMPANION_DOOR_MARKER_COLOR := Color(1.0, 0.80, 0.40, 1.0)
+const FUTON_SLEEP_MAX_DIST := 2.2
+const FUTON_SLEEP_MAX_DY := 1.6
+const FUTON_1F_BUILDINGS := ["Village_House_05", "Village_House_10", "Village_House_13"]
 
 var _ext_doors: Array[DoorPortal] = []
 var _building_doors: Dictionary = {}
@@ -24,6 +27,9 @@ var _near_window: WindowShutter = null
 var _near_window_bid: String = ""
 var _companion_marker: Node3D = null
 var _companion_marker_base_y: float = 0.0
+var _is_night: bool = false
+var _sleep_fading: bool = false
+var _sleep_fade_rect: ColorRect = null
 
 var _ocean_shader: Shader = preload("res://shaders/anime_ocean.gdshader")
 var _wf_shader: Shader = preload("res://shaders/waterfall.gdshader")
@@ -46,6 +52,8 @@ func _ready() -> void:
 	hud.set_location_text("Zone 01: Sakura Harbour (280m)")
 	hud.window_toggle_pressed.connect(_on_hud_window_toggle_pressed)
 	hud.lobby_pressed.connect(_on_hud_lobby_pressed)
+	hud.sleep_pressed.connect(_on_hud_sleep_pressed)
+	_build_sleep_fade_overlay()
 	_prepare_exterior_collisions_and_shaders()
 	_spawn_buildings_doors_windows_and_zones()
 	_spawn_ai_companion_and_door_marker()
@@ -133,6 +141,7 @@ func _spawn_companion_door_marker() -> void:
 
 func _process(delta: float) -> void:
 	_update_window_proximity()
+	_update_futon_proximity()
 	if _companion_marker != null:
 		var t := Time.get_ticks_msec() * 0.001
 		_companion_marker.global_position.y = _companion_marker_base_y + sin(t * 1.6) * 0.045
@@ -392,7 +401,7 @@ func _prepare_exterior_collisions_and_shaders() -> void:
 		# Keep interior meshes inside their Interior_* root for culling; disable shadows on all interior meshes
 		if _is_inside_interior(mi, ext_model):
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			_enhance_solid_material(mi, 0.30, true)
+			_enhance_solid_material(mi, 0.09, true)
 			if _needs_collision(nm):
 				mi.create_trimesh_collision()
 			continue
@@ -756,3 +765,94 @@ func get_building_door(bid: String) -> DoorPortal:
 
 func get_building_windows(bid: String) -> Array:
 	return _building_windows.get(bid, [])
+
+
+func _build_sleep_fade_overlay() -> void:
+	var layer := CanvasLayer.new()
+	layer.name = "SleepFadeLayer"
+	layer.layer = 25
+	var rect := ColorRect.new()
+	rect.name = "SleepFadeRect"
+	rect.color = Color(0.02, 0.03, 0.07, 0.0)
+	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	layer.add_child(rect)
+	add_child(layer)
+	_sleep_fade_rect = rect
+
+
+func get_futon_world_pos(bid: String) -> Variant:
+	if bid.is_empty() or bid == "Cliff_Shrine":
+		return null
+	var inode := _interior_roots.get(bid, null) as Node3D
+	if inode == null:
+		return null
+	var local_pos := Vector3(-2.343, 3.65, -0.406)
+	if bid == "Tavern":
+		local_pos = Vector3(3.65, 4.95, -1.45)
+	elif bid == "Sect_Council_Hall":
+		local_pos = Vector3(5.65, 8.90, -8.35)
+	elif FUTON_1F_BUILDINGS.has(bid):
+		local_pos = Vector3(2.262, 0.50, -1.044)
+	return inode.to_global(local_pos)
+
+
+func _update_futon_proximity() -> void:
+	var active_bid := get_active_inside_building_id()
+	if active_bid.is_empty() or player == null:
+		hud.set_sleep_button_visible(false, _is_night)
+		return
+	var fpos_v: Variant = get_futon_world_pos(active_bid)
+	if not (fpos_v is Vector3):
+		hud.set_sleep_button_visible(false, _is_night)
+		return
+	var fpos := fpos_v as Vector3
+	var p := player.global_position
+	var hdist := Vector2(p.x - fpos.x, p.z - fpos.z).length()
+	var near := hdist <= FUTON_SLEEP_MAX_DIST and absf(p.y - fpos.y) <= FUTON_SLEEP_MAX_DY
+	hud.set_sleep_button_visible(near, _is_night)
+
+
+func _on_hud_sleep_pressed() -> void:
+	toggle_day_night(false)
+
+
+func is_night_mode() -> bool:
+	return _is_night
+
+
+func toggle_day_night(instant: bool = false) -> void:
+	if _sleep_fading:
+		return
+	var target_night := not _is_night
+	if instant or DisplayServer.get_name() == "headless" or _sleep_fade_rect == null:
+		_apply_time_of_day(target_night)
+		return
+	_sleep_fading = true
+	var tw := create_tween()
+	tw.tween_property(_sleep_fade_rect, "color:a", 1.0, 0.35).set_trans(Tween.TRANS_SINE)
+	tw.tween_callback(func(): _apply_time_of_day(target_night))
+	tw.tween_property(_sleep_fade_rect, "color:a", 0.0, 0.45).set_trans(Tween.TRANS_SINE)
+	tw.tween_callback(func(): _sleep_fading = false)
+
+
+func _apply_time_of_day(night: bool) -> void:
+	_is_night = night
+	if sun != null:
+		sun.light_color = Color(0.56, 0.72, 1.0, 1.0) if night else Color(1.0, 0.87, 0.68, 1.0)
+		sun.light_energy = 0.62 if night else 1.85
+	if world_env != null and world_env.environment != null:
+		var env := world_env.environment
+		if env.sky != null and env.sky.sky_material is ProceduralSkyMaterial:
+			(env.sky.sky_material as ProceduralSkyMaterial).energy_multiplier = 0.16 if night else 1.06
+		env.ambient_light_color = Color(0.14, 0.20, 0.40, 1.0) if night else Color(0.38, 0.42, 0.72, 1.0)
+		env.ambient_light_energy = 0.34 if night else 0.42
+		env.ambient_light_sky_contribution = 0.22 if night else 0.34
+		env.tonemap_exposure = 0.86 if night else 0.92
+		env.fog_light_color = Color(0.10, 0.14, 0.28, 1.0) if night else Color(0.66, 0.72, 0.88, 1.0)
+		env.fog_density = 0.0018 if night else 0.0012
+		env.fog_sky_affect = 0.0
+		env.adjustment_contrast = 1.12 if night else 1.09
+		env.adjustment_saturation = 1.14 if night else 1.24
+	_get_warm_lantern_mat().emission_energy_multiplier = 3.2 if night else 2.0
+	_update_futon_proximity()

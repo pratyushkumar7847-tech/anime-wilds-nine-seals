@@ -972,5 +972,55 @@ func _initialize() -> void:
 			return
 	print("[AI COMPANION OK] loc=Village_House_14_2F_Futon pos=", comp_pos, " anims=5 start=Sleep UI=9 dual_persona=ok")
 
+	# v26 checks: outline shader, lighting/color polish, companion cel/sleep, player futon Day/Night
+	if load("res://shaders/hero_outline.gdshader") == null:
+		push_error("hero_outline.gdshader failed to load")
+		quit(1)
+		return
+	if wenv == null or wenv.environment == null or absf(wenv.environment.tonemap_exposure - 0.92) > 0.02 or wenv.environment.fog_sky_affect != 0.0:
+		push_error("v26 WorldEnvironment lighting polish mismatch")
+		quit(1)
+		return
+	var comp_cel_ok := false
+	for cn in companion.find_children("*", "MeshInstance3D", true, false):
+		var cmi := cn as MeshInstance3D
+		if cmi != null and cmi.mesh != null:
+			for si in range(cmi.mesh.get_surface_count()):
+				var cm := cmi.get_surface_override_material(si) as ShaderMaterial
+				if cm != null and cm.shader != null and cm.next_pass != null:
+					comp_cel_ok = true
+	if not comp_cel_ok or companion.find_child("SleepButton", true, false) == null:
+		push_error("v26 AiCompanion cel shader/outline or SleepButton missing")
+		quit(1)
+		return
+	companion.call("put_to_sleep")
+	var hh_futon: Variant = scene_inst.call("get_futon_world_pos", "Hero_Home")
+	if not (hh_futon is Vector3):
+		push_error("v26 Hero_Home futon position missing")
+		quit(1)
+		return
+	scene_inst.call("set_building_inside_state", "Hero_Home", true)
+	player.global_position = (hh_futon as Vector3) + Vector3(0.0, 0.1, 0.5)
+	await physics_frame
+	await process_frame
+	var hud_sleep_btn := hud.call("get_sleep_button") as Button
+	if hud_sleep_btn == null or not hud_sleep_btn.visible:
+		push_error("v26 player SleepButton not visible near Hero_Home futon")
+		quit(1)
+		return
+	scene_inst.call("toggle_day_night", true)
+	if not bool(scene_inst.call("is_night_mode")) or wenv.environment.fog_sky_affect != 0.0:
+		push_error("v26 Night mode toggle failed")
+		quit(1)
+		return
+	scene_inst.call("toggle_day_night", true)
+	if bool(scene_inst.call("is_night_mode")):
+		push_error("v26 Day mode restore failed")
+		quit(1)
+		return
+	scene_inst.call("set_building_inside_state", "Hero_Home", false)
+	player.global_position = start_pos
+	print("[V26 OK] cel+outline+resleep+futon_day_night+lighting_polish")
+
 	print("[ALL CHECKS PASSED]")
 	quit(0)

@@ -178,3 +178,9 @@ func _draw() -> void:
 			draw_rect(body, dim_col, false, 1.6)
 			draw_arc(c + Vector2(0.0, -s * 0.08), s * 0.30, PI, TAU, 16, dim_col, 1.6, true)
 			draw_circle(c + Vector2(0.0, s * 0.30), 2.0, dim_col)
+		"sleep":
+			# Crescent moon + tiny stars for futon Day/Night rest
+			draw_arc(c + Vector2(-s * 0.08, 0.0), s * 0.62, 0.55, TAU - 0.55, 22, col, w, true)
+			draw_arc(c + Vector2(s * 0.24, -s * 0.14), s * 0.44, 1.35, 4.90, 18, col, 1.7, true)
+			draw_circle(c + Vector2(s * 0.48, -s * 0.44), 1.8, col)
+			draw_circle(c + Vector2(s * 0.62, -s * 0.10), 1.3, dim_col)
