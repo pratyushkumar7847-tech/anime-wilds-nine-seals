@@ -813,9 +813,7 @@ def build_live_interior_tavern(col, mats, parent, gz=0.60, uz=4.95):
     for sy in (-3.45, -2.80, -2.15, -1.50):
         add_cylinder(bm_wood, (-2.80, sy, gz - 0.01), (-2.80, sy, gz + 0.68), 0.15, 0.22, 8)
         add_ceramic_jar(bm_dark, (-5.75, sy, gz + 1.22), scale=0.55)
-    for idx, ny in enumerate((-2.95, -1.75)):
-        bm_t = bm_blue if idx == 0 else bm_red
-        add_box(bm_t, (-3.85, ny, gz + 2.55), (0.08, 1.15, 0.88))
+    pass
 
     # 3 Wooden Dining Tables & Benches + Glowing Table Lamps + Teapots (ref 10)
     for tx, ty in [(0.75, -2.05), (4.15, -2.05), (2.65, 1.85)]:

@@ -793,14 +793,15 @@ def add_ramp_wedge(bm, start_center, width, run_len, total_rise, direction="+Y",
     bm.faces.new([v10, v20, v21, v11])
 
 
-def add_stairs(bm, start_center, width, run_len, total_rise, num_steps, direction="+Y", bm_ramp=None, ramp_flush=False):
+def add_stairs(bm, start_center, width, run_len, total_rise, num_steps, direction="+Y", bm_ramp=None, ramp_flush=False, open_riser=False):
     step_d = run_len / num_steps
     step_h = total_rise / num_steps
     sx, sy, sz = start_center
     for i in range(num_steps):
-        h = (i + 1) * step_h
-        # Flush stairs keep the final tread exactly on the landing edge (no coplanar top overlap)
-        ext = 0.0 if (ramp_flush and i == num_steps - 1) else 0.02
+        top_z = sz + (i + 1) * step_h
+        h = min((i + 1) * step_h, step_h + 0.16) if open_riser else (i + 1) * step_h
+        cz = (top_z - h * 0.5) if open_riser else (sz + h * 0.5)
+        ext = 0.0 if (ramp_flush and i == num_steps - 1) else 0.03
         if direction == "+Y":
             cx, cy, size = sx, sy + (i + 0.5) * step_d, (width, step_d + ext, h)
         elif direction == "-Y":
@@ -809,7 +810,7 @@ def add_stairs(bm, start_center, width, run_len, total_rise, num_steps, directio
             cx, cy, size = sx + (i + 0.5) * step_d, sy, (step_d + ext, width, h)
         else:
             cx, cy, size = sx - (i + 0.5) * step_d, sy, (step_d + ext, width, h)
-        add_box(bm, (cx, cy, sz + h * 0.5), size)
+        add_box(bm, (cx, cy, cz), size)
     if bm_ramp is not None:
         if ramp_flush:
             add_ramp_wedge(bm_ramp, start_center, width, run_len, total_rise, direction=direction, flush=True)
@@ -1583,7 +1584,7 @@ def build_sect_mansion_compound(col, mats, location=(0, 0, 0), rot_z_deg=0.0):
     r1z = gz + 4.15
     add_curved_roof_shell(
         bm_roof, (mx, my), r1z + 0.22, 21.8, 16.0, 2.9, 13.0, 0.18, 16, 10, 0.82, 0.18,
-        cutout_rect=(-6.6, 9.6, 0.8, 12.2),
+        cutout_rect=(-7.1, 9.8, 0.5, 12.5),
     )
     # Seal 1.65m transition skirt between 1F ceiling (gz+4.10) and 2F floor (u2z=8.90)
     for sx_s in (-5.10, 8.10):
@@ -1600,7 +1601,9 @@ def build_sect_mansion_compound(col, mats, location=(0, 0, 0), rot_z_deg=0.0):
     add_box(bm_wood, (-3.8, 8.15, gz + 2.78), (2.0, 1.9, 0.24))  # Mid-landing top at Z=6.00
     for px, py in [(-4.7, 7.3), (-2.9, 7.3), (-4.7, 9.0), (-2.9, 9.0)]:
         add_box(bm_dark, (px, py, gz + 1.39), (0.16, 0.16, 2.78))
-    add_stairs(bm_wood, (-2.8, 8.15, gz + 2.90), 1.8, 4.25, 2.90, 11, direction="+X", bm_ramp=bm_ramp, ramp_flush=True)
+    add_stairs(bm_wood, (-2.8, 8.15, gz + 2.90), 1.8, 4.25, 2.90, 11, direction="+X", bm_ramp=bm_ramp, ramp_flush=True, open_riser=True)
+    for sy_st in (7.30, 9.00):
+        add_box(bm_dark, (-0.675, sy_st, gz + 4.18), (5.15, 0.14, 0.24), (0.0, -0.599, 0.0))
     # Stair guard handrails (open edges only; NEVER across bottom entrance or 2F landing!)
     add_box(bm_red, (-2.85, 5.1, gz + 2.32), (0.10, 4.3, 0.10), (0.60, 0.0, 0.0))
     add_box(bm_red, (-3.8, 9.05, gz + 3.68), (2.0, 0.10, 0.10))
@@ -2055,11 +2058,16 @@ def build_tea_house_tavern(col, mats, location=(0, 0, 0), rot_z_deg=0.0):
 
     # Walkable 2-flight Staircase from 1F (gz=0.60) to 2F (uz=4.95) + flush RampCols
     # Flight 1 ends at X=-4.30 where the mid-landing begins (zero overlap/lip), Flight 2 starts flush on landing.
-    add_stairs(bm_wood, (-1.2, 3.35, gz), 1.50, 3.10, 2.25, 9, direction="-X", bm_ramp=bm_ramp, ramp_flush=True)
-    add_box(bm_wood, (-5.025, 3.25, gz + 2.15), (1.45, 1.80, 0.20))  # Mid-landing X[-5.75..-4.30] top at Z=2.85
-    for px, py in [(-5.68, 2.42), (-4.35, 2.42), (-5.68, 4.08), (-4.35, 4.08)]:
+    add_stairs(bm_wood, (-1.2, 3.35, gz), 1.50, 3.10, 2.25, 10, direction="-X", bm_ramp=bm_ramp, ramp_flush=False, open_riser=True)
+    add_box(bm_wood, (-5.025, 3.25, gz + 2.15), (1.60, 1.90, 0.20))
+    add_box(bm_ramp, (-5.025, 3.25, gz + 2.21), (1.60, 1.90, 0.08))
+    for px, py in [(-5.72, 2.38), (-4.32, 2.38), (-5.72, 4.12), (-4.32, 4.12)]:
         add_box(bm_dark, (px, py, gz + 1.07), (0.14, 0.14, 2.14))
-    add_stairs(bm_wood, (-5.0, 2.35, gz + 2.25), 1.50, 3.05, 2.10, 8, direction="-Y", bm_ramp=bm_ramp, ramp_flush=True)
+    add_stairs(bm_wood, (-5.0, 2.35, gz + 2.25), 1.50, 3.05, 2.10, 10, direction="-Y", bm_ramp=bm_ramp, ramp_flush=False, open_riser=True)
+    for sy_st in (2.64, 4.06):
+        add_box(bm_dark, (-2.75, sy_st, gz + 0.98), (3.85, 0.12, 0.22), (0.0, 0.628, 0.0))
+    for sx_st in (-5.70, -4.30):
+        add_box(bm_dark, (sx_st, 0.825, gz + 3.18), (0.12, 3.72, 0.22), (-0.603, 0.0, 0.0))
     # Stair handrails along open sides (South of Flight 1, East of Flight 2; 2F South landing Y=-0.70 left 100% OPEN!)
     add_box(bm_dark, (-2.75, 2.55, gz + 2.005), (3.83, 0.10, 0.09), (0.0, 0.628, 0.0))
     add_box(bm_dark, (-1.25, 2.55, gz + 0.46), (0.10, 0.10, 0.92))
