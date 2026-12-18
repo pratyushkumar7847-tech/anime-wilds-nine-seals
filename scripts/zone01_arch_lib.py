@@ -554,6 +554,46 @@ def load_stylized_nature_library(assets_dir, cliff_mat=None, distant_mat=None):
     return lib
 
 
+def _sculpt_stylized_rock_mesh(mesh, is_cliff=False):
+    """Wuthering Waves style stepped planar strata sculpting + triplanar-ready smoothing in Blender."""
+    if mesh.get("_v41_wuwa_sculpt", False):
+        return
+    bm = bmesh.new()
+    bm.from_mesh(mesh)
+    # Low-smooth subdivision removes sharp low-poly diamond spikes WITHOUT turning rocks into round blobs
+    bmesh.ops.subdivide_edges(bm, edges=bm.edges[:], cuts=1, use_grid_fill=True, smooth=0.18)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    if is_cliff:
+        for v in bm.verts:
+            co = v.co
+            # Stepped horizontal sedimentary strata ledges (classic WuWa Jinzhou cliff silhouette)
+            wave = math.sin(co.x * 1.15 + co.y * 0.85) * 0.18
+            strata_step = math.floor((co.z + wave) * 3.2) / 3.2
+            ledge = ((co.z + wave) - strata_step) * 0.14
+            crack = math.sin(co.x * 2.7 - co.y * 2.1 + co.z * 0.6) * 0.025
+            n = v.normal if v.normal.length > 0.001 else Vector((0.0, 0.0, 1.0))
+            v.co.x += n.x * (ledge + crack)
+            v.co.y += n.y * (ledge + crack)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    # Clean box-projected UVs so textures never stretch vertically
+    uv_layer = bm.loops.layers.uv.verify()
+    for f in bm.faces:
+        ax, ay, az = abs(f.normal.x), abs(f.normal.y), abs(f.normal.z)
+        for loop in f.loops:
+            p = loop.vert.co
+            if az >= ax and az >= ay:
+                loop[uv_layer].uv = (p.x * 0.25, p.y * 0.25)
+            elif ax >= ay:
+                loop[uv_layer].uv = (p.y * 0.25, p.z * 0.25)
+            else:
+                loop[uv_layer].uv = (p.x * 0.25, p.z * 0.25)
+    bm.to_mesh(mesh)
+    bm.free()
+    for poly in mesh.polygons:
+        poly.use_smooth = True
+    mesh["_v41_wuwa_sculpt"] = True
+
+
 def place_stylized_asset(
     col, asset_lib, asset_key, name, location,
     target_size=None, scale_xyz=None, rot_euler_deg=(0.0, 0.0, 0.0),
@@ -566,6 +606,9 @@ def place_stylized_asset(
     """
     entry = asset_lib[asset_key]
     mesh = entry["mesh"]
+    ak_l = str(asset_key).lower()
+    if any(k in ak_l for k in ("cliff", "rock", "boulder", "slab", "distant", "arch", "monolith", "terrace")):
+        _sculpt_stylized_rock_mesh(mesh, is_cliff=("cliff" in ak_l or "distant" in ak_l or "monolith" in ak_l or "terrace" in ak_l))
     if mat is not None:
         if len(mesh.materials) == 0 or mesh.materials[0] != mat:
             mat_tag = f"{mesh.name}__{mat.name}"

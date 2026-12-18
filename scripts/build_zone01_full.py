@@ -477,9 +477,15 @@ def build_280m_terrain_and_water(col, mats):
         ("q_rock_01", (43.5, 61.5, 8.0), (3.0, 3.0, 1.7), (-3.0, 2.0, -20.0)),
     ]
     for b_idx, (akey, aloc, asz, arot) in enumerate(boulder_specs):
+        bx, by, bz = aloc
+        try:
+            gz_here = terrain_height(bx, by)
+            bz_fixed = min(bz, gz_here - asz[2] * 0.22)
+        except Exception:
+            bz_fixed = bz - 0.45
         bobj, wmin, wmax = place_stylized_asset(
             col, stylized_lib, akey, f"Zone01_Small_Boulder_{b_idx+1:02d}",
-            aloc, target_size=asz, rot_euler_deg=arot, mat=mats["cliff"],
+            (bx, by, bz_fixed), target_size=asz, rot_euler_deg=arot, mat=mats["cliff"],
         )
         cliff_groups.append((f"Boulder_{b_idx+1:02d}_{akey}", wmin, wmax, bobj))
 
