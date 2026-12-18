@@ -767,8 +767,8 @@ func _initialize() -> void:
 
 	# Verify reachable 2F stair RampCols (layer 8) & clear 2F stair landing entrances in King's House & Tavern
 	var stair_2f_probes := {
-		"Sect_Council_Hall_Flight1": Vector3(-91.1, 14.05, -4.2),
-		"Sect_Council_Hall_Flight2": Vector3(-94.15, 16.95, -7.3),
+		"Sect_Council_Hall_Flight1": Vector3(-89.02, 14.02, -3.80),
+		"Sect_Council_Hall_Flight2": Vector3(-93.80, 16.92, -3.80),
 		"Tavern_Flight1": Vector3(-28.35, 3.38, -12.55),
 		"Tavern_Flight2": Vector3(-25.82, 5.55, -11.65),
 	}
@@ -784,7 +784,7 @@ func _initialize() -> void:
 
 	# Verify 2F stair landing exits & 2F balcony doorways have zero blocking railings/walls
 	var upper_passages := [
-		["Sect_Council_Hall_2F_Landing_Exit", Vector3(-94.15, 18.40, -8.8), Vector3(-94.15, 18.40, -10.4), [-0.5, 0.0, 0.5], false],
+		["Sect_Council_Hall_2F_Landing_Exit", Vector3(-95.35, 18.40, -3.80), Vector3(-96.35, 18.40, -3.80), [-0.4, 0.0, 0.4], true],
 		["Sect_Council_Hall_2F_Balcony_Door", Vector3(-89.0, 18.40, -9.5), Vector3(-87.85, 18.40, -9.5), [-0.6, 0.0, 0.6], true],
 		["Tavern_2F_Landing_Exit", Vector3(-25.3, 6.60, -11.65), Vector3(-23.6, 6.60, -11.65), [-0.4, 0.0, 0.4], false],
 		["Tavern_2F_Balcony_Door", Vector3(-22.0, 6.60, -16.5), Vector3(-20.4, 6.60, -16.5), [-0.5, 0.0, 0.5], true],
