@@ -257,6 +257,7 @@ func _should_disable_shadows(nm: String) -> bool:
 		or "clifftop" in nm
 		or "bush" in nm
 		or "grass" in nm
+		or nm == "tavern_frame"
 		or "lantern" in nm
 		or "shide" in nm
 		or "shimenawa" in nm
