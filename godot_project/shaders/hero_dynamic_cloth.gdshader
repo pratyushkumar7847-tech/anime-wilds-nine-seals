@@ -29,7 +29,6 @@ uniform float u_ripple_amp : hint_range(0.0, 0.08) = 0.036;
 uniform float u_ponytail_drape : hint_range(0.0, 1.0) = 0.0;
 
 varying float v_local_y;
-varying float v_skin_mask;
 
 void vertex() {
 	float y = VERTEX.y;
@@ -111,19 +110,18 @@ void fragment() {
 	// Face zone boost so face is always silky smooth
 	float face_zone = smoothstep(1.50, 1.62, v_local_y) * smoothstep(1.94, 1.84, v_local_y);
 	skin_mask = clamp(max(skin_mask, face_zone * smoothstep(0.46, 0.64, col.r) * warm_rb), 0.0, 1.0);
-	v_skin_mask = skin_mask;
-
+	
 	// Gentle somfx porcelain clarity on skin (removes muddy grayness)
 	ALBEDO = mix(col, min(col * vec3(1.04, 1.01, 1.00), vec3(1.0)), skin_mask * 0.75);
 
 	if (has_orm_tex) {
 		vec4 orm = texture(orm_tex, UV);
-		float cloth_rough = clamp(orm.g * roughness_scale, 0.35, 0.96);
+		float cloth_rough = clamp(orm.g * roughness_scale, 0.35, 0.88);
 		float cloth_metal = clamp(orm.b * metallic_scale, 0.0, 0.35);
-		ROUGHNESS = mix(cloth_rough, 0.96, skin_mask);
+		ROUGHNESS = mix(cloth_rough, 0.99, skin_mask);
 		METALLIC = mix(cloth_metal, 0.0, skin_mask);
 	} else {
-		ROUGHNESS = mix(0.76, 0.96, skin_mask);
+		ROUGHNESS = mix(0.74, 0.99, skin_mask);
 		METALLIC = mix(0.04, 0.0, skin_mask);
 	}
 
@@ -135,6 +133,7 @@ void fragment() {
 }
 
 void light() {
+	float v_skin_mask = smoothstep(0.90, 0.98, ROUGHNESS);
 	float ndotl = dot(NORMAL, LIGHT);
 	// Crisp 2-tone somfx anime cel step (softer on skin, clean band on clothes/hair)
 	float soft_w = mix(cel_softness, 0.18, v_skin_mask);
