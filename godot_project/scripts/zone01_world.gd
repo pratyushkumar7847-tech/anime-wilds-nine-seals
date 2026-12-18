@@ -469,9 +469,7 @@ func _prepare_exterior_collisions_and_shaders() -> void:
 				var smat := mi.mesh.surface_get_material(s_idx)
 				if smat != null:
 					var sname := smat.resource_name.to_lower()
-					if "cliff" in sname:
-						mi.set_surface_override_material(s_idx, cliff_mat)
-					elif "grass" in sname:
+					if "cliff" in sname or "grass" in sname or "sand" in sname:
 						mi.set_surface_override_material(s_idx, ground_grass_mat)
 
 		if _should_disable_shadows(nm):
