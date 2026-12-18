@@ -693,6 +693,8 @@ func _initialize() -> void:
 			quit(1)
 			return
 		player.global_position = start_pos
+		for _pf in 3:
+			await physics_frame
 
 		# 3c. Simulate exiting outside -> door closes, windows close, HUD button hides, interior culls back to visible=false
 		scene_inst.call("set_building_inside_state", bid, false)
