@@ -76,7 +76,8 @@ void fragment() {
 	rock_uv *= rock_scale;
 	vec3 rock_raw = texture(rock_albedo_tex, rock_uv).rgb;
 	float r_luma = dot(rock_raw, vec3(0.299, 0.587, 0.114));
-	vec3 rock_slate = mix(vec3(0.36, 0.42, 0.47), vec3(0.62, 0.68, 0.72), clamp(r_luma * 1.15, 0.0, 1.0));
+	float st = sin(v_world_pos.y * 2.8 + sin(v_world_pos.x * 0.25 + v_world_pos.z * 0.22) * 0.8) * 0.12;
+	vec3 rock_slate = mix(vec3(0.31, 0.38, 0.44), vec3(0.58, 0.64, 0.69), clamp(r_luma * 1.10 + st, 0.0, 1.0));
 	vec3 rock_col = mix(rock_slate, rock_raw * vec3(0.84, 0.88, 0.90), 0.38);
 	vec3 rock_nor = texture(rock_normal_tex, rock_uv).rgb;
 
@@ -94,7 +95,7 @@ void fragment() {
 
 	ALBEDO = col;
 	NORMAL_MAP = mix(vec3(0.5, 0.5, 1.0), rock_nor, rock_mask);
-	NORMAL_MAP_DEPTH = 1.15;
+	NORMAL_MAP_DEPTH = 1.60;
 	ROUGHNESS = mix(mix(0.92, 0.48, wet_shore * (1.0 - sand_to_grass)), 0.88, rock_mask);
 	METALLIC = 0.0;
 	SPECULAR = mix(mix(0.08, 0.30, wet_shore * (1.0 - sand_to_grass)), 0.16, rock_mask);

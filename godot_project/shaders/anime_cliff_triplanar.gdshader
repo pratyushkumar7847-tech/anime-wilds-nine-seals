@@ -10,7 +10,7 @@ uniform float grass_scale : hint_range(0.02, 0.5) = 0.14;
 uniform float rock_scale : hint_range(0.04, 0.8) = 0.16;
 uniform float water_wet_height : hint_range(0.0, 4.0) = 1.8;
 
-uniform vec3 slate_shadow_col : source_color = vec3(0.32, 0.39, 0.46);
+uniform vec3 slate_shadow_col : source_color = vec3(0.28, 0.35, 0.42);
 uniform vec3 slate_mid_col : source_color = vec3(0.47, 0.54, 0.60);
 uniform vec3 slate_sun_col : source_color = vec3(0.64, 0.70, 0.74);
 uniform vec3 mist_col : source_color = vec3(0.73, 0.83, 0.91);
@@ -43,7 +43,8 @@ void fragment() {
 	vec3 rock_nor = sample_triplanar(rock_normal_tex, v_world_pos, w, rock_scale);
 	float r_luma = dot(rock_raw, vec3(0.299, 0.587, 0.114));
 
-	float strata = sin(v_world_pos.y * 0.95 + (v_world_pos.x + v_world_pos.z) * 0.15) * 0.09;
+	float strata_w = v_world_pos.y * 1.15 + sin(v_world_pos.x * 0.18 + v_world_pos.z * 0.14) * 0.45;
+	float strata = (sin(strata_w * 3.14159) * 0.5 + sin(strata_w * 7.2) * 0.25) * 0.14;
 	float tone = clamp(r_luma * 0.58 + sun_face * 0.42 + strata, 0.0, 1.0);
 	vec3 rock_col = mix(
 		mix(slate_shadow_col, slate_mid_col, smoothstep(0.18, 0.54, tone)),
@@ -74,7 +75,7 @@ void fragment() {
 
 	ALBEDO = col;
 	NORMAL_MAP = mix(rock_nor, vec3(0.5, 0.5, 1.0), grass_mask);
-	NORMAL_MAP_DEPTH = 1.25;
+	NORMAL_MAP_DEPTH = 1.65;
 	EMISSION = slate_shadow_col * (mix(0.22, 0.04, sun_face) * (1.0 - grass_mask)) + mist_col * (mist * 0.16);
 	ROUGHNESS = mix(mix(0.88, 0.46, wet_mask), 0.90, grass_mask);
 	METALLIC = 0.0;

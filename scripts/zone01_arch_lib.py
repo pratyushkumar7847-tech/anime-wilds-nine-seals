@@ -555,27 +555,34 @@ def load_stylized_nature_library(assets_dir, cliff_mat=None, distant_mat=None):
 
 
 def _sculpt_stylized_rock_mesh(mesh, is_cliff=False):
-    """Wuthering Waves style stepped planar strata sculpting + triplanar-ready smoothing in Blender."""
-    if mesh.get("_v41_wuwa_sculpt", False):
+    """Weld split GLB vertices so smooth shading actually eliminates flat faceted triangles!"""
+    if mesh.get("_v42_welded_sculpt", False):
         return
     bm = bmesh.new()
     bm.from_mesh(mesh)
-    # Low-smooth subdivision removes sharp low-poly diamond spikes WITHOUT turning rocks into round blobs
-    bmesh.ops.subdivide_edges(bm, edges=bm.edges[:], cuts=1, use_grid_fill=True, smooth=0.18)
+    # CRITICAL FIX: imported .glb rocks have split per-triangle vertices -> weld them first!
+    bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=0.002)
+    bmesh.ops.subdivide_edges(bm, edges=bm.edges[:], cuts=1, use_grid_fill=True, smooth=0.22)
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     if is_cliff:
         for v in bm.verts:
             co = v.co
-            # Stepped horizontal sedimentary strata ledges (classic WuWa Jinzhou cliff silhouette)
-            wave = math.sin(co.x * 1.15 + co.y * 0.85) * 0.18
-            strata_step = math.floor((co.z + wave) * 3.2) / 3.2
-            ledge = ((co.z + wave) - strata_step) * 0.14
-            crack = math.sin(co.x * 2.7 - co.y * 2.1 + co.z * 0.6) * 0.025
+            wave = math.sin(co.x * 1.1 + co.y * 0.85) * 0.16
+            strata_step = math.floor((co.z + wave) * 3.0) / 3.0
+            ledge = ((co.z + wave) - strata_step) * 0.045
+            crack = math.sin(co.x * 2.5 - co.y * 2.0 + co.z * 0.5) * 0.010
             n = v.normal if v.normal.length > 0.001 else Vector((0.0, 0.0, 1.0))
             v.co.x += n.x * (ledge + crack)
             v.co.y += n.y * (ledge + crack)
+    if mesh.vertices:
+        mn_x = min(vv.co.x for vv in mesh.vertices); mx_x = max(vv.co.x for vv in mesh.vertices)
+        mn_y = min(vv.co.y for vv in mesh.vertices); mx_y = max(vv.co.y for vv in mesh.vertices)
+        mn_z = min(vv.co.z for vv in mesh.vertices); mx_z = max(vv.co.z for vv in mesh.vertices)
+        for v in bm.verts:
+            v.co.x = max(mn_x, min(mx_x, v.co.x))
+            v.co.y = max(mn_y, min(mx_y, v.co.y))
+            v.co.z = max(mn_z, min(mx_z, v.co.z))
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    # Clean box-projected UVs so textures never stretch vertically
     uv_layer = bm.loops.layers.uv.verify()
     for f in bm.faces:
         ax, ay, az = abs(f.normal.x), abs(f.normal.y), abs(f.normal.z)
@@ -589,9 +596,14 @@ def _sculpt_stylized_rock_mesh(mesh, is_cliff=False):
                 loop[uv_layer].uv = (p.x * 0.25, p.z * 0.25)
     bm.to_mesh(mesh)
     bm.free()
+    # Clear stale split-normal custom data so Godot imports our welded smooth normals!
+    try:
+        mesh.normals_split_custom_set([])
+    except Exception:
+        pass
     for poly in mesh.polygons:
         poly.use_smooth = True
-    mesh["_v41_wuwa_sculpt"] = True
+    mesh["_v42_welded_sculpt"] = True
 
 
 def place_stylized_asset(
