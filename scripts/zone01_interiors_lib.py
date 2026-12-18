@@ -850,10 +850,11 @@ def build_live_interior_mansion_and_dojo(
     add_box(bm_plaster, (mx + 5.2, my - 1.8, gz + 0.48), (0.24, 0.24, 0.18))
     _add_floor_lantern(bm_dark, bm_glow, (mx + 6.6, my - 3.6, gz), h=0.78)
 
-    # Crimson interior colonnade pilasters & ceiling trim beams (ref 08)
-    for side in (-1.0, 1.0):
-        for py in (-5.58, -1.2, 2.2, 5.58):
-            add_box(bm_red, (mx + side * 7.98, my + py, gz + 2.02), (0.22, 0.22, 3.96))
+    # Crimson interior colonnade pilasters & ceiling trim beams (kept clear of East windows & West Dojo passage!)
+    for py in (-5.58, -2.10, 0.15, 3.25, 5.58):
+        add_box(bm_red, (mx - 7.98, my + py, gz + 2.02), (0.22, 0.22, 3.96))
+    for py in (-5.58, -0.05, 5.58):
+        add_box(bm_red, (mx + 7.98, my + py, gz + 2.02), (0.22, 0.22, 3.96))
     for bx in (-4.8, 0.0, 4.8):
         add_box(bm_red, (mx + bx, my, gz + 3.90), (0.20, 11.2, 0.24))
     for by in (-3.6, 0.4, 4.2):
