@@ -1011,13 +1011,13 @@ func _fit_wuwa_xform(target_aabb: AABB, src_aabb: AABB, yaw_deg: float) -> Trans
 
 func _apply_wuwa_rocks() -> void:
 	var keys := {
-		"outcrop": "res://assets/stylized_nature/wuwa_rock_outcrop.glb",
-		"wall": "res://assets/stylized_nature/wuwa_cliff_wall.glb",
-		"bluff": "res://assets/stylized_nature/wuwa_cliff_bluff.glb",
-		"waterfall": "res://assets/stylized_nature/wuwa_waterfall_cliff.glb",
-		"twin": "res://assets/stylized_nature/wuwa_karst_twin.glb",
-		"peak": "res://assets/stylized_nature/wuwa_mountain_peak.glb",
-		"spire": "res://assets/stylized_nature/wuwa_karst_spire.glb",
+		"outcrop": "res://assets/wuwa_rocks/wuwa_rock_outcrop.glb",
+		"wall": "res://assets/wuwa_rocks/wuwa_cliff_wall.glb",
+		"bluff": "res://assets/wuwa_rocks/wuwa_cliff_bluff.glb",
+		"waterfall": "res://assets/wuwa_rocks/wuwa_waterfall_cliff.glb",
+		"twin": "res://assets/wuwa_rocks/wuwa_karst_twin.glb",
+		"peak": "res://assets/wuwa_rocks/wuwa_mountain_peak.glb",
+		"spire": "res://assets/wuwa_rocks/wuwa_karst_spire.glb",
 	}
 	var lib: Dictionary = {}
 	for k in keys:
