@@ -43,6 +43,9 @@ var _water_caustic_disp: Texture2D = preload("res://assets/textures/polyhaven/wa
 var _wf_foam_opacity: Texture2D = preload("res://assets/textures/polyhaven/waterfall_foam_opacity_1k.jpg")
 var _wf_foam_streak: Texture2D = preload("res://assets/textures/zone01/tex_waterfall_streaks.png")
 var _grass_meadow_tex: Texture2D = preload("res://assets/textures/zone01/tex_grass_meadow.png")
+var _sand_shore_tex: Texture2D = preload("res://assets/textures/zone01/tex_sand_shore.png")
+var _cliff_rock_tex: Texture2D = preload("res://assets/textures/zone01/tex_cliff_rock.png")
+var _cliff_rock_nor: Texture2D = preload("res://assets/textures/zone01/tex_cliff_rock_normal.png")
 var _green_foliage_tex: Texture2D = preload("res://assets/textures/zone01/tex_green_foliage.png")
 var _sakura_petal_tex: Texture2D = preload("res://assets/textures/zone01/tex_sakura_petal.png")
 
@@ -345,10 +348,15 @@ func _prepare_exterior_collisions_and_shaders() -> void:
 	var cliff_mat := ShaderMaterial.new()
 	cliff_mat.shader = _cliff_shader
 	cliff_mat.set_shader_parameter("grass_albedo_tex", _grass_meadow_tex)
+	cliff_mat.set_shader_parameter("rock_albedo_tex", _cliff_rock_tex)
+	cliff_mat.set_shader_parameter("rock_normal_tex", _cliff_rock_nor)
 
 	var ground_grass_mat := ShaderMaterial.new()
 	ground_grass_mat.shader = _ground_grass_shader
 	ground_grass_mat.set_shader_parameter("grass_albedo_tex", _grass_meadow_tex)
+	ground_grass_mat.set_shader_parameter("sand_albedo_tex", _sand_shore_tex)
+	ground_grass_mat.set_shader_parameter("rock_albedo_tex", _cliff_rock_tex)
+	ground_grass_mat.set_shader_parameter("rock_normal_tex", _cliff_rock_nor)
 
 	var distant_coastal_mat := ShaderMaterial.new()
 	distant_coastal_mat.shader = _distant_mtn_shader
