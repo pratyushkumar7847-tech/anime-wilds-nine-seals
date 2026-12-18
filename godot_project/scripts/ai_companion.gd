@@ -84,7 +84,7 @@ func _ready() -> void:
 	set_process(true)
 
 
-func setup_player(p: Node3D) -> void:
+func setupplayer(p: Node3D) -> void:
 	player = p
 
 
@@ -179,7 +179,7 @@ func _process(delta: float) -> void:
 			return
 	if _hint_label != null and _hint_label.visible and Time.get_ticks_msec() > _hint_until_ms:
 		_visible_hint(false)
-	var near := is_player_near()
+	var near := isplayer_near()
 	var can_talk := near and state != State.WAKING and not (_chat_open and state == State.AWAKE)
 	if _talk_btn != null and _talk_btn.visible != can_talk:
 		_talk_btn.visible = can_talk
@@ -200,7 +200,7 @@ func _process(delta: float) -> void:
 			_distance_tag.text = tag_txt
 
 
-func is_player_near(radius: float = TALK_RADIUS) -> bool:
+func isplayer_near(radius: float = TALK_RADIUS) -> bool:
 	if player == null or not is_instance_valid(player):
 		return false
 	if not is_visible_in_tree():
@@ -298,7 +298,7 @@ func get_state_name() -> String:
 			return "awake"
 
 
-func get_animation_player() -> AnimationPlayer:
+func get_animationplayer() -> AnimationPlayer:
 	return _anim
 
 
@@ -344,7 +344,7 @@ func _set_chat_open(open: bool) -> void:
 	if _chat_bar != null:
 		_chat_bar.visible = _chat_open
 	if _talk_btn != null:
-		_talk_btn.visible = is_player_near() and not _chat_open and state != State.WAKING
+		_talk_btn.visible = isplayer_near() and not _chat_open and state != State.WAKING
 
 
 func _build_ui() -> void:
@@ -1091,7 +1091,8 @@ func _ensure_action_buttons() -> void:
 		var m: String = item[1]
 		b.pressed.connect(func(): set_body_action(m, true))
 		row.add_child(b)
-	chat_bar.add_child(row)
+	var host: Node = chat_bar.get_child(0) if chat_bar.get_child_count() > 0 else chat_bar
+	host.add_child(row)
 
 func _set_b_rot(sk: Skeleton3D, bname: String, deg: Vector3) -> void:
 	var idx := sk.find_bone(bname)
@@ -1110,8 +1111,8 @@ func _apply_body_action_motion(delta: float) -> void:
 	var t := _body_time
 
 	# Move companion smoothly when following or crawling toward player
-	if _player != null and (_body_mode == "follow" or _body_mode == "crawl"):
-		var to_p := _player.global_position - global_position
+	if player != null and (_body_mode == "follow" or _body_mode == "crawl"):
+		var to_p := player.global_position - global_position
 		to_p.y = 0.0
 		var dist := to_p.length()
 		if dist > 1.45 and dist < 24.0:
@@ -1121,8 +1122,8 @@ func _apply_body_action_motion(delta: float) -> void:
 			global_position.z += dir.z * spd * delta
 			var target_yaw := atan2(dir.x, dir.z)
 			rotation.y = lerp_angle(rotation.y, target_yaw, minf(1.0, delta * 6.0))
-	elif _player != null and _body_mode in ["idle", "wave", "dance", "sit"]:
-		var to_p2 := _player.global_position - global_position
+	elif player != null and _body_mode in ["idle", "wave", "dance", "sit"]:
+		var to_p2 := player.global_position - global_position
 		to_p2.y = 0.0
 		if to_p2.length() > 0.3:
 			rotation.y = lerp_angle(rotation.y, atan2(to_p2.x, to_p2.z), minf(1.0, delta * 3.0))
