@@ -995,7 +995,7 @@ func _load_wuwa_mesh(res_path: String) -> Array:
 
 func _fit_wuwa_xform(target_aabb: AABB, src_aabb: AABB, yaw_deg: float) -> Transform3D:
 	# Hunyuan 3D GLBs come Z-up; rotate -90 deg X so +Z (grassy top) points +Y (skyward)
-	var rot_up := Basis.from_euler(Vector3(-PI * 0.5, 0.0, 0.0))
+	var rot_up := Basis.from_euler(Vector3(PI * 0.5, 0.0, 0.0))
 	var r_aabb := Transform3D(rot_up, Vector3.ZERO) * src_aabb
 	var sx: float = target_aabb.size.x / maxf(r_aabb.size.x, 0.001)
 	var sy: float = target_aabb.size.y / maxf(r_aabb.size.y, 0.001)
