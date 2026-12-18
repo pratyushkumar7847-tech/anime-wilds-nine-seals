@@ -84,7 +84,7 @@ func _ready() -> void:
 	set_process(true)
 
 
-func setupplayer(p: Node3D) -> void:
+func setup_player(p: Node3D) -> void:
 	player = p
 
 
@@ -179,7 +179,7 @@ func _process(delta: float) -> void:
 			return
 	if _hint_label != null and _hint_label.visible and Time.get_ticks_msec() > _hint_until_ms:
 		_visible_hint(false)
-	var near := isplayer_near()
+	var near := is_player_near()
 	var can_talk := near and state != State.WAKING and not (_chat_open and state == State.AWAKE)
 	if _talk_btn != null and _talk_btn.visible != can_talk:
 		_talk_btn.visible = can_talk
@@ -200,7 +200,7 @@ func _process(delta: float) -> void:
 			_distance_tag.text = tag_txt
 
 
-func isplayer_near(radius: float = TALK_RADIUS) -> bool:
+func is_player_near(radius: float = TALK_RADIUS) -> bool:
 	if player == null or not is_instance_valid(player):
 		return false
 	if not is_visible_in_tree():
@@ -298,7 +298,7 @@ func get_state_name() -> String:
 			return "awake"
 
 
-func get_animationplayer() -> AnimationPlayer:
+func get_animation_player() -> AnimationPlayer:
 	return _anim
 
 
@@ -344,7 +344,7 @@ func _set_chat_open(open: bool) -> void:
 	if _chat_bar != null:
 		_chat_bar.visible = _chat_open
 	if _talk_btn != null:
-		_talk_btn.visible = isplayer_near() and not _chat_open and state != State.WAKING
+		_talk_btn.visible = is_player_near() and not _chat_open and state != State.WAKING
 
 
 func _build_ui() -> void:
