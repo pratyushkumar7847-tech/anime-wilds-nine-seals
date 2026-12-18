@@ -1116,8 +1116,10 @@ func _apply_wuwa_rocks() -> void:
 			wfi.material_override = wf_entry["mat"]
 		wfi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var padded := wf_aabb.grow(6.0)
-		padded.position.y = -0.8
+		padded.position.y = -0.5
+		padded.position.z -= 4.0
 		padded.size.y = wf_aabb.size.y + 4.5
-		wfi.global_transform = _fit_wuwa_xform(padded, wf_entry["aabb"], 0.0)
+		# Rotate 180 deg Y so the carved waterfall basin faces forward (+Z) toward the bridge
+		wfi.global_transform = _fit_wuwa_xform(padded, wf_entry["aabb"], 180.0)
 		root.add_child(wfi)
 	print("WuWaRocks applied: ", placed, " instances, waterfall=", has_wf)
