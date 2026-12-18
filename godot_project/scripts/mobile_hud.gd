@@ -93,11 +93,30 @@ func _create_window_button() -> void:
 	window_btn.name = "WindowButton"
 	window_btn.icon_kind = "window"
 	window_btn.visible = false
+	window_btn.tooltip_text = "Open Window"
 	window_btn.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 	window_btn.offset_left = -106.0
 	window_btn.offset_top = -208.0
 	window_btn.offset_right = -42.0
 	window_btn.offset_bottom = -144.0
+
+	var prompt_lbl := Label.new()
+	prompt_lbl.name = "PromptLabel"
+	prompt_lbl.text = "Open Window"
+	prompt_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	prompt_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	prompt_lbl.add_theme_font_size_override("font_size", 11)
+	prompt_lbl.add_theme_color_override("font_color", Color(0.97, 0.99, 1.0, 0.96))
+	prompt_lbl.add_theme_color_override("font_shadow_color", Color(0.03, 0.05, 0.10, 0.85))
+	prompt_lbl.add_theme_constant_override("shadow_offset_x", 1)
+	prompt_lbl.add_theme_constant_override("shadow_offset_y", 1)
+	prompt_lbl.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	prompt_lbl.offset_left = -28.0
+	prompt_lbl.offset_right = 28.0
+	prompt_lbl.offset_top = -20.0
+	prompt_lbl.offset_bottom = -2.0
+	window_btn.add_child(prompt_lbl)
+
 	window_btn.pressed.connect(func():
 		window_toggle_pressed.emit()
 	)
@@ -215,7 +234,12 @@ func set_window_toggle_visible(vis: bool, windows_open: bool = false) -> void:
 	_windows_open_state = windows_open
 	if window_btn == null:
 		return
+	var prompt_txt := "Close Window" if windows_open else "Open Window"
 	window_btn.visible = vis
+	window_btn.tooltip_text = prompt_txt
+	var lbl := window_btn.get_node_or_null("PromptLabel") as Label
+	if lbl != null:
+		lbl.text = prompt_txt
 	window_btn.set_active_glow(windows_open, windows_open)
 
 

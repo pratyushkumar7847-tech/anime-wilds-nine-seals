@@ -10,8 +10,8 @@ const CHAIN_SPECS := [
 		"stiffness": 28.0,
 		"damping": 0.86,
 		"drag": 0.35,
-		"gravity_w": 0.25,
-		"wind_w": 0.35,
+		"gravity_w": 0.34,
+		"wind_w": 0.24,
 		"max_deg": 3.5,
 		"phase": 0.0,
 	},
@@ -22,8 +22,8 @@ const CHAIN_SPECS := [
 		"stiffness": 28.0,
 		"damping": 0.86,
 		"drag": 0.35,
-		"gravity_w": 0.25,
-		"wind_w": 0.35,
+		"gravity_w": 0.34,
+		"wind_w": 0.24,
 		"max_deg": 3.5,
 		"phase": 0.0,
 	},
@@ -34,8 +34,8 @@ const CHAIN_SPECS := [
 		"stiffness": 28.0,
 		"damping": 0.86,
 		"drag": 0.35,
-		"gravity_w": 0.25,
-		"wind_w": 0.35,
+		"gravity_w": 0.34,
+		"wind_w": 0.24,
 		"max_deg": 3.5,
 		"phase": 0.0,
 	},
@@ -109,8 +109,8 @@ const CHAIN_SPECS := [
 		"stiffness": 28.0,
 		"damping": 0.86,
 		"drag": 0.35,
-		"gravity_w": 0.25,
-		"wind_w": 0.35,
+		"gravity_w": 0.34,
+		"wind_w": 0.24,
 		"max_deg": 3.5,
 		"phase": 0.0,
 	},
@@ -302,6 +302,7 @@ func get_secondary_bone_count() -> int:
 
 
 static func attach_to_hero(hero_root: Node3D, track_node: Node3D, cloth_shader: Shader, ripple_amp: float = 0.036) -> Skeleton3D:
+	var ponytail_drape := 1.0 if (hero_root != null and (hero_root.get_node_or_null("HeroSlot03") != null or hero_root.find_child("HeroSlot03", true, false) != null)) else 0.0
 	var mats: Array[ShaderMaterial] = []
 	for node in hero_root.find_children("*", "MeshInstance3D", true, false):
 		var mi := node as MeshInstance3D
@@ -314,12 +315,14 @@ static func attach_to_hero(hero_root: Node3D, track_node: Node3D, cloth_shader: 
 				if src_mat is ShaderMaterial and (src_mat as ShaderMaterial).shader == cloth_shader:
 					var existing_sm := src_mat as ShaderMaterial
 					existing_sm.set_shader_parameter("u_ripple_amp", ripple_amp)
+					existing_sm.set_shader_parameter("u_ponytail_drape", ponytail_drape)
 					mats.append(existing_sm)
 				elif src_mat is BaseMaterial3D:
 					var bmat := src_mat as BaseMaterial3D
 					var smat := ShaderMaterial.new()
 					smat.shader = cloth_shader
 					smat.set_shader_parameter("u_ripple_amp", ripple_amp)
+					smat.set_shader_parameter("u_ponytail_drape", ponytail_drape)
 					smat.set_shader_parameter("albedo_color", bmat.albedo_color)
 					smat.set_shader_parameter("has_albedo_tex", bmat.albedo_texture != null)
 					if bmat.albedo_texture:

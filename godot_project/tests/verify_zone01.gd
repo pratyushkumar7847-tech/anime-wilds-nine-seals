@@ -243,14 +243,14 @@ func _initialize() -> void:
 		quit(1)
 		return
 
-	# Switch to Slot 02 (Kael) preserving 360 drag rotation & LobbyPose
+	# Switch to Slot 02 (Kira) preserving 360 drag rotation & LobbyPose
 	slot_02.pressed.emit()
 	await process_frame
 	if int(game_state.get("selected_hero_id")) != 1 or not bool(slot_02.get("active_slot")) or bool(slot_01.get("active_slot")):
 		push_error("Slot 02 click failed to update GameState & active gold ring")
 		quit(1)
 		return
-	if hero_name_lbl.text != "Kael" or hero_sub_lbl.text != "Fusion" or absf(hero_stage.rotation.y - saved_yaw) > 0.01:
+	if hero_name_lbl.text != "Kira" or hero_sub_lbl.text != "Fusion" or absf(hero_stage.rotation.y - saved_yaw) > 0.01:
 		push_error("Slot 02 switch failed header/rotation check: name=%s rot=%.3f" % [hero_name_lbl.text, hero_stage.rotation.y])
 		quit(1)
 		return
@@ -411,7 +411,7 @@ func _initialize() -> void:
 
 	print("[HERO OK] meshes=", hero_meshes.size(), " min_y=", snappedf(hero_min_y, 0.001), " height=", snappedf(hero_height, 0.001), " chains=11 bones=48 max_inf<=4 anims=", anim_player.get_animation_list())
 
-	# Verify all 3 hero GLBs (01 Raiden, 02 Kael, 03 Ren) spawn cleanly on PlayerController
+	# Verify all 3 hero GLBs (01 Raiden, 02 Kira, 03 Ren) spawn cleanly on PlayerController
 	for test_hid in [2, 0, 1]:
 		game_state.call("set_selected_hero_id", test_hid)
 		player.call("_setup_character_visual")
@@ -433,6 +433,7 @@ func _initialize() -> void:
 				push_error("Hero id=%d missing animation %s" % [test_hid, req_an])
 				quit(1)
 				return
+		var expected_drape := 1.0 if test_hid == 2 else 0.0
 		for hnode in visual_root.find_children("*", "MeshInstance3D", true, false):
 			var hmi := hnode as MeshInstance3D
 			if hmi and hmi.mesh:
@@ -443,6 +444,11 @@ func _initialize() -> void:
 				for hsi in range(hmi.mesh.get_surface_count()):
 					if (hmi.mesh.surface_get_format(hsi) & Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS) != 0:
 						push_error("Hero id=%d mesh exceeds 4 bone weights/vertex" % test_hid)
+						quit(1)
+						return
+					var hsm := hmi.get_active_material(hsi) as ShaderMaterial
+					if hsm == null or absf(float(hsm.get_shader_parameter("u_ponytail_drape")) - expected_drape) > 0.01:
+						push_error("Hero id=%d unexpected u_ponytail_drape=%s" % [test_hid, str(hsm.get_shader_parameter("u_ponytail_drape") if hsm else null)])
 						quit(1)
 						return
 	anim_player = player.get_animation_player()
@@ -629,29 +635,57 @@ func _initialize() -> void:
 			quit(1)
 			return
 
-		# 3b. Simulate walking inside -> interior stays visible, HUD WindowButton appears, toggle opens/closes windows
+		# 3b. Simulate walking inside -> interior stays visible, WindowButton stays hidden across room (>2.2m), appears ONLY within <=2.2m of a specific window
+		if float(scene_inst.call("get_window_proximity_radius")) > 2.201:
+			push_error("Window proximity radius must be <= 2.2m, got " + str(scene_inst.call("get_window_proximity_radius")))
+			quit(1)
+			return
 		scene_inst.call("set_building_inside_state", bid, true)
 		door._on_prox_exited(player)
 		await physics_frame
+		await process_frame
 		if not inode.visible:
 			push_error("Interior unexpectedly hid while player inside " + bid)
 			quit(1)
 			return
-		if not win_btn.visible or hud.is_windows_open_state():
-			push_error("WindowButton did not appear closed inside " + bid)
+		if win_btn.visible:
+			push_error("WindowButton must NOT appear from across the room (> 2.2m) inside " + bid)
+			quit(1)
+			return
+
+		var w0: WindowShutter = wins[0] as WindowShutter
+		var win_inward := (-w0.global_transform.basis.z).normalized()
+		var win_floor_y := w0.global_position.y - 0.72
+		# Stand 1.1m beside w0 (within <= 2.2m)
+		player.global_position = Vector3(w0.global_position.x, win_floor_y, w0.global_position.z) + win_inward * 1.1
+		await physics_frame
+		await process_frame
+		if not win_btn.visible or hud.is_windows_open_state() or win_btn.tooltip_text != "Open Window" or scene_inst.call("get_near_window") != w0:
+			push_error("WindowButton failed to show 'Open Window' beside window in " + bid + " (vis=%s tip=%s)" % [win_btn.visible, win_btn.tooltip_text])
 			quit(1)
 			return
 		win_btn.pressed.emit()
 		await physics_frame
-		for w in wins:
-			if not (w as WindowShutter).is_open():
-				push_error("WindowButton failed to open windows inside " + bid)
-				quit(1)
-				return
-		if not hud.is_windows_open_state():
-			push_error("WindowButton state did not switch to open in " + bid)
+		await process_frame
+		if not w0.is_open() or not hud.is_windows_open_state() or win_btn.tooltip_text != "Close Window":
+			push_error("WindowButton failed to open specific window & switch prompt to 'Close Window' in " + bid)
 			quit(1)
 			return
+		for wi in range(1, wins.size()):
+			var wk := wins[wi] as WindowShutter
+			if wk.global_position.distance_to(w0.global_position) > 3.5 and wk.is_open():
+				push_error("WindowButton unexpectedly opened distant window across room in " + bid)
+				quit(1)
+				return
+		# Step > 2.2m away (2.6m) -> WindowButton hides
+		player.global_position = Vector3(w0.global_position.x, win_floor_y, w0.global_position.z) + win_inward * 2.6
+		await physics_frame
+		await process_frame
+		if win_btn.visible or scene_inst.call("get_near_window") != null:
+			push_error("WindowButton stayed visible beyond 2.2m in " + bid)
+			quit(1)
+			return
+		player.global_position = start_pos
 
 		# 3c. Simulate exiting outside -> door closes, windows close, HUD button hides, interior culls back to visible=false
 		scene_inst.call("set_building_inside_state", bid, false)
@@ -670,7 +704,7 @@ func _initialize() -> void:
 				push_error("Windows failed to auto-close on exit for " + bid)
 				quit(1)
 				return
-		print("[BUILDING OK] ", bid, " windows=", wins.size(), " -> culled/door/window lifecycle verified")
+		print("[BUILDING OK] ", bid, " windows=", wins.size(), " -> 2.2m window trigger & culled/door lifecycle verified")
 
 	# 4. Verify solid live-interior floor colliders inside all 5 enterable buildings + Dojo wing in live world coords
 	var space: PhysicsDirectSpaceState3D = scene_inst.get_world_3d().direct_space_state
@@ -679,7 +713,7 @@ func _initialize() -> void:
 		"Warrior_Dormitory": Vector3(-51.0, 3.03, -28.0),
 		"Tea_House_Tavern": Vector3(-25.0, 2.25, -16.5),
 		"Cliff_Shrine": Vector3(33.42, 7.80, -12.88),
-		"Sect_Council_Hall": Vector3(-92.5, 12.60, -9.5),
+		"Sect_Council_Hall": Vector3(-92.5, 12.60, -12.0),
 		"Mansion_Dojo_Wing": Vector3(-95.0, 12.10, 3.5),
 	}
 	for bname in live_floor_checks:
@@ -690,7 +724,71 @@ func _initialize() -> void:
 			push_error("Missing live interior floor collision in " + bname + " at " + str(pt))
 			quit(1)
 			return
+		if bname == "Sect_Council_Hall" and absf(hit.position.y - 12.64) > 0.06:
+			push_error("Sect_Council_Hall floor/tatami height mismatch (buried deck?): hit_y=" + str(hit.position.y))
+			quit(1)
+			return
 		print("[LIVE INTERIOR FLOOR OK] ", bname, " hit_y=", hit.position.y)
+
+	# 5. Verify unobstructed walk-through physics corridors for ALL 5 building doorways + Mansion -> Dojo Wing passage
+	for bid in bids:
+		var door: DoorPortal = scene_inst.call("get_building_door", bid)
+		door._on_prox_entered(player)
+		await physics_frame
+		await physics_frame
+		var d_in := (-door.global_transform.basis.z).normalized()
+		var d_tan := door.global_transform.basis.x.normalized()
+		for u in [-0.45, 0.0, 0.45]:
+			for h_off in [0.55, 1.05, 1.75]:
+				var p_from := door.global_position + d_tan * u + Vector3(0.0, h_off, 0.0) - d_in * 1.1
+				var p_to := door.global_position + d_tan * u + Vector3(0.0, h_off, 0.0) + d_in * 1.1
+				var dq := PhysicsRayQueryParameters3D.create(p_from, p_to)
+				dq.exclude = [player.get_rid()]
+				var dhit := space.intersect_ray(dq)
+				if not dhit.is_empty():
+					push_error("Blocked doorway collider in %s at u=%.2f h=%.2f hit=%s" % [bid, u, h_off, str(dhit.collider)])
+					quit(1)
+					return
+		door._on_prox_exited(player)
+		await physics_frame
+		print("[DOORWAY CLEAR OK] ", bid)
+
+	# Verify Mansion Council Hall -> Dojo Wing doorway passage is unobstructed
+	scene_inst.call("set_building_inside_state", "Sect_Council_Hall", true)
+	await physics_frame
+	for dx_off in [-0.6, 0.0, 0.6]:
+		for h_off in [0.50, 1.15, 1.85]:
+			var m_from := Vector3(-94.2 + dx_off, 12.60 + h_off, -2.5)
+			var m_to := Vector3(-94.2 + dx_off, 12.60 + h_off, 2.2)
+			var mq := PhysicsRayQueryParameters3D.create(m_from, m_to)
+			mq.exclude = [player.get_rid()]
+			var mhit := space.intersect_ray(mq)
+			if not mhit.is_empty():
+				push_error("Blocked Mansion->Dojo passage at x=%.2f h=%.2f hit=%s pos=%s" % [-94.2 + dx_off, h_off, str(mhit.collider), str(mhit.position)])
+				quit(1)
+				return
+	scene_inst.call("set_building_inside_state", "Sect_Council_Hall", false)
+	await physics_frame
+	print("[DOJO PASSAGE CLEAR OK] Sect_Council_Hall -> Mansion_Dojo_Wing unobstructed")
+
+	# Verify solid opaque double-sided interior materials in Tavern & Sect_Council_Hall
+	for check_bid in ["Tavern", "Sect_Council_Hall"]:
+		var inode: Node3D = scene_inst.call("get_interior_root", check_bid)
+		for node in inode.find_children("*", "MeshInstance3D", true, false):
+			var mi := node as MeshInstance3D
+			if mi and mi.mesh:
+				for si in range(mi.mesh.get_surface_count()):
+					var mat := mi.get_active_material(si) as BaseMaterial3D
+					if mat != null:
+						if mat.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
+							push_error("Interior %s mesh %s has non-opaque transparency=%d" % [check_bid, mi.name, mat.transparency])
+							quit(1)
+							return
+						if mat.cull_mode != BaseMaterial3D.CULL_DISABLED:
+							push_error("Interior %s mesh %s must be double-sided (CULL_DISABLED)" % [check_bid, mi.name])
+							quit(1)
+							return
+	print("[INTERIOR MATERIALS OK] Tavern & Sect_Council_Hall solid opaque double-sided verified")
 
 	print("[ALL CHECKS PASSED]")
 	quit(0)

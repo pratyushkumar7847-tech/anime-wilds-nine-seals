@@ -988,7 +988,7 @@ func _setup_right_rail() -> void:
 	var p03 := load("res://assets/ui/hero_slot03_portrait.png") as Texture2D
 	var slots := [
 		{"name": "HeroSlot01", "idx": "01", "hero_id": 0, "disabled": false, "male": false, "tex": p01, "tip": "Raiden • Electro"},
-		{"name": "HeroSlot02", "idx": "02", "hero_id": 1, "disabled": false, "male": false, "tex": p02, "tip": "Kael • Fusion"},
+		{"name": "HeroSlot02", "idx": "02", "hero_id": 1, "disabled": false, "male": false, "tex": p02, "tip": "Kira • Fusion"},
 		{"name": "HeroSlot03", "idx": "03", "hero_id": 2, "disabled": false, "male": true, "tex": p03, "tip": "Ren • Havoc"},
 		{"name": "HeroSlot04", "idx": "04", "hero_id": -1, "disabled": true, "male": false, "tex": null, "tip": ""},
 		{"name": "HeroSlot05", "idx": "05", "hero_id": -1, "disabled": true, "male": false, "tex": null, "tip": ""},

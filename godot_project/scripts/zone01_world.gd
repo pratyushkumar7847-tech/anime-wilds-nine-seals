@@ -6,6 +6,8 @@ extends Node3D
 @onready var sun: DirectionalLight3D = $SunLight
 @onready var world_env: WorldEnvironment = $WorldEnvironment
 
+const WINDOW_PROXIMITY_MAX_DIST := 2.2
+
 var _ext_doors: Array[DoorPortal] = []
 var _building_doors: Dictionary = {}
 var _building_windows: Dictionary = {}
@@ -14,6 +16,9 @@ var _door_near: Dictionary = {}
 var _inside_counts: Dictionary = {}
 var _windows_open: Dictionary = {}
 var _foliage_mat_cache: Dictionary = {}
+var _interior_mat_cache: Dictionary = {}
+var _near_window: WindowShutter = null
+var _near_window_bid: String = ""
 
 var _ocean_shader: Shader = preload("res://shaders/anime_ocean.gdshader")
 var _wf_shader: Shader = preload("res://shaders/waterfall.gdshader")
@@ -38,6 +43,44 @@ func _ready() -> void:
 	hud.lobby_pressed.connect(_on_hud_lobby_pressed)
 	_prepare_exterior_collisions_and_shaders()
 	_spawn_buildings_doors_windows_and_zones()
+
+
+func _process(_delta: float) -> void:
+	_update_window_proximity()
+
+
+func _enhance_solid_material(mi: MeshInstance3D, bounce_energy: float, double_sided: bool = true) -> void:
+	if mi.mesh == null:
+		return
+	for s_idx in range(mi.mesh.get_surface_count()):
+		var src_mat := mi.get_active_material(s_idx)
+		if not (src_mat is BaseMaterial3D):
+			continue
+		var bmat := src_mat as BaseMaterial3D
+		var rname := bmat.resource_name.to_lower()
+		if "lantern_glow" in rname or "seal_rune" in rname or "water" in rname or "leaf" in rname or "bush" in rname:
+			continue
+		var ckey := "%d_%.2f_%d" % [bmat.get_rid().get_id(), bounce_energy, int(double_sided)]
+		var out_mat: StandardMaterial3D
+		if _interior_mat_cache.has(ckey):
+			out_mat = _interior_mat_cache[ckey] as StandardMaterial3D
+		else:
+			out_mat = bmat.duplicate() as StandardMaterial3D
+			out_mat.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
+			out_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_OPAQUE_ONLY
+			out_mat.cull_mode = BaseMaterial3D.CULL_DISABLED if double_sided else BaseMaterial3D.CULL_BACK
+			out_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+			if bounce_energy > 0.0:
+				out_mat.emission_enabled = true
+				out_mat.emission_operator = BaseMaterial3D.EMISSION_OP_ADD
+				if out_mat.albedo_texture != null:
+					out_mat.emission_texture = out_mat.albedo_texture
+					out_mat.emission = Color(1.0, 0.96, 0.88)
+				else:
+					out_mat.emission = out_mat.albedo_color * Color(1.0, 0.96, 0.88)
+				out_mat.emission_energy_multiplier = bounce_energy
+			_interior_mat_cache[ckey] = out_mat
+		mi.set_surface_override_material(s_idx, out_mat)
 
 
 func _on_hud_lobby_pressed() -> void:
@@ -211,9 +254,13 @@ func _prepare_exterior_collisions_and_shaders() -> void:
 		# Keep interior meshes inside their Interior_* root for culling; disable shadows on all interior meshes
 		if _is_inside_interior(mi, ext_model):
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			_enhance_solid_material(mi, 0.30, true)
 			if _needs_collision(nm):
 				mi.create_trimesh_collision()
 			continue
+
+		if nm.begins_with("tavern_") or nm.begins_with("mansion_"):
+			_enhance_solid_material(mi, 0.12, true)
 
 		# Assign live shaders & Android-friendly shadow settings
 		if "water_ref" in nm:
@@ -365,7 +412,7 @@ func _spawn_buildings_doors_windows_and_zones() -> void:
 			win.window_width = wspec["w"]
 			win.window_height = wspec["h"]
 			win.window_style = wspec["style"]
-			win.window_tapped.connect(_on_window_tapped)
+			win.window_tapped.connect(_on_window_tapped.bind(win))
 			exterior_root.add_child(win)
 			wins.append(win)
 		_building_windows[bid] = wins
@@ -408,17 +455,24 @@ func _on_inside_zone_body_exited(body: Node3D, bid: String) -> void:
 		_sync_building_state(bid)
 
 
-func _on_window_tapped(bid: String) -> void:
-	if int(_inside_counts.get(bid, 0)) <= 0:
+func _on_window_tapped(bid: String, win: WindowShutter = null) -> void:
+	if int(_inside_counts.get(bid, 0)) <= 0 or win == null or player == null:
 		return
-	set_building_windows_open(bid, not bool(_windows_open.get(bid, false)))
+	var ref_pos := player.global_position + Vector3(0.0, 1.0, 0.0)
+	if _distance_to_window(win, ref_pos) > WINDOW_PROXIMITY_MAX_DIST:
+		return
+	win.set_open(not win.is_open())
+	_update_window_proximity()
 
 
 func _on_hud_window_toggle_pressed() -> void:
 	var active_bid := get_active_inside_building_id()
 	if active_bid.is_empty():
 		return
-	set_building_windows_open(active_bid, not bool(_windows_open.get(active_bid, false)))
+	_update_window_proximity()
+	if _near_window != null and _near_window_bid == active_bid:
+		_near_window.set_open(not _near_window.is_open())
+		_update_window_proximity()
 
 
 func set_building_windows_open(bid: String, open_flag: bool) -> void:
@@ -429,7 +483,7 @@ func set_building_windows_open(bid: String, open_flag: bool) -> void:
 	var wins: Array = _building_windows.get(bid, [])
 	for w in wins:
 		(w as WindowShutter).set_open(open_flag)
-	_refresh_hud_window_button()
+	_update_window_proximity()
 
 
 func set_building_inside_state(bid: String, inside: bool) -> void:
@@ -444,12 +498,62 @@ func get_active_inside_building_id() -> String:
 	return ""
 
 
-func _refresh_hud_window_button() -> void:
+func get_near_window() -> WindowShutter:
+	return _near_window
+
+
+func get_window_proximity_radius() -> float:
+	return WINDOW_PROXIMITY_MAX_DIST
+
+
+func _distance_to_window(win: WindowShutter, from_pos: Vector3) -> float:
+	var local_p := win.global_transform.affine_inverse() * from_pos
+	var half_span := maxf(0.0, win.window_width * 0.5 - 0.35)
+	var clamped := Vector3(
+		clampf(local_p.x, -half_span, half_span),
+		clampf(local_p.y, 0.0, win.window_height),
+		0.0
+	)
+	return (win.global_transform * clamped).distance_to(from_pos)
+
+
+func _update_window_proximity() -> void:
 	var active_bid := get_active_inside_building_id()
-	if active_bid.is_empty():
+	if active_bid.is_empty() or player == null:
+		_near_window = null
+		_near_window_bid = ""
+		for bid_key in _building_windows:
+			for w in _building_windows[bid_key]:
+				(w as WindowShutter).set_inside_interactive(false)
 		hud.set_window_toggle_visible(false, false)
+		return
+
+	var ref_pos := player.global_position + Vector3(0.0, 1.0, 0.0)
+	var wins: Array = _building_windows.get(active_bid, [])
+	var best_win: WindowShutter = null
+	var best_dist := WINDOW_PROXIMITY_MAX_DIST + 0.0001
+	for w in wins:
+		var ws := w as WindowShutter
+		var d := _distance_to_window(ws, ref_pos)
+		if d <= WINDOW_PROXIMITY_MAX_DIST and d < best_dist:
+			best_dist = d
+			best_win = ws
+
+	for bid_key in _building_windows:
+		for w in _building_windows[bid_key]:
+			var ws := w as WindowShutter
+			ws.set_inside_interactive(bid_key == active_bid and ws == best_win)
+
+	_near_window = best_win
+	_near_window_bid = active_bid if best_win != null else ""
+	if best_win != null:
+		hud.set_window_toggle_visible(true, best_win.is_open())
 	else:
-		hud.set_window_toggle_visible(true, bool(_windows_open.get(active_bid, false)))
+		hud.set_window_toggle_visible(false, false)
+
+
+func _refresh_hud_window_button() -> void:
+	_update_window_proximity()
 
 
 func _sync_building_state(bid: String) -> void:
@@ -465,7 +569,6 @@ func _sync_building_state(bid: String) -> void:
 	var wins: Array = _building_windows.get(bid, [])
 	for w in wins:
 		var ws := w as WindowShutter
-		ws.set_inside_interactive(is_inside)
 		if not show_interior and ws.is_open():
 			ws.set_open(false)
 
@@ -475,7 +578,7 @@ func _sync_building_state(bid: String) -> void:
 		if door != null and door.is_open():
 			door.set_open(false)
 
-	_refresh_hud_window_button()
+	_update_window_proximity()
 
 
 func get_building_ids() -> Array:

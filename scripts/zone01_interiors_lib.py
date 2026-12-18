@@ -708,36 +708,37 @@ def build_live_interior_tavern(col, mats, parent, gz=0.60):
     bm_glow, bm_blue, bm_red, bm_gold = bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new()
     bm_ramp = bmesh.new()
 
-    # Left Bar Counter, 4 round stools, back shelving, jars, steamer baskets & 3 Noren curtains (ref 10)
-    add_box(bm_dark, (-3.85, -0.55, gz + 0.56), (0.95, 6.2, 1.12))
+    # Left Bar Counter, 4 round stools, back shelving (split below/above mezzanine), jars & 3 Noren curtains (ref 10)
+    add_box(bm_dark, (-3.85, -0.55, gz + 0.54), (0.95, 6.2, 1.12))
     add_box(bm_wood, (-3.85, -0.55, gz + 1.16), (1.15, 6.4, 0.10))
-    add_box(bm_dark, (-5.90, -0.55, gz + 1.60), (0.75, 6.2, 3.10))
+    add_box(bm_dark, (-5.90, -0.55, gz + 1.22), (0.75, 6.2, 2.40))
+    add_box(bm_dark, (-5.90, -0.70, gz + 3.22), (0.75, 5.8, 1.10))
     for sy in (-2.5, -1.2, 0.1, 1.4):
-        add_cylinder(bm_wood, (-2.80, sy, gz), (-2.80, sy, gz + 0.68), 0.15, 0.22, 8)
+        add_cylinder(bm_wood, (-2.80, sy, gz - 0.01), (-2.80, sy, gz + 0.68), 0.15, 0.22, 8)
         add_ceramic_jar(bm_dark, (-5.60, sy, gz + 1.35), scale=0.60)
     for idx, ny in enumerate((-2.35, -0.55, 1.25)):
         bm_t = bm_blue if idx == 0 else (bm_red if idx == 1 else bm_gold)
         add_box(bm_t, (-3.85, ny, gz + 2.55), (0.08, 1.65, 0.88))
 
-    # Back-left Loft Stairs & Upper Mezzanine Balcony Rail (ref 10)
-    add_stairs(bm_wood, (-3.2, 3.15, gz), 1.45, 2.5, 2.55, 9, direction="-X", bm_ramp=bm_ramp)
-    add_box(bm_wood, (-4.9, 0.4, gz + 2.55), (2.9, 8.2, 0.18))
-    add_box(bm_dark, (-3.50, 0.4, gz + 3.25), (0.12, 8.2, 0.10))
-    for py in (-3.2, -1.4, 0.4, 2.2, 4.0):
-        add_box(bm_dark, (-3.50, py, gz + 2.90), (0.11, 0.11, 0.75))
+    # Back-left Loft Stairs & Upper Mezzanine Balcony Rail (stopped cleanly at Y=2.40 so stairs land unobstructed!)
+    add_stairs(bm_wood, (-3.2, 3.15, gz - 0.01), 1.45, 2.5, 2.56, 9, direction="-X", bm_ramp=bm_ramp)
+    add_box(bm_wood, (-4.9, -0.70, gz + 2.55), (2.9, 6.2, 0.18))
+    add_box(bm_dark, (-3.50, -0.70, gz + 3.28), (0.12, 6.2, 0.10))
+    for py in (-3.6, -2.15, -0.70, 0.75, 2.20):
+        add_box(bm_dark, (-3.50, py, gz + 2.94), (0.11, 0.11, 0.60))
 
     # 3 Wooden Dining Tables + Benches + Glowing Table Lamps + Teapots (ref 10)
     for tx, ty in [(0.75, -2.05), (4.15, -2.05), (2.65, 1.85)]:
         add_box(bm_dark, (tx, ty, gz + 0.74), (2.05, 1.18, 0.12))
-        add_box(bm_glow, (tx, ty, gz + 0.96), (0.26, 0.26, 0.32))
-        add_cylinder(bm_plaster, (tx - 0.50, ty, gz + 0.80), (tx - 0.50, ty, gz + 1.00), 0.15, 0.15, 8)
+        add_box(bm_glow, (tx, ty, gz + 0.965), (0.26, 0.26, 0.32))
+        add_cylinder(bm_plaster, (tx - 0.50, ty, gz + 0.805), (tx - 0.50, ty, gz + 1.005), 0.15, 0.15, 8)
         for bside in (-1.0, 1.0):
             add_box(bm_wood, (tx, ty + bside * 0.88, gz + 0.44), (1.85, 0.42, 0.08))
 
     # Back-right Kamidana wall shrine + katana rack + hanging lanterns
-    add_box(bm_dark, (5.2, 4.35, gz + 2.20), (1.10, 0.42, 1.00))
-    add_box(bm_gold, (5.2, 4.20, gz + 2.20), (0.55, 0.14, 0.62))
-    add_box(bm_dark, (5.2, 4.25, gz + 0.55), (1.10, 0.35, 1.10))
+    add_box(bm_dark, (5.2, 4.35, gz + 2.20), (1.10, 0.38, 1.00))
+    add_box(bm_gold, (5.2, 4.08, gz + 2.20), (0.55, 0.12, 0.62))
+    add_box(bm_dark, (5.2, 4.25, gz + 0.54), (1.10, 0.35, 1.12))
     for lx, ly in [(-2.2, -2.1), (-2.2, 1.2), (1.8, -1.8), (3.8, 1.8)]:
         add_detailed_hanging_lantern(bm_dark, bm_glow, (lx, ly, gz + 3.45), radius=0.18, height=0.42)
 
@@ -849,23 +850,38 @@ def build_live_interior_mansion_and_dojo(
     add_box(bm_plaster, (mx + 5.2, my - 1.8, gz + 0.48), (0.24, 0.24, 0.18))
     _add_floor_lantern(bm_dark, bm_glow, (mx + 6.6, my - 3.6, gz), h=0.78)
 
+    # Crimson interior colonnade pilasters & ceiling trim beams (ref 08)
+    for side in (-1.0, 1.0):
+        for py in (-5.58, -1.2, 2.2, 5.58):
+            add_box(bm_red, (mx + side * 7.98, my + py, gz + 2.02), (0.22, 0.22, 3.96))
+    for bx in (-4.8, 0.0, 4.8):
+        add_box(bm_red, (mx + bx, my, gz + 3.90), (0.20, 11.2, 0.24))
+    for by in (-3.6, 0.4, 4.2):
+        add_box(bm_red, (mx, my + by, gz + 3.90), (15.8, 0.20, 0.24))
+
     # 2. Connected West Dojo Wing (X[dx-3.7..dx+3.7], Y[dy-5.8..dy+5.8], Z=dz) (Dojo Props Sheet)
     _add_tatami_grid(bm_tatami, bm_wood, dx, dy - 0.3, dz, 3, 8, 1.8, 1.0, add_subfloor=False)
     add_box(bm_wood, (dx, dy + 4.5, dz + 0.22), (5.2, 1.9, 0.44))
     add_box(bm_dark, (dx, dy + 4.9, dz + 1.55), (1.8, 0.70, 1.9))
     add_box(bm_gold, (dx, dy + 4.52, dz + 1.85), (1.0, 0.08, 1.2))
-    # Ornate weapon racks along East/West walls
-    for sx in (dx - 3.35, dx + 3.35):
-        add_box(bm_dark, (sx, dy, dz + 0.95), (0.45, 4.6, 1.9))
-        for wy in (-1.6, -0.5, 0.6, 1.7):
-            add_cylinder(bm_wood, (sx, dy + wy, dz + 0.2), (sx, dy + wy, dz + 2.1), 0.04, 0.03, 6)
+    # Ornate weapon racks along West wall & solid North-East wall segment (East passage Y[6.8..9.6] kept 100% open!)
+    add_box(bm_dark, (dx - 3.35, dy, dz + 0.95), (0.45, 4.6, 1.9))
+    for wy in (-1.6, -0.5, 0.6, 1.7):
+        add_cylinder(bm_wood, (dx - 3.35, dy + wy, dz + 0.2), (dx - 3.35, dy + wy, dz + 2.1), 0.04, 0.03, 6)
+    add_box(bm_dark, (dx + 3.35, dy + 3.1, dz + 0.95), (0.45, 3.2, 1.9))
+    for wy in (2.0, 2.75, 3.5, 4.25):
+        add_cylinder(bm_wood, (dx + 3.35, dy + wy, dz + 0.2), (dx + 3.35, dy + wy, dz + 2.1), 0.04, 0.03, 6)
     # 2 Wing-Chun wooden training dummies + 2 straw archery targets on tripod stands
     for tx in (dx - 1.9, dx + 1.9):
         add_cylinder(bm_wood, (tx, dy + 2.2, dz), (tx, dy + 2.2, dz + 1.75), 0.17, 0.15, 8)
         add_box(bm_dark, (tx, dy + 2.2, dz + 1.25), (0.85, 0.12, 0.12))
         add_cylinder(bm_plaster, (tx, dy - 2.3, dz + 1.25), (tx, dy - 2.05, dz + 1.25), 0.52, 0.52, 10)
         add_box(bm_dark, (tx, dy - 2.2, dz + 0.62), (0.14, 0.45, 1.25))
-    for lx, ly, lz in [(mx - 3.2, my - 1.5, gz + 3.0), (mx + 3.2, my - 1.5, gz + 3.0), (dx, dy, dz + 2.65)]:
+    for lx, ly, lz in [
+        (mx - 3.2, my - 1.5, gz + 3.0), (mx + 3.2, my - 1.5, gz + 3.0),
+        (mx - 2.4, my + 2.8, gz + 3.0), (mx + 2.4, my + 2.8, gz + 3.0),
+        (dx, dy, dz + 2.85),
+    ]:
         add_detailed_hanging_lantern(bm_dark, bm_glow, (lx, ly, lz), radius=0.18, height=0.42)
 
     finish_bmesh(bm_wood, "LiveMansion_Wood", col, parent=parent, mat=mats["wood"])

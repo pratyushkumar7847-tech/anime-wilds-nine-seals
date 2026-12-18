@@ -26,6 +26,7 @@ uniform float u_vy = 0.0;
 uniform float u_speed_norm : hint_range(0.0, 1.6) = 0.0;
 uniform float u_gust : hint_range(0.0, 2.0) = 0.45;
 uniform float u_ripple_amp : hint_range(0.0, 0.08) = 0.036;
+uniform float u_ponytail_drape : hint_range(0.0, 1.0) = 0.0;
 
 void vertex() {
 	// Hero height is ~1.98m (feet Y=0.0, crown Y=1.98; -Z = front, +Z = back).
@@ -99,7 +100,20 @@ void vertex() {
 	vec3 ripple_lat = vec3(w_lat * 0.35, abs(w1) * 0.14, wave * 0.25) * (u_ripple_amp * 0.55 * (0.4 + 0.6 * speed_drive));
 	vec3 total_disp = (wind_offset + ripple_lat + trail_offset + tang_dir * spin_whip + radial_dir * (cent_flare + fall_bloom)) * flow_weight;
 
-	VERTEX += clamp(total_disp, vec3(-0.085), vec3(0.085));
+	// Natural downward-and-back gravity drape + soft breeze for high back ponytail (Ren / HeroSlot03)
+	float ponytail_t = clamp((VERTEX.z - 0.16) / 0.40, 0.0, 1.0);
+	float ponytail_mask = u_ponytail_drape
+		* smoothstep(0.15, 0.23, VERTEX.z)
+		* smoothstep(1.52, 1.65, y);
+	vec3 ponytail_gravity = vec3(0.0, -0.28 * ponytail_t * ponytail_t - 0.06 * ponytail_t, -0.10 * ponytail_t * ponytail_t);
+	vec3 ponytail_sway = (
+		u_wind_dir * (0.010 * (0.45 + 0.70 * speed_drive) * wave)
+		+ vec3(w_lat * 0.004, abs(w1) * 0.0015, wave * 0.003)
+		+ trail_offset * 0.45
+	) * ponytail_t;
+	vec3 ponytail_disp = clamp((ponytail_gravity + ponytail_sway) * ponytail_mask, vec3(-0.14, -0.38, -0.16), vec3(0.14, 0.08, 0.12));
+
+	VERTEX += clamp(total_disp, vec3(-0.085), vec3(0.085)) + ponytail_disp;
 }
 
 void fragment() {

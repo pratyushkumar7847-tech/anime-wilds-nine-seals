@@ -67,7 +67,7 @@ const HERO_CATALOG := [
 	{
 		"id": 1,
 		"slot": "02",
-		"name": "Kael",
+		"name": "Kira",
 		"subtitle": "Fusion",
 		"node_name": "HeroSlot02",
 		"model_path": "res://assets/characters/hero_slot02.glb",
