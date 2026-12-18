@@ -61,6 +61,7 @@ func _ready() -> void:
 	_spawn_buildings_doors_windows_and_zones()
 	_spawn_ai_companion_and_door_marker()
 	_spawn_mansion_royal_lift()
+	_spawn_jinzhou_atmosphere()
 
 
 func _spawn_ai_companion_and_door_marker() -> void:
@@ -892,3 +893,68 @@ func _spawn_mansion_royal_lift() -> void:
 	lift.name = "MansionRoyalLift"
 	mnode.add_child(lift)
 	lift.setup(player, Vector2(-89.25, -14.60))
+
+
+func _spawn_jinzhou_atmosphere() -> void:
+	# 1. Drifting pink Sakura Petals (follows player, 1 lightweight GPU draw call!)
+	if player != null and _sakura_petal_tex != null:
+		var petals := GPUParticles3D.new()
+		petals.name = "SakuraPetalsFX"
+		petals.amount = 65
+		petals.lifetime = 6.5
+		petals.preprocess = 2.0
+		petals.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var pm := ParticleProcessMaterial.new()
+		pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+		pm.emission_box_extents = Vector3(18.0, 8.0, 18.0)
+		pm.direction = Vector3(0.65, -0.45, 0.35)
+		pm.spread = 32.0
+		pm.initial_velocity_min = 0.7
+		pm.initial_velocity_max = 1.6
+		pm.gravity = Vector3(0.18, -0.35, 0.08)
+		pm.scale_min = 0.14
+		pm.scale_max = 0.28
+		petals.process_material = pm
+		var qm := QuadMesh.new()
+		qm.size = Vector2(0.28, 0.28)
+		var qmat := StandardMaterial3D.new()
+		qmat.albedo_texture = _sakura_petal_tex
+		qmat.albedo_color = Color(1.0, 0.80, 0.88, 0.92)
+		qmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		qmat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+		qmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		qmat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		qm.material = qmat
+		petals.draw_pass_1 = qm
+		petals.position = Vector3(0.0, 6.0, 0.0)
+		player.add_child(petals)
+
+	# 2. Soft dreamy Jinzhou mist puffs along waterfall & cliff bases
+	var mist_tex := load("res://assets/textures/zone01/tex_mist_puff.png") as Texture2D
+	if mist_tex != null:
+		var mist_mat := StandardMaterial3D.new()
+		mist_mat.albedo_texture = mist_tex
+		mist_mat.albedo_color = Color(0.84, 0.91, 0.97, 0.24)
+		mist_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mist_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+		mist_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mist_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		mist_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+		var mist_spots := [
+			[Vector3(-34.0, 4.5, -52.0), Vector2(36.0, 14.0)],
+			[Vector3(-14.0, 5.5, -62.0), Vector2(44.0, 16.0)],
+			[Vector3(18.0, 6.0, -58.0), Vector2(42.0, 15.0)],
+			[Vector3(-56.0, 7.0, -44.0), Vector2(38.0, 14.0)],
+		]
+		var idx := 0
+		for sp in mist_spots:
+			var mi := MeshInstance3D.new()
+			mi.name = "JinzhouMist_%02d" % idx
+			var mquad := QuadMesh.new()
+			mquad.size = sp[1]
+			mquad.material = mist_mat
+			mi.mesh = mquad
+			mi.position = sp[0]
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			add_child(mi)
+			idx += 1
