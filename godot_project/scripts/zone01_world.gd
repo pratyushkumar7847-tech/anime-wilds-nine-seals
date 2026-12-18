@@ -62,6 +62,7 @@ func _ready() -> void:
 	_spawn_ai_companion_and_door_marker()
 	_spawn_mansion_royal_lift()
 	_spawn_jinzhou_atmosphere()
+	_apply_wuwa_rocks()
 
 
 func _spawn_ai_companion_and_door_marker() -> void:
@@ -918,8 +919,18 @@ func _spawn_jinzhou_atmosphere() -> void:
 		var qm := QuadMesh.new()
 		qm.size = Vector2(0.28, 0.28)
 		var qmat := StandardMaterial3D.new()
-		qmat.albedo_texture = _sakura_petal_tex
-		qmat.albedo_color = Color(1.0, 0.80, 0.88, 0.92)
+		var grad := Gradient.new()
+		grad.offsets = PackedFloat32Array([0.0, 0.55, 1.0])
+		grad.colors = PackedColorArray([Color(1.0, 0.78, 0.88, 0.95), Color(1.0, 0.68, 0.82, 0.78), Color(1.0, 0.68, 0.82, 0.0)])
+		var ptex := GradientTexture2D.new()
+		ptex.gradient = grad
+		ptex.fill = GradientTexture2D.FILL_RADIAL
+		ptex.fill_from = Vector2(0.5, 0.5)
+		ptex.fill_to = Vector2(0.5, 0.0)
+		ptex.width = 32
+		ptex.height = 32
+		qmat.albedo_texture = ptex
+		qmat.albedo_color = Color(1.0, 0.92, 0.96, 1.0)
 		qmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		qmat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
 		qmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -958,3 +969,152 @@ func _spawn_jinzhou_atmosphere() -> void:
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			add_child(mi)
 			idx += 1
+
+
+func _load_wuwa_mesh(res_path: String) -> Array:
+	if not ResourceLoader.exists(res_path):
+		return []
+	var sc := load(res_path) as PackedScene
+	if sc == null:
+		return []
+	var inst := sc.instantiate()
+	var found := inst.find_children("*", "MeshInstance3D", true, false)
+	var out_mesh: Mesh = null
+	var out_mat: Material = null
+	for n in found:
+		var m := n as MeshInstance3D
+		if m != null and m.mesh != null:
+			out_mesh = m.mesh
+			out_mat = m.get_active_material(0)
+			break
+	inst.queue_free()
+	if out_mesh == null:
+		return []
+	return [out_mesh, out_mat]
+
+
+func _fit_wuwa_xform(target_aabb: AABB, src_aabb: AABB, yaw_deg: float) -> Transform3D:
+	var sx: float = target_aabb.size.x / maxf(src_aabb.size.x, 0.001)
+	var sy: float = target_aabb.size.y / maxf(src_aabb.size.y, 0.001)
+	var sz: float = target_aabb.size.z / maxf(src_aabb.size.z, 0.001)
+	var scale_v := Vector3(sx, sy, sz)
+	var basis := Basis.from_euler(Vector3(0.0, deg_to_rad(yaw_deg), 0.0)).scaled(scale_v)
+	var center := target_aabb.get_center()
+	var src_center := src_aabb.get_center()
+	var origin := Vector3(
+		center.x - (basis * src_center).x,
+		target_aabb.position.y - (basis * src_aabb.position).y,
+		center.z - (basis * src_center).z
+	)
+	return Transform3D(basis, origin)
+
+
+func _apply_wuwa_rocks() -> void:
+	var keys := {
+		"outcrop": "res://assets/stylized_nature/wuwa_rock_outcrop.glb",
+		"wall": "res://assets/stylized_nature/wuwa_cliff_wall.glb",
+		"bluff": "res://assets/stylized_nature/wuwa_cliff_bluff.glb",
+		"waterfall": "res://assets/stylized_nature/wuwa_waterfall_cliff.glb",
+		"twin": "res://assets/stylized_nature/wuwa_karst_twin.glb",
+		"peak": "res://assets/stylized_nature/wuwa_mountain_peak.glb",
+		"spire": "res://assets/stylized_nature/wuwa_karst_spire.glb",
+	}
+	var lib: Dictionary = {}
+	for k in keys:
+		var res := _load_wuwa_mesh(keys[k])
+		if res.size() == 2:
+			var m := res[0] as Mesh
+			lib[k] = {"mesh": m, "mat": res[1], "aabb": m.get_aabb()}
+	if lib.is_empty():
+		return
+
+	var root := Node3D.new()
+	root.name = "WuWaRocksRoot"
+	add_child(root)
+
+	var placed := 0
+	var wf_aabb := AABB()
+	var has_wf := false
+
+	# Helper closure via local Array of dicts
+	var targets: Array = []
+	for n in find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		if mi == null or mi.mesh == null or not mi.visible:
+			continue
+		var nm := mi.name.to_lower()
+		if "waterfall_ref" in nm:
+			var ga := mi.global_transform * mi.mesh.get_aabb()
+			wf_aabb = ga if not has_wf else wf_aabb.merge(ga)
+			has_wf = true
+			continue
+		if "cliff_massif" in nm or "small_boulder" in nm or "distant" in nm:
+			targets.append({"node": mi, "nm": nm, "xform": mi.global_transform, "aabb": mi.mesh.get_aabb()})
+
+	for n in find_children("*", "MultiMeshInstance3D", true, false):
+		var mmi := n as MultiMeshInstance3D
+		if mmi == null or mmi.multimesh == null or mmi.multimesh.mesh == null:
+			continue
+		var nm := mmi.name.to_lower()
+		if "cliff_massif" in nm or "small_boulder" in nm or "distant" in nm:
+			var maabb := mmi.multimesh.mesh.get_aabb()
+			for i in range(mmi.multimesh.instance_count):
+				var ix := mmi.global_transform * mmi.multimesh.get_instance_transform(i)
+				targets.append({"node": null, "nm": nm, "xform": ix, "aabb": maabb})
+			mmi.visible = false
+
+	for t in targets:
+		var nm: String = t["nm"]
+		var node_mi = t["node"]
+		if node_mi != null:
+			node_mi.visible = false
+		var gaabb: AABB = t["xform"] * t["aabb"]
+		var h: float = gaabb.size.y
+		var w: float = gaabb.size.x
+		var d: float = gaabb.size.z
+		var max_wd: float = maxf(w, d)
+		var min_wd: float = maxf(minf(w, d), 0.1)
+
+		var pick := "bluff"
+		if "small_boulder" in nm:
+			pick = "outcrop"
+		elif "distant" in nm:
+			pick = "peak"
+		elif h / maxf(max_wd, 0.1) > 1.25:
+			pick = "spire"
+		elif h / maxf(max_wd, 0.1) > 0.90:
+			pick = "twin"
+		elif max_wd / min_wd > 1.35:
+			pick = "wall"
+		else:
+			pick = "bluff"
+		if not lib.has(pick):
+			continue
+
+		var entry: Dictionary = lib[pick]
+		var wi := MeshInstance3D.new()
+		wi.mesh = entry["mesh"]
+		if entry["mat"] != null:
+			wi.material_override = entry["mat"]
+		wi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var yaw: float = float((placed * 73) % 360)
+		if pick == "wall":
+			yaw = 0.0 if w >= d else 90.0
+		wi.global_transform = _fit_wuwa_xform(gaabb, entry["aabb"], yaw)
+		root.add_child(wi)
+		placed += 1
+
+	if has_wf and lib.has("waterfall"):
+		var wf_entry: Dictionary = lib["waterfall"]
+		var wfi := MeshInstance3D.new()
+		wfi.name = "WuWaWaterfallCliff"
+		wfi.mesh = wf_entry["mesh"]
+		if wf_entry["mat"] != null:
+			wfi.material_override = wf_entry["mat"]
+		wfi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var padded := wf_aabb.grow(6.0)
+		padded.position.y = -0.8
+		padded.size.y = wf_aabb.size.y + 4.5
+		wfi.global_transform = _fit_wuwa_xform(padded, wf_entry["aabb"], 0.0)
+		root.add_child(wfi)
+	print("WuWaRocks applied: ", placed, " instances, waterfall=", has_wf)
