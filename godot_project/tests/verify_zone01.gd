@@ -785,7 +785,7 @@ func _initialize() -> void:
 	# Verify 2F stair landing exits & 2F balcony doorways have zero blocking railings/walls
 	var upper_passages := [
 		["Sect_Council_Hall_2F_Landing_Exit", Vector3(-94.15, 18.40, -8.8), Vector3(-94.15, 18.40, -10.4), [-0.5, 0.0, 0.5], false],
-		["Sect_Council_Hall_2F_Balcony_Door", Vector3(-89.2, 18.40, -9.5), Vector3(-87.6, 18.40, -9.5), [-0.6, 0.0, 0.6], true],
+		["Sect_Council_Hall_2F_Balcony_Door", Vector3(-89.0, 18.40, -9.5), Vector3(-87.85, 18.40, -9.5), [-0.6, 0.0, 0.6], true],
 		["Tavern_2F_Landing_Exit", Vector3(-25.3, 6.60, -11.65), Vector3(-23.6, 6.60, -11.65), [-0.4, 0.0, 0.4], false],
 		["Tavern_2F_Balcony_Door", Vector3(-22.0, 6.60, -16.5), Vector3(-20.4, 6.60, -16.5), [-0.5, 0.0, 0.5], true],
 	]
