@@ -301,6 +301,17 @@ func get_secondary_bone_count() -> int:
 	return total
 
 
+static func make_outline_material(width: float = 0.0030) -> ShaderMaterial:
+	var sh := load("res://shaders/hero_outline.gdshader") as Shader
+	if sh == null:
+		return null
+	var om := ShaderMaterial.new()
+	om.shader = sh
+	om.set_shader_parameter("outline_color", Color(0.141, 0.110, 0.157, 1.0)) # #241C28
+	om.set_shader_parameter("outline_width", clampf(width, 0.0025, 0.004))
+	return om
+
+
 static func attach_to_hero(hero_root: Node3D, track_node: Node3D, cloth_shader: Shader, ripple_amp: float = 0.036) -> Skeleton3D:
 	var ponytail_drape := 1.0 if (hero_root != null and (hero_root.get_node_or_null("HeroSlot03") != null or hero_root.find_child("HeroSlot03", true, false) != null)) else 0.0
 	var mats: Array[ShaderMaterial] = []
@@ -316,6 +327,8 @@ static func attach_to_hero(hero_root: Node3D, track_node: Node3D, cloth_shader: 
 					var existing_sm := src_mat as ShaderMaterial
 					existing_sm.set_shader_parameter("u_ripple_amp", ripple_amp)
 					existing_sm.set_shader_parameter("u_ponytail_drape", ponytail_drape)
+					if existing_sm.next_pass == null:
+						existing_sm.next_pass = make_outline_material()
 					mats.append(existing_sm)
 				elif src_mat is BaseMaterial3D:
 					var bmat := src_mat as BaseMaterial3D
@@ -336,6 +349,7 @@ static func attach_to_hero(hero_root: Node3D, track_node: Node3D, cloth_shader: 
 					smat.set_shader_parameter("has_orm_tex", has_orm)
 					if has_orm:
 						smat.set_shader_parameter("orm_tex", bmat.roughness_texture)
+					smat.next_pass = make_outline_material()
 					mi.set_surface_override_material(s_idx, smat)
 					mats.append(smat)
 

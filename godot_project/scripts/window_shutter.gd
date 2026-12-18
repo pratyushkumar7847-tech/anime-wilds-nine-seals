@@ -34,6 +34,10 @@ func _get_shared_mat(key: String, tex: Texture2D, rough: float = 0.80, emit_stre
 	mat.albedo_texture = tex
 	mat.roughness = rough
 	mat.metallic = 0.0
+	# Shoji/wood shutters are always opaque double-sided panels (never see-through)
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
+	mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_OPAQUE_ONLY
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	if emit_strength > 0.0:
 		mat.emission_enabled = true
 		mat.emission = Color(0.96, 0.88, 0.72)

@@ -22,17 +22,25 @@ radiance_size = 2
 background_mode = 2
 sky = SubResource("Sky_day")
 ambient_light_source = 3
-ambient_light_sky_contribution = 0.44
+ambient_light_color = Color(0.38, 0.42, 0.72, 1)
+ambient_light_energy = 0.55
+ambient_light_sky_contribution = 0.34
 tonemap_mode = 3
-tonemap_exposure = 1.00
-glow_enabled = false
+tonemap_exposure = 1.02
+glow_enabled = true
+glow_intensity = 0.28
+glow_strength = 0.82
+glow_bloom = 0.06
+glow_hdr_threshold = 1.15
+glow_blend_mode = 1
 fog_enabled = true
-fog_light_color = Color(0.72, 0.86, 0.98, 1)
-fog_density = 0.0005
+fog_light_color = Color(0.66, 0.72, 0.88, 1)
+fog_density = 0.0012
 fog_sky_affect = 0.0
 adjustment_enabled = true
-adjustment_saturation = 1.08
-adjustment_contrast = 1.07
+adjustment_brightness = 1.0
+adjustment_contrast = 1.04
+adjustment_saturation = 1.12
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_player"]
 radius = 0.4
@@ -106,8 +114,8 @@ environment = SubResource("Environment_day")
 
 [node name="SunLight" type="DirectionalLight3D" parent="."]
 transform = Transform3D(0.766044, -0.492404, 0.413176, 0, 0.642788, 0.766044, -0.642788, -0.586824, 0.492404, 0, 40, 0)
-light_color = Color(1, 0.94, 0.84, 1)
-light_energy = 1.65
+light_color = Color(1, 0.87, 0.68, 1)
+light_energy = 1.85
 shadow_enabled = true
 directional_shadow_mode = 1
 directional_shadow_blend_splits = false

@@ -139,19 +139,22 @@ void fragment() {
 }
 
 void light() {
-	// Crisp yet soft anime cel-friendly diffuse wrap (prevents harsh face clipping).
+	// Lightweight anime cel: crisp soft-stepped diffuse terminator + gentle wrap so faces stay clean.
 	float ndotl = dot(NORMAL, LIGHT);
-	float soft_wrap = smoothstep(-0.22, cel_softness, ndotl);
+	float lit = smoothstep(-0.18, max(0.16, cel_softness), ndotl);
+	float cel_band = mix(lit, smoothstep(0.16, 0.44, ndotl), 0.42);
+	cel_band = mix(cel_band, lit, 0.38);
 	float direct = max(ndotl, 0.0);
-	float cel_diffuse = mix(direct, soft_wrap * 0.90, 0.56);
+	float cel_diffuse = clamp(cel_band * 0.94 + direct * 0.10, 0.0, 1.0);
 
 	DIFFUSE_LIGHT += (LIGHT_COLOR / PI) * cel_diffuse * ATTENUATION;
 
-	// Subtle controlled specular + delicate rim sheen on hair/kimono folds
+	// Delicate satin highlight + soft fresnel rim sheen on hair/kimono folds.
 	vec3 h = normalize(LIGHT + VIEW);
 	float ndoth = max(dot(NORMAL, h), 0.0);
-	float spec_pow = mix(48.0, 10.0, ROUGHNESS);
-	float spec = pow(ndoth, spec_pow) * (1.0 - ROUGHNESS * 0.75) * 0.14;
-	float fresnel = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.2);
-	SPECULAR_LIGHT += ((LIGHT_COLOR / PI) * spec + rim_tint * fresnel * rim_strength * max(0.20, direct)) * ATTENUATION;
+	float spec_pow = mix(56.0, 12.0, ROUGHNESS);
+	float spec = pow(ndoth, spec_pow) * (1.0 - ROUGHNESS * 0.72) * 0.12;
+	float fresnel = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
+	float rim_soft = smoothstep(0.20, 0.95, lit) * 0.65 + 0.35;
+	SPECULAR_LIGHT += ((LIGHT_COLOR / PI) * spec + rim_tint * fresnel * rim_strength * rim_soft * max(0.18, direct * 0.75 + 0.25)) * ATTENUATION;
 }

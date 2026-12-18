@@ -873,26 +873,36 @@ func _initialize() -> void:
 							return
 	print("[INTERIOR MATERIALS OK] Tavern, Sect_Council_Hall & Village Houses solid opaque double-sided verified")
 
-	# 6. Verify AI Companion sleeping on Hero_Home 2F bedroom futon, UI, gating & immersion
-	var hero_home_interior: Node3D = scene_inst.call("get_interior_root", "Hero_Home")
+	# 6. Verify AI Companion sleeping on Village_House_14 2F bedroom futon, UI, gating & immersion
+	var comp_interior: Node3D = scene_inst.call("get_interior_root", "Village_House_14")
 	var companion_script := load("res://scripts/ai_companion.gd") as Script
 	var companion: Node3D = null
-	if hero_home_interior != null and companion_script != null:
-		for node in hero_home_interior.find_children("*", "Node3D", true, false):
+	if comp_interior != null and companion_script != null:
+		for node in comp_interior.find_children("*", "Node3D", true, false):
 			if node.get_script() == companion_script:
 				companion = node as Node3D
 				break
 	if companion == null:
-		push_error("Hero_Home interior missing AiCompanion node (must spawn indoors on 2F)")
+		push_error("Village_House_14 interior missing AiCompanion node (must spawn indoors on 2F)")
 		quit(1)
 		return
-	if not hero_home_interior.is_ancestor_of(companion):
-		push_error("AiCompanion must live under Hero_Home interior root, not outdoors")
+	if not comp_interior.is_ancestor_of(companion):
+		push_error("AiCompanion must live under Village_House_14 interior root, not outdoors")
 		quit(1)
 		return
 	var comp_pos: Vector3 = companion.global_position
-	if comp_pos.y < 4.8 or Vector2(comp_pos.x + 24.8, comp_pos.z - 10.5).length() > 4.5:
-		push_error("AiCompanion not on Hero_Home 2F futon: pos=" + str(comp_pos))
+	# Parent house transform: pos (32.5, 10.5, -72.5), yaw -15 deg, scale 0.90; futon local (-2.02, 3.62, -0.35).
+	if comp_pos.y < 13.2 or Vector2(comp_pos.x - 30.83, comp_pos.z + 73.27).length() > 1.5:
+		push_error("AiCompanion not on Village_House_14 2F futon: pos=" + str(comp_pos))
+		quit(1)
+		return
+	if comp_interior.visible:
+		push_error("Village_House_14 interior should start culled/hidden until approached or entered")
+		quit(1)
+		return
+	var comp_marker := scene_inst.find_child("CompanionDoorMarker", true, false) as Node3D
+	if comp_marker == null:
+		push_error("CompanionDoorMarker missing outside Village_House_14 front door")
 		quit(1)
 		return
 	var comp_anim := companion.call("get_animation_player") as AnimationPlayer
@@ -909,7 +919,7 @@ func _initialize() -> void:
 		push_error("AiCompanion must start asleep in Sleep loop (state=%s anim=%s)" % [str(companion.call("get_state_name")), comp_anim.current_animation])
 		quit(1)
 		return
-	for ui_name in ["TalkButton", "ChatBar", "LatestReplyLabel", "PersonaBadge", "InputField", "SendButton", "MuteButton", "MicButton"]:
+	for ui_name in ["TalkButton", "ChatBar", "LatestReplyLabel", "PersonaBadge", "InputField", "SendButton", "MuteButton", "MicButton", "DistanceTag"]:
 		if companion.find_child(ui_name, true, false) == null:
 			push_error("AiCompanion UI missing node: " + ui_name)
 			quit(1)
@@ -931,7 +941,7 @@ func _initialize() -> void:
 		return
 	companion.call("set_persona", "soft")
 	if not bool(companion.call("has_valid_api_key")):
-		scene_inst.call("set_building_inside_state", "Hero_Home", true)
+		scene_inst.call("set_building_inside_state", "Village_House_14", true)
 		player.global_position = comp_pos + Vector3(0.0, -0.25, 0.9)
 		await physics_frame
 		await process_frame
@@ -952,10 +962,16 @@ func _initialize() -> void:
 			push_error("AiCompanion woke without a configured API key")
 			quit(1)
 			return
-		scene_inst.call("set_building_inside_state", "Hero_Home", false)
+		scene_inst.call("set_building_inside_state", "Village_House_14", false)
+		await process_frame
+		await process_frame
+		if comp_interior.visible:
+			push_error("Village_House_14 interior stayed visible after exit")
+			quit(1)
+			return
 		player.global_position = start_pos
 		await physics_frame
-	print("[AI COMPANION OK] loc=Hero_Home_2F_Futon pos=", comp_pos, " anims=5 start=Sleep UI=8 dual_persona=ok")
+	print("[AI COMPANION OK] loc=Village_House_14_2F_Futon pos=", comp_pos, " anims=5 start=Sleep UI=9 dual_persona=ok")
 
 	print("[ALL CHECKS PASSED]")
 	quit(0)

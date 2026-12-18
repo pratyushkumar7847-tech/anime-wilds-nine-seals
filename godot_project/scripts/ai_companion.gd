@@ -11,6 +11,7 @@ const MAX_MEMORY := 80
 const RECENT_CONTEXT_COUNT := 6
 const DEEP_RECALL_COUNT := 3
 const TALK_RADIUS := 2.6
+const TAG_RADIUS := 14.0
 const PERSONA_SOFT := "soft"
 const PERSONA_SHARP := "sharp"
 const WAKE_HINT := "Connect an API key in Settings to wake her"
@@ -57,6 +58,7 @@ var _send_btn: Button = null
 var _mute_btn: Button = null
 var _mic_btn: Button = null
 var _hint_label: Label = null
+var _distance_tag: Label = null
 
 var _chat_open: bool = false
 var _wake_started: bool = false
@@ -149,6 +151,17 @@ func _process(_delta: float) -> void:
 		var bar_vis := _chat_open and state == State.AWAKE
 		if _chat_bar.visible != bar_vis:
 			_chat_bar.visible = bar_vis
+	if _distance_tag != null:
+		var show_tag := false
+		var tag_txt := ""
+		if is_visible_in_tree() and player != null and is_instance_valid(player):
+			var d := player.global_position.distance_to(global_position)
+			if d <= TAG_RADIUS:
+				show_tag = true
+				tag_txt = "AiCompanion  %.1fm" % d
+		_distance_tag.visible = show_tag
+		if show_tag:
+			_distance_tag.text = tag_txt
 
 
 func is_player_near(radius: float = TALK_RADIUS) -> bool:
@@ -339,6 +352,28 @@ func _build_ui() -> void:
 	_hint_label.offset_right = -24.0
 	_hint_label.offset_bottom = -124.0
 	_ui_root.add_child(_hint_label)
+
+	_distance_tag = Label.new()
+	_distance_tag.name = "DistanceTag"
+	_distance_tag.text = ""
+	_distance_tag.visible = false
+	_distance_tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_distance_tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_distance_tag.add_theme_font_size_override("font_size", 11)
+	_distance_tag.add_theme_color_override("font_color", Color(1.0, 0.86, 0.56, 0.92))
+	_distance_tag.add_theme_color_override("font_shadow_color", Color(0.02, 0.04, 0.09, 0.85))
+	_distance_tag.add_theme_constant_override("shadow_offset_x", 1)
+	_distance_tag.add_theme_constant_override("shadow_offset_y", 1)
+	_distance_tag.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	_distance_tag.anchor_left = 1.0
+	_distance_tag.anchor_top = 1.0
+	_distance_tag.anchor_right = 1.0
+	_distance_tag.anchor_bottom = 1.0
+	_distance_tag.offset_left = -152.0
+	_distance_tag.offset_top = -300.0
+	_distance_tag.offset_right = -18.0
+	_distance_tag.offset_bottom = -278.0
+	_ui_root.add_child(_distance_tag)
 
 	_chat_bar = PanelContainer.new()
 	_chat_bar.name = "ChatBar"

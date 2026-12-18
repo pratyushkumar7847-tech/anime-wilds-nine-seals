@@ -7,6 +7,10 @@ extends Node3D
 @onready var world_env: WorldEnvironment = $WorldEnvironment
 
 const WINDOW_PROXIMITY_MAX_DIST := 2.2
+const INTERIOR_VISIBLE_MAX_DIST := 22.0
+const COMPANION_BUILDING_ID := "Village_House_14"
+const COMPANION_FUTON_LOCAL := Vector3(-2.02, 3.62, -0.35)
+const COMPANION_DOOR_MARKER_COLOR := Color(1.0, 0.80, 0.40, 1.0)
 
 var _ext_doors: Array[DoorPortal] = []
 var _building_doors: Dictionary = {}
@@ -43,25 +47,132 @@ func _ready() -> void:
 	hud.lobby_pressed.connect(_on_hud_lobby_pressed)
 	_prepare_exterior_collisions_and_shaders()
 	_spawn_buildings_doors_windows_and_zones()
-	_spawn_ai_companion_in_hero_home()
+	_spawn_ai_companion_and_door_marker()
 
 
-func _spawn_ai_companion_in_hero_home() -> void:
-	var inode := _interior_roots.get("Hero_Home", null) as Node3D
-	if inode == null:
+func _spawn_ai_companion_and_door_marker() -> void:
+	var inode := _interior_roots.get(COMPANION_BUILDING_ID, null) as Node3D
+	if inode != null:
+		var comp := AiCompanion.new()
+		comp.name = "AiCompanion"
+		inode.add_child(comp)
+		# 2F bedroom futon inside Interior_Village_House_14 (house-local Godot coords: x, floor+0.17, -blender_y).
+		comp.position = COMPANION_FUTON_LOCAL
+		comp.rotation_degrees.y = -90.0
+		comp.setup_player(player)
+		comp.add_to_group("ai_companion")
+		if not inode.visibility_changed.is_connected(comp.on_interior_visibility_changed):
+			inode.visibility_changed.connect(comp.on_interior_visibility_changed)
+		comp.on_interior_visibility_changed()
+	_spawn_companion_door_marker()
+
+
+func _spawn_companion_door_marker() -> void:
+	var door := _building_doors.get(COMPANION_BUILDING_ID, null) as DoorPortal
+	if door == null:
 		return
-	var comp := AiCompanion.new()
-	comp.name = "AiCompanion"
-	inode.add_child(comp)
-	# 2F bedroom futon in Hero_Home / Village_House_01 (local coords inside the interior root).
-	comp.position = Vector3(-2.02, 3.62, -0.35)
-	comp.rotation_degrees.y = -90.0
-	comp.setup_player(player)
-	inode.visibility_changed.connect(comp.on_interior_visibility_changed)
+	var marker := Node3D.new()
+	marker.name = "CompanionDoorMarker"
+	marker.add_to_group("companion_door_marker")
+	marker.set_meta("building_id", COMPANION_BUILDING_ID)
+	exterior_root.add_child(marker)
+	var db := door.global_transform.basis
+	var tangent := db.x.normalized()
+	var outward := db.z.normalized()
+	marker.global_position = (
+		door.global_position
+		+ tangent * (door.door_width * 0.5 + 0.34)
+		+ outward * 0.22
+		+ Vector3(0.0, door.door_height * 0.72, 0.0)
+	)
+	var mm := StandardMaterial3D.new()
+	mm.resource_name = "CompanionDoorMarker_Gold"
+	mm.albedo_color = COMPANION_DOOR_MARKER_COLOR
+	mm.roughness = 0.34
+	mm.metallic = 0.25
+	mm.emission_enabled = true
+	mm.emission = Color(1.0, 0.66, 0.26, 1.0)
+	mm.emission_energy_multiplier = 2.2
+	mm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var core := MeshInstance3D.new()
+	core.name = "WarmGoldOrb"
+	var sm := SphereMesh.new()
+	sm.radius = 0.065
+	sm.height = 0.18
+	sm.radial_segments = 12
+	sm.rings = 6
+	core.mesh = sm
+	core.material_override = mm
+	core.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	core.visibility_range_end = 32.0
+	core.visibility_range_end_margin = 3.0
+	marker.add_child(core)
+	var halo := MeshInstance3D.new()
+	halo.name = "WarmGoldHalo"
+	var hm := TorusMesh.new()
+	hm.inner_radius = 0.095
+	hm.outer_radius = 0.125
+	hm.rings = 16
+	hm.ring_segments = 6
+	halo.mesh = hm
+	var hmat := mm.duplicate() as StandardMaterial3D
+	hmat.resource_name = "CompanionDoorMarker_Halo"
+	hmat.albedo_color = Color(1.0, 0.86, 0.54, 0.88)
+	hmat.emission_energy_multiplier = 1.5
+	halo.material_override = hmat
+	halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	halo.visibility_range_end = 32.0
+	halo.visibility_range_end_margin = 3.0
+	halo.rotation_degrees = Vector3(90.0, 0.0, 0.0)
+	marker.add_child(halo)
 
 
 func _process(_delta: float) -> void:
 	_update_window_proximity()
+	_cull_far_interiors()
+
+
+func _cull_far_interiors() -> void:
+	if player == null:
+		return
+	for bid in _interior_roots:
+		var inode := _interior_roots[bid] as Node3D
+		if inode == null or not inode.visible:
+			continue
+		if int(_inside_counts.get(bid, 0)) > 0:
+			continue
+		if player.global_position.distance_to(inode.global_position) > INTERIOR_VISIBLE_MAX_DIST:
+			_door_near[bid] = false
+			_sync_building_state(str(bid))
+
+
+func _get_warm_lantern_mat() -> StandardMaterial3D:
+	if _interior_mat_cache.has("warm_lantern"):
+		return _interior_mat_cache["warm_lantern"] as StandardMaterial3D
+	var lmat := StandardMaterial3D.new()
+	lmat.resource_name = "WarmAmberLanternGlow"
+	lmat.albedo_color = Color(1.0, 0.72, 0.36, 1.0)
+	lmat.roughness = 0.58
+	lmat.metallic = 0.0
+	lmat.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
+	lmat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_OPAQUE_ONLY
+	lmat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	lmat.emission_enabled = true
+	lmat.emission = Color(1.0, 0.56, 0.22, 1.0)
+	lmat.emission_energy_multiplier = 2.0
+	lmat.set_meta("lantern_tint", Color(1.0, 0.56, 0.22, 1.0))
+	lmat.set_meta("short_radius_glow", true)
+	_interior_mat_cache["warm_lantern"] = lmat
+	return lmat
+
+
+func _apply_warm_lantern_override(mi: MeshInstance3D) -> void:
+	if mi.mesh == null:
+		return
+	for s_idx in range(mi.mesh.get_surface_count()):
+		var sm := mi.get_active_material(s_idx) as BaseMaterial3D
+		if sm != null and "lantern_glow" in sm.resource_name.to_lower():
+			mi.set_surface_override_material(s_idx, _get_warm_lantern_mat())
 
 
 func _enhance_solid_material(mi: MeshInstance3D, bounce_energy: float, double_sided: bool = true) -> void:
@@ -73,9 +184,12 @@ func _enhance_solid_material(mi: MeshInstance3D, bounce_energy: float, double_si
 			continue
 		var bmat := src_mat as BaseMaterial3D
 		var rname := bmat.resource_name.to_lower()
-		if "lantern_glow" in rname or "seal_rune" in rname or "water" in rname or "leaf" in rname or "bush" in rname:
+		if "lantern_glow" in rname:
+			mi.set_surface_override_material(s_idx, _get_warm_lantern_mat())
 			continue
-		var ckey := "%d_%.2f_%d" % [bmat.get_rid().get_id(), bounce_energy, int(double_sided)]
+		if "seal_rune" in rname or "water" in rname or "leaf" in rname or "bush" in rname:
+			continue
+		var ckey := "%d_%.3f_%d" % [bmat.get_rid().get_id(), bounce_energy, int(double_sided)]
 		var out_mat: StandardMaterial3D
 		if _interior_mat_cache.has(ckey):
 			out_mat = _interior_mat_cache[ckey] as StandardMaterial3D
@@ -90,10 +204,11 @@ func _enhance_solid_material(mi: MeshInstance3D, bounce_energy: float, double_si
 				out_mat.emission_operator = BaseMaterial3D.EMISSION_OP_ADD
 				if out_mat.albedo_texture != null:
 					out_mat.emission_texture = out_mat.albedo_texture
-					out_mat.emission = Color(1.0, 0.96, 0.88)
+					out_mat.emission = Color(1.0, 0.92, 0.80)
 				else:
-					out_mat.emission = out_mat.albedo_color * Color(1.0, 0.96, 0.88)
+					out_mat.emission = out_mat.albedo_color * Color(1.0, 0.92, 0.80)
 				out_mat.emission_energy_multiplier = bounce_energy
+			out_mat.set_meta("bounce_energy", bounce_energy)
 			_interior_mat_cache[ckey] = out_mat
 		mi.set_surface_override_material(s_idx, out_mat)
 
@@ -186,12 +301,25 @@ func _get_foliage_shader_mat(mi: MeshInstance3D, is_sakura: bool) -> ShaderMater
 		fmat.set_shader_parameter("highlight_col", Color(0.985, 0.785, 0.870))
 		fmat.set_shader_parameter("shadow_col", Color(0.765, 0.455, 0.625))
 		fmat.set_shader_parameter("rim_strength", 0.18)
+		fmat.set_shader_parameter("saturation", 1.0)
+		fmat.set_shader_parameter("tint_strength", 0.0)
 	else:
-		fmat.set_shader_parameter("highlight_col", Color(0.510, 0.740, 0.275))
-		fmat.set_shader_parameter("shadow_col", Color(0.185, 0.380, 0.225))
-		fmat.set_shader_parameter("rim_strength", 0.14)
+		fmat.set_shader_parameter("highlight_col", Color(0.545, 0.775, 0.315))
+		fmat.set_shader_parameter("shadow_col", Color(0.175, 0.385, 0.275))
+		fmat.set_shader_parameter("rim_strength", 0.16)
+		fmat.set_shader_parameter("saturation", 1.12)
+		fmat.set_shader_parameter("tint_strength", 0.22)
+		fmat.set_shader_parameter("tint_top", Color(0.74, 0.86, 0.46))
+		fmat.set_shader_parameter("tint_bottom", Color(0.42, 0.58, 0.50))
 	_foliage_mat_cache[cache_key] = fmat
 	return fmat
+
+
+func _small_prop_visibility_range(nm: String) -> float:
+	for token in ["planter", "_brass", "lantern", "small_prop", "street_stall", "street_prop", "jar", "barrel", "crate", "basket", "sign", "stylized_bush", "_bush"]:
+		if token in nm:
+			return 30.0
+	return -1.0
 
 
 func _prepare_exterior_collisions_and_shaders() -> void:
@@ -267,6 +395,13 @@ func _prepare_exterior_collisions_and_shaders() -> void:
 					sb.add_to_group("stair_colliders")
 			continue
 
+		# Mobile FPS: cull small decorative props / lanterns / bushes beyond ~30 m
+		var prop_vr := _small_prop_visibility_range(nm)
+		if prop_vr > 0.0:
+			mi.visibility_range_end = prop_vr
+			mi.visibility_range_end_margin = 3.0
+			mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
+
 		# Keep interior meshes inside their Interior_* root for culling; disable shadows on all interior meshes
 		if _is_inside_interior(mi, ext_model):
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -275,12 +410,25 @@ func _prepare_exterior_collisions_and_shaders() -> void:
 				mi.create_trimesh_collision()
 			continue
 
-		if nm.begins_with("tavern_") or nm.begins_with("mansion_") or nm.begins_with("village_house_") or nm.begins_with("shrine_"):
+		if nm.begins_with("village_house_"):
+			# Rich dark cedar + warm cream plaster (dial back white bounce washout from 0.14 -> 0.045)
+			_enhance_solid_material(mi, 0.045, true)
+			if mi.material_override == null and mi.mesh != null and mi.mesh.get_surface_count() == 1:
+				var ov_v := mi.get_surface_override_material(0)
+				if ov_v != null:
+					mi.material_override = ov_v
+		elif nm.begins_with("tavern_") or nm.begins_with("mansion_") or nm.begins_with("shrine_"):
 			_enhance_solid_material(mi, 0.14, true)
 			if mi.material_override == null and mi.mesh != null and mi.mesh.get_surface_count() == 1:
 				var ov := mi.get_surface_override_material(0)
 				if ov != null:
 					mi.material_override = ov
+		elif "lantern" in nm:
+			_apply_warm_lantern_override(mi)
+			if mi.material_override == null and mi.mesh != null and mi.mesh.get_surface_count() == 1:
+				var ov_l := mi.get_surface_override_material(0)
+				if ov_l != null:
+					mi.material_override = ov_l
 
 		# Assign live shaders & Android-friendly shadow settings
 		if "water_ref" in nm:
@@ -364,6 +512,9 @@ func _prepare_exterior_collisions_and_shaders() -> void:
 		mmi.multimesh = mm
 		mmi.material_override = sample_mi.material_override
 		mmi.cast_shadow = sample_mi.cast_shadow
+		mmi.visibility_range_end = sample_mi.visibility_range_end
+		mmi.visibility_range_end_margin = sample_mi.visibility_range_end_margin
+		mmi.visibility_range_fade_mode = sample_mi.visibility_range_fade_mode
 
 		var shared_shape: ConcavePolygonShape3D = null
 		for i in range(items.size()):
@@ -579,12 +730,18 @@ func _refresh_hud_window_button() -> void:
 func _sync_building_state(bid: String) -> void:
 	var near_door: bool = bool(_door_near.get(bid, false))
 	var is_inside: bool = int(_inside_counts.get(bid, 0)) > 0
-	var show_interior: bool = near_door or is_inside
-
 	var inode := _interior_roots.get(bid, null) as Node3D
+	var show_interior: bool = near_door or is_inside
+	if show_interior and not is_inside and inode != null and player != null:
+		if player.global_position.distance_to(inode.global_position) > INTERIOR_VISIBLE_MAX_DIST:
+			show_interior = false
+
 	if inode != null:
 		inode.visible = show_interior
 		inode.process_mode = Node.PROCESS_MODE_INHERIT if show_interior else Node.PROCESS_MODE_DISABLED
+		for ch in inode.find_children("*", "Node3D", true, false):
+			if ch.has_method("on_interior_visibility_changed"):
+				ch.call("on_interior_visibility_changed")
 
 	var wins: Array = _building_windows.get(bid, [])
 	for w in wins:

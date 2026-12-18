@@ -24,6 +24,8 @@ const SIT_PIVOT_Y := 1.24
 const LOOPING_ANIMS := ["Idle", "Walk", "Run", "Sit", "Climb", "ClimbDown", "ClimbIdle"]
 const STAIR_DETECT_RADIUS := 2.2
 const STAIR_COLLISION_MASK := 8
+const CLIMB_STRIDE_SPEED := 2.05
+const CLIMB_DOWN_STRIDE_SPEED := 1.95
 
 var touch_move_vec: Vector2 = Vector2.ZERO
 var touch_sprint: bool = false
@@ -150,7 +152,8 @@ func _play_anim(anim_name: String, blend: float = -1.0, force_restart: bool = fa
 		_anim_player.play(anim_name, fade)
 		if force_restart:
 			_anim_player.seek(0.0, true)
-	_anim_player.speed_scale = lerpf(_anim_player.speed_scale, speed_scale, 0.25) if not force_restart else speed_scale
+	# Snap stride playback directly to root speed (no sluggish lerp lag / foot sliding)
+	_anim_player.speed_scale = clampf(speed_scale, 0.55, 1.45)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -462,20 +465,17 @@ func _physics_process(delta: float) -> void:
 	_stair_pivot_y_offset = lerpf(_stair_pivot_y_offset, 0.0, minf(1.0, 6.0 * delta))
 	_apply_visual_glide(delta)
 
-	# Drive 0.15s crossfaded skeletal animations with natural speed-synced playback
+	# Drive 0.15s crossfaded skeletal animations with STRICT root-speed <-> stride-speed sync (zero foot slip)
 	if not is_on_floor():
 		_play_anim("Jump", -1.0, false, 1.0)
 	elif is_sitting:
 		_play_anim("Sit", -1.0, false, 1.0)
 	elif _climb_hold_timer > 0.0 and horiz_speed > 0.35:
-		var climb_rate := clampf(horiz_speed / walk_speed, 0.85, 1.35)
-		_play_anim("Climb", -1.0, false, climb_rate)
+		_play_anim("Climb", -1.0, false, horiz_speed / CLIMB_STRIDE_SPEED)
 	elif horiz_speed > walk_speed * 1.28:
-		var run_rate := clampf(horiz_speed / sprint_speed, 0.78, 1.22)
-		_play_anim("Run", -1.0, false, run_rate)
+		_play_anim("Run", -1.0, false, horiz_speed / sprint_speed)
 	elif horiz_speed > 0.35:
-		var walk_rate := clampf(horiz_speed / walk_speed, 0.72, 1.25)
-		_play_anim("Walk", -1.0, false, walk_rate)
+		_play_anim("Walk", -1.0, false, horiz_speed / walk_speed)
 	else:
 		_play_anim("Idle", -1.0, false, 1.0)
 
@@ -513,12 +513,12 @@ func _process_stair_climb_mode(delta: float, input_vec: Vector2) -> void:
 		if has_ramp:
 			var slope_up := (_stair_up_dir - ramp_normal * _stair_up_dir.dot(ramp_normal)).normalized()
 			var target_vel := slope_up * climb_spd
-			velocity.x = lerpf(velocity.x, target_vel.x, minf(1.0, 16.0 * delta))
-			velocity.z = lerpf(velocity.z, target_vel.z, minf(1.0, 16.0 * delta))
+			velocity.x = lerpf(velocity.x, target_vel.x, minf(1.0, 20.0 * delta))
+			velocity.z = lerpf(velocity.z, target_vel.z, minf(1.0, 20.0 * delta))
 			velocity.y = target_vel.y
 		else:
-			velocity.x = lerpf(velocity.x, _stair_up_dir.x * climb_spd, minf(1.0, 16.0 * delta))
-			velocity.z = lerpf(velocity.z, _stair_up_dir.z * climb_spd, minf(1.0, 16.0 * delta))
+			velocity.x = lerpf(velocity.x, _stair_up_dir.x * climb_spd, minf(1.0, 20.0 * delta))
+			velocity.z = lerpf(velocity.z, _stair_up_dir.z * climb_spd, minf(1.0, 20.0 * delta))
 			velocity.y = -gravity * 0.35 * delta if not is_on_floor() else 0.0
 			_try_step_up(_stair_up_dir, climb_spd, delta)
 
@@ -530,9 +530,11 @@ func _process_stair_climb_mode(delta: float, input_vec: Vector2) -> void:
 		if is_on_floor() and absf(snap_err) > 0.015:
 			_visual_y_offset = clampf(_visual_y_offset - snap_err, -max_step_height, max_step_height)
 
-		_play_anim("Climb", -1.0, false, clampf(climb_spd / 2.05, 0.82, 1.28))
-		_stair_cam_pitch_offset = lerpf(_stair_cam_pitch_offset, deg_to_rad(5.0), minf(1.0, 5.5 * delta))
-		_stair_pivot_y_offset = lerpf(_stair_pivot_y_offset, -0.14, minf(1.0, 5.5 * delta))
+		# Strict RampCol root-speed <-> stride playback sync using realized horizontal slope velocity
+		_play_anim("Climb", -1.0, false, clampf(climb_spd / CLIMB_STRIDE_SPEED, 0.80, 1.30))
+		# Keep the camera calm & level on stairs (no sluggish pitch wobble / crawl tilt)
+		_stair_cam_pitch_offset = 0.0
+		_stair_pivot_y_offset = lerpf(_stair_pivot_y_offset, -0.04, minf(1.0, 6.0 * delta))
 	elif forward_input < -0.15:
 		var tilt_d := clampf((-forward_input - 0.15) / 0.85, 0.0, 1.0)
 		var desc_spd := lerpf(1.5, 2.3, tilt_d)
@@ -541,12 +543,12 @@ func _process_stair_climb_mode(delta: float, input_vec: Vector2) -> void:
 		if has_ramp:
 			var slope_down := (down_dir - ramp_normal * down_dir.dot(ramp_normal)).normalized()
 			var target_vel_d := slope_down * desc_spd
-			velocity.x = lerpf(velocity.x, target_vel_d.x, minf(1.0, 16.0 * delta))
-			velocity.z = lerpf(velocity.z, target_vel_d.z, minf(1.0, 16.0 * delta))
+			velocity.x = lerpf(velocity.x, target_vel_d.x, minf(1.0, 20.0 * delta))
+			velocity.z = lerpf(velocity.z, target_vel_d.z, minf(1.0, 20.0 * delta))
 			velocity.y = target_vel_d.y
 		else:
-			velocity.x = lerpf(velocity.x, down_dir.x * desc_spd, minf(1.0, 16.0 * delta))
-			velocity.z = lerpf(velocity.z, down_dir.z * desc_spd, minf(1.0, 16.0 * delta))
+			velocity.x = lerpf(velocity.x, down_dir.x * desc_spd, minf(1.0, 20.0 * delta))
+			velocity.z = lerpf(velocity.z, down_dir.z * desc_spd, minf(1.0, 20.0 * delta))
 			velocity.y = -gravity * 0.50 * delta if not is_on_floor() else -0.30
 
 		visual_root.rotation.y = lerp_angle(visual_root.rotation.y, down_yaw - rotation.y, minf(1.0, align_rate * delta))
@@ -557,9 +559,9 @@ func _process_stair_climb_mode(delta: float, input_vec: Vector2) -> void:
 		if is_on_floor() and absf(snap_err_d) > 0.015:
 			_visual_y_offset = clampf(_visual_y_offset - snap_err_d, -max_step_height, max_step_height)
 
-		_play_anim("ClimbDown", -1.0, false, clampf(desc_spd / 1.95, 0.80, 1.25))
-		_stair_cam_pitch_offset = lerpf(_stair_cam_pitch_offset, deg_to_rad(-2.0), minf(1.0, 5.5 * delta))
-		_stair_pivot_y_offset = lerpf(_stair_pivot_y_offset, 0.0, minf(1.0, 5.5 * delta))
+		_play_anim("ClimbDown", -1.0, false, clampf(desc_spd / CLIMB_DOWN_STRIDE_SPEED, 0.80, 1.28))
+		_stair_cam_pitch_offset = 0.0
+		_stair_pivot_y_offset = lerpf(_stair_pivot_y_offset, 0.0, minf(1.0, 6.0 * delta))
 	else:
 		# Neutral joystick: ZERO downhill slip (gravity paused on stair), poised ClimbIdle
 		velocity = Vector3.ZERO
@@ -569,8 +571,8 @@ func _process_stair_climb_mode(delta: float, input_vec: Vector2) -> void:
 			move_and_slide()
 			velocity = Vector3.ZERO
 		_play_anim("ClimbIdle", -1.0, false, 1.0)
-		_stair_cam_pitch_offset = lerpf(_stair_cam_pitch_offset, deg_to_rad(2.0), minf(1.0, 4.5 * delta))
-		_stair_pivot_y_offset = lerpf(_stair_pivot_y_offset, -0.06, minf(1.0, 4.5 * delta))
+		_stair_cam_pitch_offset = 0.0
+		_stair_pivot_y_offset = lerpf(_stair_pivot_y_offset, -0.02, minf(1.0, 6.0 * delta))
 
 	_was_on_floor = is_on_floor()
 	_prev_pos_y = global_position.y
