@@ -1,0 +1,9 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/Zone01_Full.tscn" id="1_world"]
+[ext_resource type="Script" path="res://scripts/preview_director.gd" id="2_director"]
+
+[node name="Zone01_Preview" type="Node"]
+script = ExtResource("2_director")
+
+[node name="World" parent="." instance=ExtResource("1_world")]
