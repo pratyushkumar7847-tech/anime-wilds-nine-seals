@@ -1,0 +1,188 @@
+name: Preview Video (Sakura Harbour)
+
+# Records a short in-engine MP4 of Zone01_Full.tscn (Sakura Harbour) using
+# Godot Movie Maker under Xvfb, then trims/converts it with ffmpeg.
+#
+# Manual only: no push / PR triggers.
+# Defaults are intentionally light (960x540 @ 30fps, 5s) because GitHub-hosted
+# runners have no GPU and fall back to software Vulkan (lavapipe) / OpenGL.
+
+on:
+  workflow_dispatch:
+    inputs:
+      seconds:
+        description: "Clip length in seconds"
+        required: false
+        default: "5"
+      fps:
+        description: "Fixed capture FPS"
+        required: false
+        default: "30"
+      resolution:
+        description: "Capture resolution as WxH"
+        required: false
+        default: "960x540"
+      renderer:
+        description: "Godot rendering method"
+        type: choice
+        options:
+          - mobile
+          - gl_compatibility
+        default: mobile
+
+permissions:
+  contents: read
+
+concurrency:
+  group: preview-video-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  record-preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    env:
+      GODOT_TAG: "4.8-stable"
+      SCENE_PATH: "res://scenes/Zone01_Preview.tscn"
+      OUT_DIR: "godot_project/build/preview"
+      SECONDS_IN: ${{ inputs.seconds }}
+      FPS: ${{ inputs.fps }}
+      RESOLUTION: ${{ inputs.resolution }}
+      RENDERER: ${{ inputs.renderer }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          # Repo .git is ~600 MB; the preview only needs the working tree.
+          fetch-depth: 1
+
+      - name: Validate inputs
+        run: |
+          set -euo pipefail
+          case "$SECONDS_IN" in ''|*[!0-9]*) echo "::error::seconds must be an integer"; exit 1 ;; esac
+          case "$FPS" in ''|*[!0-9]*) echo "::error::fps must be an integer"; exit 1 ;; esac
+          if ! printf '%s' "$RESOLUTION" | grep -Eq '^[0-9]+x[0-9]+$'; then
+            echo "::error::resolution must look like 960x540"
+            exit 1
+          fi
+          if [ "$SECONDS_IN" -lt 1 ] || [ "$SECONDS_IN" -gt 30 ]; then
+            echo "::error::seconds must be between 1 and 30"
+            exit 1
+          fi
+          if [ "$FPS" -lt 10 ] || [ "$FPS" -gt 60 ]; then
+            echo "::error::fps must be between 10 and 60"
+            exit 1
+          fi
+          echo "clip=${SECONDS_IN}s fps=${FPS} res=${RESOLUTION} renderer=${RENDERER}"
+
+      - name: Install Xvfb, ffmpeg and software Vulkan/OpenGL
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            xvfb ffmpeg mesa-vulkan-drivers libvulkan1 vulkan-tools libgl1-mesa-dri
+          ffmpeg -version | head -n 1
+
+      - name: Download Godot 4.8-stable
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.local/bin"
+          curl -fsSL --retry 3 \
+            "https://github.com/godotengine/godot/releases/download/${GODOT_TAG}/Godot_v${GODOT_TAG}_linux.x86_64.zip" \
+            -o godot.zip
+          unzip -q godot.zip -d godot_bin
+          mv "godot_bin/Godot_v${GODOT_TAG}_linux.x86_64" "$HOME/.local/bin/godot"
+          chmod +x "$HOME/.local/bin/godot"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          rm -rf godot.zip godot_bin
+          godot --version
+
+      - name: Import Godot project (headless)
+        run: godot --headless --path godot_project --import
+
+      - name: Log software Vulkan info
+        continue-on-error: true
+        run: |
+          vulkaninfo --summary || true
+          ls -1 /usr/share/vulkan/icd.d/ 2>/dev/null || true
+
+      - name: Record preview with Movie Maker
+        run: |
+          set -euo pipefail
+
+          SCREEN_W="${RESOLUTION%x*}"
+          SCREEN_H="${RESOLUTION#*x}"
+          # +1.5s of warm-up frames; the first 0.5s is trimmed by ffmpeg.
+          FRAMES=$(( (SECONDS_IN + 1) * FPS + FPS / 2 ))
+          mkdir -p "$OUT_DIR"
+
+          # Prefer Mesa's lavapipe ICD explicitly when it is available.
+          LVP_ICD="$(ls /usr/share/vulkan/icd.d/lvp_icd*.json 2>/dev/null | head -n 1 || true)"
+          if [ -n "$LVP_ICD" ]; then
+            export VK_ICD_FILENAMES="$LVP_ICD"
+            echo "Using Vulkan ICD: $LVP_ICD"
+          fi
+          export LIBGL_ALWAYS_SOFTWARE=1
+
+          record() {
+            local method="$1"
+            local driver="$2"
+            rm -f "$OUT_DIR/raw.avi" "$OUT_DIR/raw.wav"
+            echo "::notice::Recording with ${method} / ${driver}"
+            xvfb-run -a -s "-screen 0 ${SCREEN_W}x${SCREEN_H}x24" \
+              godot --path godot_project \
+                --display-driver x11 \
+                --rendering-method "$method" \
+                --rendering-driver "$driver" \
+                --resolution "${SCREEN_W}x${SCREEN_H}" \
+                --fixed-fps "$FPS" \
+                --disable-vsync \
+                --audio-driver Dummy \
+                --write-movie "$PWD/$OUT_DIR/raw.avi" \
+                --quit-after "$FRAMES" \
+                "$SCENE_PATH"
+          }
+
+          if ! record "$RENDERER" "vulkan"; then
+            if [ "$RENDERER" = "gl_compatibility" ]; then
+              echo "::error::gl_compatibility capture failed"
+              exit 1
+            fi
+            echo "::warning::Vulkan capture failed, retrying with OpenGL (gl_compatibility)"
+            record "gl_compatibility" "opengl3"
+          fi
+
+          if [ ! -s "$OUT_DIR/raw.avi" ]; then
+            echo "::error::Movie Maker produced no frames"
+            exit 1
+          fi
+          ls -lh "$OUT_DIR"
+
+      - name: Convert to H.264 MP4 and poster
+        run: |
+          set -euo pipefail
+          ffmpeg -y -i "$OUT_DIR/raw.avi" -ss 0.5 -t "$SECONDS_IN" \
+            -c:v libx264 -preset medium -crf 20 -pix_fmt yuv420p \
+            -movflags +faststart \
+            "$OUT_DIR/sakura_harbour_preview.mp4"
+          ffmpeg -y -ss 1 -i "$OUT_DIR/raw.avi" -frames:v 1 -q:v 2 \
+            "$OUT_DIR/sakura_harbour_poster.jpg"
+
+          ffprobe -v error \
+            -show_entries stream=width,height,r_frame_rate,codec_name \
+            -show_entries format=duration,size \
+            -of default=noprint_wrappers=1 \
+            "$OUT_DIR/sakura_harbour_preview.mp4"
+          ls -lh "$OUT_DIR"
+
+      - name: Upload preview artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: sakura-harbour-preview-${{ inputs.seconds }}s-${{ inputs.resolution }}-${{ inputs.fps }}fps
+          path: |
+            godot_project/build/preview/sakura_harbour_preview.mp4
+            godot_project/build/preview/sakura_harbour_poster.jpg
+          if-no-files-found: error
+          retention-days: 14
