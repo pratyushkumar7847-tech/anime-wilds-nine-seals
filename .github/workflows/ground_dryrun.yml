@@ -1,0 +1,36 @@
+name: Ground Dry-Run
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+    paths:
+      - 'tools/ai_ground/**'
+      - '.github/workflows/ground_dryrun.yml'
+
+jobs:
+  dryrun:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download Godot 4.8-stable
+        env:
+          GODOT_TAG: "4.8-stable"
+        run: |
+          mkdir -p "$HOME/.local/bin"
+          curl -fsSL --retry 3 "https://github.com/godotengine/godot/releases/download/${GODOT_TAG}/Godot_v${GODOT_TAG}_linux.x86_64.zip" -o godot.zip
+          unzip -q godot.zip -d godot_bin
+          mv "godot_bin/Godot_v${GODOT_TAG}_linux.x86_64" "$HOME/.local/bin/godot"
+          chmod +x "$HOME/.local/bin/godot"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          rm -rf godot.zip godot_bin
+
+      - name: Import Godot project
+        run: godot --headless --path godot_project --import
+
+      - name: Self-test auto_ground on Godot 4.8
+        run: python3 tools/ai_ground/run_skill.py --self-test --script tools/ai_ground/auto_ground.gd --godot godot
+
+      - name: Dry-run Zone01_Small_Boulder_01
+        run: python3 tools/ai_ground/run_skill.py --project godot_project --scene res://scenes/Zone01_Full.tscn --node Zone01_Small_Boulder_01 --script tools/ai_ground/auto_ground.gd --godot godot
