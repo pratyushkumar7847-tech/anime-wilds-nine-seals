@@ -29,5 +29,8 @@ jobs:
       - name: Import Godot project
         run: godot --headless --path godot_project --import
 
-      - name: List real Godot 4.8 rock/prop nodes
-        run: godot --headless --path godot_project --script ../tools/ai_ground/list_nodes.gd
+      - name: Self-test auto_ground on Godot 4.8
+        run: python3 tools/ai_ground/run_skill.py --self-test --script tools/ai_ground/auto_ground.gd --godot godot
+
+      - name: Dry-run Village_House_01_Lantern
+        run: python3 tools/ai_ground/run_skill.py --project godot_project --scene res://scenes/Zone01_Full.tscn --node Village_House_01_Lantern --script tools/ai_ground/auto_ground.gd --godot godot
